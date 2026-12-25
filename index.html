@@ -36,13 +36,27 @@
   /* Unsichtbare Tippflächen über den Häusern */
   .haus { position: absolute; border: 0; background: transparent; cursor: pointer; border-radius: 16px; padding: 0; }
   .haus:hover, .haus:focus-visible { background: rgba(255, 255, 255, .18); outline: 3px dashed rgba(255, 255, 255, .9); outline-offset: -3px; }
-  .haus .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap;
+  .haus .name { position: absolute; z-index: 6; left: 50%; bottom: 17%; transform: translateX(-50%); white-space: nowrap;
                 background: rgba(255, 255, 255, .92); color: var(--lila); font-weight: 800; font-size: .82rem;
                 padding: 3px 10px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .haus:hover .name, .haus:focus-visible .name { opacity: 1; }
+  .haus[data-haus="baumhaus"] .name { left: 21%; bottom: 21%; }   /* bei Kiki etwas höher, genau über dem Türschild */
+
+  /* Türschilder am Gartenzaun: klein und fein, Rand aus Zuckerguss und zwei Blüten in der Farbe des Hauses (Tea, 25.12.2026) */
+  .karte { container-type: inline-size; }
+  .tuerschild { --f: #e86fa6; position: absolute; z-index: 3; transform: translate(-50%, -50%); cursor: pointer; white-space: nowrap; text-align: center;
+                padding: .2em .95em .26em; font: italic 700 1.3cqw/1.15 Georgia, "Palatino Linotype", "Times New Roman", serif; color: #5a2a3c;
+                background: linear-gradient(180deg, #ffffff 0%, #fff6ea 55%, #fde6cf 100%); border: .1em solid var(--f); border-radius: 1em;
+                box-shadow: 0 .34em .3em -.1em rgba(40, 15, 30, .55); transition: transform .15s; isolation: isolate; }
+  .tuerschild:hover { transform: translate(-50%, -50%) scale(1.1); }
+  .tuerschild::before { content: ""; position: absolute; inset: -.34em -.36em; z-index: -1; border-radius: 1.3em;   /* Zuckerguss-Bögen */
+                background: radial-gradient(circle closest-side, #fff 88%, transparent 96%) 0 0 / .46em .46em round; }
+  .tuerschild::after { content: ""; position: absolute; inset: .07em .1em; border: .05em solid var(--f); border-radius: 1em; opacity: .45; pointer-events: none; }
+  .tuerschild svg { position: absolute; top: 50%; width: .92em; height: .92em; margin-top: -.46em; overflow: visible; }
+  .tuerschild svg:first-of-type { left: -.5em; } .tuerschild svg:last-of-type { right: -.5em; }
 
   /* Kiki läuft über die Kekswege */
-  .kiki { position: absolute; width: 6%; aspect-ratio: 234 / 420; transform: translate(-50%, -96%); pointer-events: none; z-index: 5; }
+  .kiki { position: absolute; width: 6%; aspect-ratio: 234 / 420; transform: translate(-50%, -96%); pointer-events: none; z-index: 5; will-change: transform; }
   .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 4px 4px rgba(0, 0, 0, .45)); }
   .kiki.links img { transform: scaleX(-1); }
   .kiki::after { content: ""; position: absolute; left: 50%; bottom: -3%; width: 80%; height: 7%; transform: translateX(-50%);
@@ -110,7 +124,7 @@
 
 <div class="rahmen">
   <div class="karte" id="karte">
-    <img src="bilder/karte.webp" alt="" data-alt="kartenbild">
+    <img src="bilder/karte-ohne-schild.webp" alt="" data-alt="kartenbild">
     <div class="kiki" id="kiki"><img src="bilder/kiki-laeuft.webp" alt="Kiki"></div>
   </div>
 </div>
@@ -143,11 +157,11 @@ const HAEUSER = [
     name: { de: 'Schoko-Haus', en: 'Chocolate House', el: 'Το σοκολατένιο σπίτι' },
     bewohner: { de: 'Hier wohnen Tea und Percy.', en: 'Tea and Percy live here.', el: 'Εδώ μένουν η Τέα και ο Πέρσι.' } },
   { id: 'baumhaus', bild: 'baumhaus',
-    schild: { de: 'Kiki', en: 'Kiki', el: 'Κίκι' },   tuer: [51, 29],   weg: 'oben',  flaeche: [37, 0, 26, 28],  spiel: 'kikis-baumhaus/',
+    schild: { de: 'Kiki und Biskoti', en: 'Kiki and Biskoti', el: 'Κίκι και Μπισκότι' },   tuer: [51, 29],   weg: 'oben',  flaeche: [37, 0, 26, 28],  spiel: 'kikis-baumhaus/',
     name: { de: 'Kikis Baumhaus', en: "Kiki's Tree House", el: 'Το δεντρόσπιτο της Κίκι' },
-    bewohner: { de: 'Hier wohnt Kiki.', en: 'Kiki lives here.', el: 'Εδώ μένει η Κίκι.' } },
+    bewohner: { de: 'Hier wohnen Kiki und Biskoti.', en: 'Kiki and Biskoti live here.', el: 'Εδώ μένουν η Κίκι και ο Μπισκότι.' } },
   { id: 'villa', bild: 'villa',
-    schild: { de: 'Tante Joanna und Alfi', en: 'Auntie Joanna and Alfi', el: 'Θεία Τζοάνα και Άλφι' },      tuer: [78, 29],   weg: 'oben',  flaeche: [66, 3, 26, 26],  spiel: 'villa-garten/',
+    schild: { de: 'Joanna und Alfi', en: 'Joanna and Alfi', el: 'Τζοάνα και Άλφι' },      tuer: [78, 29],   weg: 'oben',  flaeche: [66, 3, 26, 26],  spiel: 'villa-garten/',
     name: { de: 'Villa mit Rutsche', en: 'Villa with a Slide', el: 'Η βίλα με την τσουλήθρα' },
     bewohner: { de: 'Hier wohnen Tante Joanna und Alfi.', en: 'Auntie Joanna and Alfi live here.', el: 'Εδώ μένουν η θεία Τζοάνα και ο Άλφι.' } },
   { id: 'flieder', bild: 'flieder-haus',
@@ -163,9 +177,9 @@ const HAEUSER = [
     name: { de: 'Lolli-Haus', en: 'Lollipop House', el: 'Το σπίτι με τα γλειφιτζούρια' },
     bewohner: { de: 'Hier wohnt Joti.', en: 'Joti lives here.', el: 'Εδώ μένει ο Τζότι.' } },
   { id: 'erdbeer', bild: 'erdbeer-haus',
-    schild: { de: 'Mick', en: 'Mick', el: 'Μικ' },    tuer: [16, 87],   weg: 'unten', flaeche: [2, 53, 28, 33],  spiel: 'mick-garten/',
+    schild: { de: 'Mick und Rio', en: 'Mick and Rio', el: 'Μικ και Ρίο' },    tuer: [16, 87],   weg: 'unten', flaeche: [2, 53, 28, 33],  spiel: 'mick-garten/',
     name: { de: 'Erdbeer-Haus', en: 'Strawberry House', el: 'Το σπίτι της φράουλας' },
-    bewohner: { de: 'Hier wohnt Mick.', en: 'Mick lives here.', el: 'Εδώ μένει ο Μικ.' } },
+    bewohner: { de: 'Hier wohnen Mick und sein Papagei Rio.', en: 'Mick and his parrot Rio live here.', el: 'Εδώ μένουν ο Μικ και ο παπαγάλος του, ο Ρίο.' } },
   { id: 'keks', bild: 'keks-haus',
     schild: { de: 'Savas und Nala', en: 'Savas and Nala', el: 'Σάββας και Νάλα' },       tuer: [48, 87],   weg: 'unten', flaeche: [31, 53, 32, 33], spiel: 'keks-garten/',
     name: { de: 'Keks-Haus', en: 'Cookie House', el: 'Το σπίτι του μπισκότου' },
@@ -216,6 +230,7 @@ function texteSetzen() {
     b.querySelector('.name').textContent = h.name[sprache];
     b.setAttribute('aria-label', h.name[sprache]);
   });
+  document.querySelectorAll('.tuerschild').forEach((s) => { s.firstChild.textContent = HAEUSER.find((x) => x.id === s.dataset.schild).schild[sprache]; });
   if (offenesHaus) schildTexte(offenesHaus);
 }
 document.querySelector('.sprache').addEventListener('click', (e) => {
@@ -235,6 +250,22 @@ HAEUSER.forEach((h) => {
   b.innerHTML = '<span class="name"></span>';
   b.addEventListener('click', () => zumHaus(h));
   karte.appendChild(b);
+});
+
+// ---------- Türschilder ----------
+// [Mitte links/rechts, Mitte oben/unten] in Prozent der Karte, Schriftgröße in Prozent der Kartenbreite (hinten kleiner als vorne), Farbe des Hauses
+const TUERSCHILD = { schoko: [15.6, 28.9, 1.2, '#c0392b'], baumhaus: [43, 25, 1.2, '#e84a8a'], villa: [70.6, 28.9, 1.2, '#1c9fc4'],
+                     flieder: [13.6, 51.2, 1.35, '#8e5bd0'], cafe: [40.4, 51.2, 1.3, '#d63447'], lolli: [74.6, 51.2, 1.35, '#17a99a'],
+                     erdbeer: [7.4, 85.3, 1.5, '#e8649c'], keks: [39.6, 85.6, 1.5, '#d9922a'], regenbogen: [74, 85.6, 1.5, '#7d7be0'] };
+const BLUETE = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="currentColor" stroke="#fff" stroke-width="1.3">'
+  + [0, 72, 144, 216, 288].map((w) => `<circle cx="0" cy="-6" r="4.9" transform="rotate(${w})"/>`).join('') + '</g><circle r="3.4" fill="#ffd84a" stroke="#fff" stroke-width=".8"/></svg>';
+HAEUSER.forEach((h) => {
+  const s = document.createElement('div'), [x, y, g, farbe] = TUERSCHILD[h.id];
+  s.className = 'tuerschild'; s.dataset.schild = h.id; s.setAttribute('aria-hidden', 'true');   // vorgelesen wird schon der Name der Tippfläche
+  Object.assign(s.style, { left: x + '%', top: y + '%', fontSize: g + 'cqw' }); s.style.setProperty('--f', farbe);
+  s.innerHTML = `<span></span><b style="color:${farbe}">${BLUETE}${BLUETE}</b>`;
+  s.addEventListener('click', () => zumHaus(h));
+  karte.appendChild(s);
 });
 
 // ---------- Kiki laufen lassen ----------
@@ -273,7 +304,7 @@ function laufen(punkte, fertig) {
   laeuft = true;
   kiki.classList.add('laeuft');
   const tempo = 15;   // Prozent der Kartenbreite pro Sekunde (gemütliches Gehen)
-  let i = 0, start = { x: pos.x, y: pos.y }, t0 = null, dauer = 0;
+  let i = 0, start = { x: pos.x, y: pos.y }, t0 = null, tLetzt = 0, dauer = 0;
   // Höhe in Breite umrechnen, damit Kiki in alle Richtungen gleich schnell ist
   const strecke = (a, b) => Math.hypot(b.x - a.x, (b.y - a.y) * 941 / 1672);
   function naechster() {
@@ -287,7 +318,8 @@ function laufen(punkte, fertig) {
     requestAnimationFrame(schritt);
   }
   function schritt(t) {
-    if (t0 === null) t0 = t;
+    if (t0 === null) t0 = t; else if (t - tLetzt > 70) t0 += t - tLetzt - 70;   // stockt das Bild, läuft Kiki danach von derselben Stelle sichtbar weiter statt zu springen (Tea, 25.12.2026)
+    tLetzt = t;
     const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
     pos.x = start.x + (punkte[i].x - start.x) * f;
     pos.y = start.y + (punkte[i].y - start.y) * f;

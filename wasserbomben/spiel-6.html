@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micks Torwand · Kikis Kekswelt</title>
+<!--
+  Micks Torwand (Idee von Tea, 25.12.2026): eine Torwand mit verschieden großen Löchern, durch die man Wasserballons wirft.
+  Der Ballon fliegt genau dorthin, wo man hintippt.
+  Runde 1 und 3: Die Löcher bleiben immer offen, man kann immer wieder hineinwerfen. Jeder Treffer zählt, das blinkende Loch zählt doppelt.
+  Nur Runde 2: der Reihe nach vom großen zum kleinen Loch (das blinkende ist dran), getroffene Löcher bekommen einen Stern.
+  Kleine Löcher bringen zwei Kekse. Daneben platzt der Ballon als bunter Klecks an der Wand.
+  Ein Gartenzwerg steht im Tor und hält Ballons auf: Er wird nass und lacht.
+  Drei Runden: Wand steht still / Wand fährt hin und her / Wand fährt, und Deckel gehen auf und zu. Man kann nicht verlieren.
+  Zum Schluss sprudelt aus allen Löchern Wasser, dazu Regenbogen, 3 Bonbons und 1 Lolli. Keine Schrift im Spiel. Leertaste wirft auf ein offenes Loch.
+-->
+</head>
+<body>
+<script src="../spielkern.js"></script>
+<script src="werfen.js"></script>
+<script>
+const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
+  titel: { de: 'Micks Torwand', en: 'Mick’s Goal Wall', el: 'Ο τοίχος του Μικ' },
+  spiel: { de: 'Torwand: Tippe auf die Löcher, dann fliegt der Wasserballon hindurch.', en: 'Goal wall: tap the holes to throw the water balloon through.', el: 'Πάτα τις τρύπες για να περάσει η νερόμπομπα από μέσα.' } });
+const { g, W, H } = K, ZWERGE = ['zwerg-giesskanne', 'zwergin-blumentopf', 'zwerg-gemuese'].map((n) => K.bild(`../bilder/shop/einzeln/${n}.webp`));
+const WAND = { x: 640, y: 465, b: 880, h: 460 }, FLUG = .62;
+// Löcher von der Wandmitte aus: x, y, Größe. faehrt = so weit fährt die Wand; deckel = Deckel gehen auf und zu; zwerg = Tempo des Torwarts
+const RUNDEN = [
+  { sterne: false, ziel: 8, faehrt: 0, deckel: false, zwerg: .7, loch: [[-300, -110, 82], [0, -95, 98], [300, -110, 72], [-270, 105, 64], [270, 105, 54]] },
+  { sterne: true, ziel: 6, faehrt: 130, deckel: false, zwerg: .9, loch: [[-320, -125, 60], [-105, -100, 88], [130, -120, 54], [325, -90, 76], [-210, 100, 74], [215, 110, 56]] },
+  { sterne: false, ziel: 12, faehrt: 160, deckel: true, zwerg: 1.1, loch: [[-325, -120, 72], [-110, -130, 56], [105, -105, 80], [325, -125, 58], [-250, 95, 58], [0, 85, 78], [255, 95, 66]] }];
+let punkte, blinkt, runde, phase, phasenZeit, uhr, loecher, flecken, durch, zwerg, letzterTipp, regenbogen, gab, wackeln;
+// phase: 'spiel', 'pause' (Runde geschafft), 'fest' (Wasser sprudelt), 'fertig'
+function rundeHolen(i) { runde = i; punkte = 0; blinkt = i ? 2 : 1; uhr = 0; phase = 'spiel'; phasenZeit = 0; letzterTipp = K.zeit; flecken = []; durch = []; wackeln = 0; loecher = RUNDEN[i].loch.map(([x, y, r]) => ({ x, y, r, gold: false, glanz: 0, auf: 1 })); zwerg = { t: 0, x: 640, hoch: 0, nass: 0, kekse: 0 }; }
+const B = Werfen(K, { landen });
+function neu() { regenbogen = 0; gab = false; B.neu(); rundeHolen(0); }
+const wandX = (t = 0) => WAND.x + Math.sin((uhr + t) * .85) * RUNDEN[runde].faehrt;
+const offenBei = (i, t = 0) => !RUNDEN[runde].deckel || loecher[i].gold || Math.sin((uhr + t) * 1.15 + i * 2.2) > -.45;
+const zwergX = (t = 0) => 640 + Math.sin((zwerg.t + t) * RUNDEN[runde].zwerg) * 330;
+const imZwerg = (x, y, t = 0) => Math.hypot((x - zwergX(t)) / 78, (y - 640 + zwerg.hoch) / 112) < 1;
+const dran = () => RUNDEN[runde].sterne ? loecher.filter((l) => !l.gold).sort((a, b) => b.r - a.r)[0] : loecher[blinkt];   // das blinkende Loch
+function zielPunkt() {   // ein offenes Loch, vor dem gleich kein Zwerg steht
+  const geht = (q, i) => offenBei(i, FLUG) && !imZwerg(wandX(FLUG) + q.x, WAND.y + q.y, FLUG), l = loecher.find((q, i) => q === dran() && geht(q, i)) || !RUNDEN[runde].sterne && loecher.find(geht); return l ? [wandX(FLUG + .05) + l.x, WAND.y + l.y] : null;
+}
+function landen(b) {
+  const x = b.zx, y = b.zy, wx = wandX(); B.platsch(b.gold ? 1.3 : 1);
+  if (phase !== 'spiel') { B.spritzen(x, y, 30, b.farbe); return; }
+  if (imZwerg(x, y) && !(b.gold)) { zwerg.nass = 1.3; B.spritzen(x, y, 34, b.farbe, 1.1); [700, 880, 760, 960].forEach((f, i) => K.klang(f, .09, 'triangle', .08, f * .95, .06 + i * .1)); if (zwerg.kekse++ < 3) K.raus(x, y - 60, 'keks'); return; }
+  const n = loecher.findIndex((l, i) => offenBei(i) && Math.hypot(x - wx - l.x, y - WAND.y - l.y) < l.r + 12 + (b.gold ? 30 : 0));
+  if (n >= 0) {
+    const l = loecher[n]; durch.push({ l, t: 0, farbe: b.farbe, dx: x - wx - l.x, dy: y - WAND.y - l.y }); B.spritzen(wx + l.x, WAND.y + l.y, 20, b.farbe, .7);
+    const doppelt = l === dran(), R = RUNDEN[runde]; if (R.sterne && !doppelt) { K.klang(440, .16, 'triangle', .1, 330); return; }   // dieses Loch ist noch nicht dran
+    l.gold = R.sterne; l.glanz = 1; punkte = Math.min(R.ziel, punkte + (!R.sterne && doppelt ? 2 : 1)); if (doppelt && !R.sterne) blinkt = (blinkt + 1 + Math.floor(Math.random() * (loecher.length - 1))) % loecher.length; K.raus(wx + l.x, WAND.y + l.y, 'keks'); if (doppelt && l.r < 63) K.raus(wx + l.x + 40, WAND.y + l.y, 'keks'); K.konfetti(wx + l.x, WAND.y + l.y, 40, 1.1); [659, 784, 1047].forEach((f, i) => K.klang(f, .22, 'triangle', .12, null, i * .08)); return;
+  }
+  B.spritzen(x, y, 30, b.farbe, .95); wackeln = 1; K.klang(170, .14, 'sine', .2, 100);
+  if (Math.abs(x - wx) < WAND.b / 2 - 20 && Math.abs(y - WAND.y) < WAND.h / 2 - 10) flecken.push({ x: x - wx, y: y - WAND.y, r: 34 + Math.random() * 14, farbe: b.farbe, t: 6, w: Math.random() * 6 });
+}
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit;
+  if (phase === 'fest' || phase === 'fertig') { B.spritzen(x, y, 34, ['#ff5fae', '#ffd23f', '#9a6bf0', '#1fb5a8'][Math.floor(Math.random() * 4)], 1.2); B.platsch(.8); return; }
+  if (taste) { const z = zielPunkt(); if (!z) return; [x, y] = z; }
+  B.tipp(x, y);
+}
+function schritt(dt) {
+  phasenZeit += dt; B.schritt(dt); if (phase === 'spiel') uhr += dt; zwerg.t += dt * (zwerg.nass ? .15 : 1); zwerg.nass = Math.max(0, zwerg.nass - dt); wackeln = Math.max(0, wackeln - dt * 2.4);
+  zwerg.hoch = zwerg.nass || phase !== 'spiel' ? Math.abs(Math.sin(K.zeit * 9)) * 34 : runde ? Math.max(0, Math.sin(zwerg.t * 2.1)) * 70 * runde * .7 : Math.abs(Math.sin(zwerg.t * 4)) * 8;
+  loecher.forEach((l, i) => { l.glanz = Math.max(0, l.glanz - dt); l.auf += ((offenBei(i) ? 1 : 0) - l.auf) * Math.min(1, dt * 12); });
+  for (let i = flecken.length - 1; i >= 0; i--) if ((flecken[i].t -= dt) <= 0) flecken.splice(i, 1);
+  for (let i = durch.length - 1; i >= 0; i--) if ((durch[i].t += dt * 3.4) > 1) durch.splice(i, 1);
+  if (phase === 'spiel' && punkte >= RUNDEN[runde].ziel && !durch.length) { phase = 'pause'; phasenZeit = 0; B.leeren(); K.fanfare(); K.konfetti(400, 300, 90, 1.5); K.konfetti(1100, 300, 90, 1.5); }
+  if (phase === 'pause' && phasenZeit > 2.4) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; phasenZeit = 0; loecher.forEach((l) => { l.gold = true; }); K.fanfare(); } }
+  if (phase === 'fest' || phase === 'fertig') {
+    regenbogen = Math.min(1, regenbogen + dt * .7);
+    loecher.forEach((l, i) => { if (Math.random() < dt * 9 && phasenZeit < 25) B.spritzen(wandX() + l.x, WAND.y + l.y, 4, ['#ff5fae', '#ffd23f', '#9a6bf0', '#1fb5a8', '#ff9a1f'][i % 5], .9); });
+    if (phasenZeit > .9 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(560 + i * 55, 300, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); }
+    if (phase === 'fest' && phasenZeit > 3.4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
+  }
+}
+
+// ---------- Zeichnen ----------
+const STREIFEN = ['#ffd9ec', '#d9f0ff'];
+function wandMalen() {
+  const { b, h } = WAND, x = wandX(); g.save(); g.translate(x, WAND.y); g.rotate(Math.sin(K.zeit * 38) * wackeln * .004);
+  g.fillStyle = 'rgba(20,60,15,.25)'; g.beginPath(); g.ellipse(0, h / 2 + 54, b * .5, 24, 0, 0, 7); g.fill();
+  g.fillStyle = '#b9743a'; [-b / 2 + 60, b / 2 - 60].forEach((p) => { g.beginPath(); g.roundRect(p - 20, h / 2 - 10, 40, 62, 8); g.fill(); });
+  if (RUNDEN[runde].faehrt) { [-b / 2 + 60, b / 2 - 60].forEach((p) => { g.save(); g.translate(p, h / 2 + 46); g.rotate(x / 26); g.fillStyle = '#6b4423'; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.moveTo(-18, 0); g.lineTo(18, 0); g.moveTo(0, -18); g.lineTo(0, 18); g.stroke(); g.restore(); }); }
+  // Bretter
+  g.save(); g.beginPath(); g.roundRect(-b / 2, -h / 2, b, h, 30); g.clip(); for (let i = 0; i < 10; i++) { g.fillStyle = STREIFEN[i % 2]; g.fillRect(-b / 2 + i * b / 10, -h / 2, b / 10 + 1, h); g.fillStyle = 'rgba(120,70,120,.13)'; g.fillRect(-b / 2 + i * b / 10, -h / 2, 3, h); }
+  const v = g.createLinearGradient(0, -h / 2, 0, h / 2); v.addColorStop(0, 'rgba(255,255,255,.45)'); v.addColorStop(.5, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(110,60,110,.18)'); g.fillStyle = v; g.fillRect(-b / 2, -h / 2, b, h);
+  flecken.forEach((f) => { g.globalAlpha = Math.min(1, f.t * .6) * .75; g.fillStyle = f.farbe; for (let i = 0; i < 9; i++) { const w = f.w + i * .7, q = f.r * (.75 + (i * 37 % 10) / 14); g.beginPath(); g.arc(f.x + Math.cos(w) * q, f.y + Math.sin(w) * q, f.r * (.18 + (i * 53 % 10) / 40), 0, 7); g.fill(); } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill(); const l = (6 - f.t) * 26; [-.5, .1, .55].forEach((d, i) => { g.beginPath(); g.roundRect(f.x + d * f.r - 5, f.y, 10, f.r + l * (.6 + i * .25), 5); g.fill(); }); }); g.globalAlpha = 1; g.restore();
+  g.strokeStyle = '#e59a4a'; g.lineWidth = 20; g.beginPath(); g.roundRect(-b / 2, -h / 2, b, h, 30); g.stroke(); g.strokeStyle = 'rgba(255,240,205,.8)'; g.lineWidth = 5; g.beginPath(); g.roundRect(-b / 2 - 3, -h / 2 - 3, b + 6, h + 6, 32); g.stroke();
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([p, q]) => { g.fillStyle = '#ff6fb8'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(p * (b / 2 - 6) + Math.cos(i * 1.257) * 15, q * (h / 2 - 6) + Math.sin(i * 1.257) * 15, 12, 0, 7); g.fill(); } g.fillStyle = '#ffe58a'; g.beginPath(); g.arc(p * (b / 2 - 6), q * (h / 2 - 6), 10, 0, 7); g.fill(); });
+  loecher.forEach((l) => lochMalen(l)); g.restore();
+}
+function lochMalen(l) {
+  const r = l.r, an = l.gold || l.glanz > .25; g.save(); g.translate(l.x, l.y);
+  if (an) { const a = .35 + Math.sin(K.zeit * 4 + l.x) * .12 + l.glanz * .5, v = g.createRadialGradient(0, 0, r * .8, 0, 0, r * 1.55); v.addColorStop(0, `rgba(255,205,60,${a})`); v.addColorStop(1, 'rgba(255,205,60,0)'); g.fillStyle = v; g.beginPath(); g.arc(0, 0, r * 1.55, 0, 7); g.fill(); }
+  g.save(); g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip(); const t = g.createLinearGradient(0, -r, 0, r); t.addColorStop(0, an ? '#b8730a' : '#241a3d'); t.addColorStop(1, an ? '#ffd65a' : '#4c3a78'); g.fillStyle = t; g.fillRect(-r, -r, 2 * r, 2 * r);
+  g.strokeStyle = an ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.2)'; g.lineWidth = 3; for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(i * 24 - r, -r); g.lineTo(i * 24 + r, r); g.moveTo(i * 24 + r, -r); g.lineTo(i * 24 - r, r); g.stroke(); }
+  durch.filter((d) => d.l === l).forEach((d) => { g.globalAlpha = 1 - d.t * .5; B.bombeMalen(d.dx * (1 - d.t), d.dy * (1 - d.t), 38 * (1 - d.t * .75), d.farbe, d.t * 3, 0); g.globalAlpha = 1; });
+  if (l.auf < .98) { g.save(); g.translate(0, -2 * r * l.auf); g.fillStyle = '#ffb35c'; g.beginPath(); g.arc(0, 0, r + 2, 0, 7); g.fill(); g.strokeStyle = '#d97f2b'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r * .78, 0, 7); g.stroke(); g.fillStyle = '#5a2f12'; [-1, 1].forEach((s) => { g.beginPath(); g.arc(s * r * .28, -r * .14, r * .09, 0, 7); g.fill(); }); g.strokeStyle = '#5a2f12'; g.lineWidth = r * .08; g.lineCap = 'round'; g.beginPath(); g.arc(0, r * .02, r * .34, .35, Math.PI - .35); g.stroke(); g.restore(); }
+  g.restore();
+  if (phase === 'spiel' && l === dran()) { const p = .5 + Math.sin(K.zeit * 6) * .5; g.strokeStyle = `rgba(255,255,255,${.5 + p * .5})`; g.lineWidth = 12 + p * 14; g.beginPath(); g.arc(0, 0, r + 15 + p * 5, 0, 7); g.stroke(); g.strokeStyle = '#ff9a1f'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, r + 26 + p * 8, 0, 7); g.stroke(); }
+  g.strokeStyle = an ? '#ffc21a' : l.r < 63 ? '#ff5fae' : '#7a4fd0'; g.lineWidth = 13; g.beginPath(); g.arc(0, 0, r + 4, 0, 7); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, r + 6, 3.6, 5.2); g.stroke();
+  if (l.gold) { g.fillStyle = '#fff'; B.stern(0, 3, r * .42 * (1 + l.glanz * .5)); } g.restore();
+}
+function zwergMalen() {
+  const z = ZWERGE[runde]; if (!z.da()) return; const h = 235, b = h * z.naturalWidth / z.naturalHeight, x = zwergX(); B.schatten(x, 768, 85, .28);
+  g.save(); g.translate(x, 770 - zwerg.hoch); g.rotate(zwerg.nass ? Math.sin(K.zeit * 34) * .06 : Math.sin(zwerg.t * 4) * .04); g.drawImage(z, -b / 2, -h, b, h);
+  if (zwerg.nass) { g.fillStyle = 'rgba(120,200,255,.8)'; for (let i = 0; i < 9; i++) { B.tropfenForm(-70 + i * 17, -200 + (K.zeit * 190 + i * 61) % 190, 7); g.fill(); } } g.restore();
+}
+function anzeige() {
+  const n = RUNDEN[runde].ziel, w = n > 8 ? 36 : 54; K.pille(24, 18, 48 + n * w);   // so viele Treffer fehlen noch
+  for (let i = 0; i < n; i++) { const x = 66 + i * w; g.globalAlpha = i < punkte ? 1 : .4; g.fillStyle = i < punkte ? '#ffc21a' : '#4c3a78'; g.beginPath(); g.arc(x, 52, w * .37, 0, 7); g.fill(); g.globalAlpha = 1; if (i < punkte && RUNDEN[runde].sterne) { g.fillStyle = '#fff'; B.stern(x, 53, 11); } }
+  K.pille(24, 98, 222); const s = runde + (phase === 'spiel' ? 0 : 1); for (let i = 0; i < 3; i++) { g.fillStyle = i < s ? '#ffc928' : 'rgba(154,166,180,.45)'; B.stern(74 + i * 61, 134, 25); }
+}
+function malen() {
+  if (regenbogen) { g.lineWidth = 24; ['#ff5c6c', '#ff9f3f', '#ffe14a', '#6fd06a', '#4fa8ff', '#9a6bf0'].forEach((f, i) => { g.globalAlpha = .62; g.strokeStyle = f; g.beginPath(); g.arc(640, 640, 610 - i * 23, Math.PI, Math.PI + Math.PI * regenbogen); g.stroke(); }); g.globalAlpha = 1; }
+  wandMalen(); zwergMalen(); if (phase === 'spiel' || phase === 'pause') B.eimerMalen(); B.wasserMalen(); if (phase === 'spiel' || phase === 'pause') B.handMalen(); B.glasMalen(); anzeige();
+  if (phase === 'spiel' && !B.wartet && K.zeit - letzterTipp > 3) { const z = zielPunkt(); if (z) K.hand(...z); }
+}
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="spiele.js?v=3"></script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

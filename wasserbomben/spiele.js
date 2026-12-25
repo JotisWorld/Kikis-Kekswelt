@@ -1,7 +1,7 @@
 // Knöpfe „Spiel 1“, „Spiel 2“ … oben neben der Überschrift: alle Wasserbomben-Spiele gehören zusammen (Tea, 25.12.2026).
 // Neues Spiel: hier in SPIELE eintragen, dann erscheint der Knopf in allen Spielen. Einbinden vor vollbild.js:  <script src="spiele.js"></script>
 (function () {
-  const SPIELE = ['index.html', 'spiel-2.html', 'spiel-3.html', 'spiel-4.html'], WORT = { de: 'Spiel', en: 'Game', el: 'Παιχνίδι' };
+  const SPIELE = ['index.html', 'spiel-2.html', 'spiel-3.html', 'spiel-4.html', 'spiel-5.html', 'spiel-6.html'], WORT = { de: 'Spiel', en: 'Game', el: 'Παιχνίδι' };
   const datei = location.pathname.split('/').pop() || 'index.html', gruppe = document.createElement('div'); gruppe.style.cssText = 'display:flex;gap:6px';
   // Handy quer: alles in einer Zeile, nur die Zahlen
   document.head.insertAdjacentHTML('beforeend', '<style>@media (max-height: 480px) { .knopf .wort { display: none; } header { flex-wrap: nowrap !important; gap: 6px !important; } header .rechts { flex-wrap: nowrap !important; } h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .knopf { white-space: nowrap; } }</style>');

@@ -7,11 +7,11 @@
 <!--
   Basketball bei Mick (Start: im Zimmer Bilderrahmen antippen, Puzzle lösen, rosa Knopf).
   Der Ball fliegt genau dorthin, wo man hintippt (Tea, 24.12.2026: kein schwingender Bogen, das war Frust).
-    Auf Ring oder Netz getippt = Treffer (zählt doppelt, 2 Kekse), auch wenn der Korb gerade fährt.
-    Auf das Brett getippt = der Ball tanzt auf dem Ring und fällt hinein.
-    Woandershin getippt = Papagei Rio schaukelt herbei, schnappt den Ball und lässt ihn in den Korb plumpsen.
+    Auf Ring oder Netz gezielt = Treffer (zählt doppelt, 2 Kekse), auch wenn der Korb gerade fährt.
+    Knapp am Ring = der Ball tanzt auf dem Ring: jeder dritte fällt hinein, die anderen daneben.
+    Brett, Wand oder nur auf den Ball getippt = daneben (Tea, 25.12.2026: auch für Teenager, wer nicht zielt, trifft nicht). Keine Hilfe.
   Mit der Maus sieht man vorher den gepunkteten Bogen bis zum Mauszeiger, über dem Korb wird er golden.
-  JEDER Wurf wird also ein Korb: man kann nicht verlieren und nicht hängen bleiben.
+  Man kann nicht verlieren und nicht hängen bleiben, Fehlwürfe kosten nichts.
   Drei Runden (kleine Bälle oben links): Korb steht still, Korb fährt hin und her, Korb fliegt im Kreis (goldener Ball).
   Zum Schluss der Riesenkorb: ein Tipp, und es regnet 3 Bonbons und 1 Lolli. Dann zurück ins Zimmer oder nochmal.
   Zwei genaue Treffer hintereinander: der Ball zieht einen Feuerschweif. Keine Schrift im Spiel. Leertaste wirft auch.
@@ -38,11 +38,11 @@ function korbBei(t) {
   return { x: 800, y: 350 };
 }
 const bogen = (zx, zy, u) => ({ x: START.x + (zx - START.x) * u, y: START.y + (zy - START.y) * u - 4 * 270 * u * (1 - u), r: 88 - 42 * u });
-// Wohin wurde getippt? 'genau' (Ring oder Netz), 'rand' (Brett) oder 'wand' (woanders)
+// Wohin wurde getippt? 'genau' (Ring oder Netz), 'rand' (knapp daneben) oder 'wand' (Brett oder woanders)
 function wohin(x, y) {
   const p = korbBei(0), dx = Math.abs(x - p.x), dy = y - p.y;
-  if (dx < 105 && dy > -75 && dy < 150) return 'genau';
-  if (dx < 185 && dy > -230 && dy < 190 || y > 650) return 'rand';      // Brett, oder man tippt auf den Ball selbst
+  if (dx < 74 && dy > -50 && dy < 105) return 'genau';
+  if (dx < 108 && dy > -85 && dy < 130) return 'rand';
   return 'wand';
 }
 let maus = null;      // Mauszeiger zum Zielen (am Handy gibt es keinen)
@@ -52,8 +52,9 @@ function tipp(x, y, taste) {
   if (phase !== 'spiel' || ball || warte > 0) return;
   letzterTipp = K.zeit;
   const p = korbBei(FLUG), wie = taste ? 'genau' : wohin(x, y), seite = x < korbBei(0).x ? -1 : 1;
-  const z = wie === 'genau' ? p : wie === 'rand' ? { x: p.x + seite * 70, y: p.y - 40 } : { x: Math.max(60, Math.min(1540, x)), y: Math.max(70, y) };   // fährt der Korb, fliegt der Ball mit
-  ball = { art: 'flug', t: 0, zx: z.x, zy: z.y, wie, seite, dreh: 0, feuer: serie >= 2 };
+  const z = wie === 'genau' ? p : wie === 'rand' ? { x: p.x + seite * 70, y: p.y - 40 } : { x: Math.max(60, Math.min(1540, x)), y: Math.max(70, Math.min(600, y)) };   // fährt der Korb, fliegt der Ball mit
+  const aus = wie === 'wand' || wie === 'rand' && Math.random() < .67;
+  ball = { art: 'flug', t: 0, zx: z.x, zy: z.y, aus, wie, seite, dreh: 0, feuer: serie >= 2 };
   K.klang(260, .2, 'triangle', .13, 560);
 }
 const dong = () => { K.klang(190, .14, 'sine', .25, 110); K.rauschen(.06, 300, .3); };
@@ -74,6 +75,8 @@ function schritt(dt) {
   if (phase === 'regen' && phasenZeit > 1.4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
   for (let i = funken.length - 1; i >= 0; i--) { const f = funken[i]; f.t -= dt; f.y -= 50 * dt; if (f.t <= 0) funken.splice(i, 1); }
 }
+// Daneben: Der Ball hüpft vom Ring oder von der Wand weg auf den Boden
+function vorbei(b, seite) { serie = 0; b.art = 'boden'; b.t = 0; b.r = 46; b.vy = -420; b.vx = seite * 300; K.klang(420, .16, 'triangle', .1, 330, .1); K.klang(330, .24, 'triangle', .1, 220, .26); }
 function ballSchritt(dt) {
   const b = ball, p = korbBei(0); b.t += dt; b.dreh += dt * 7;
   if (b.art === 'flug') {
@@ -81,16 +84,14 @@ function ballSchritt(dt) {
     if (b.feuer) for (let i = 0; i < 2; i++) funken.push({ x: b.x + (Math.random() - .5) * b.r, y: b.y + (Math.random() - .3) * b.r, r: b.r * (.25 + Math.random() * .3), t: .45 });
     if (u < 1) return;
     const d = b.zx - p.x; b.t = 0;
-    if (b.wie === 'genau' || b.riese) { b.art = 'rein'; b.genau = true; b.x0 = b.x; b.y0 = b.y; }
-    else if (b.wie === 'rand') { b.art = 'rand'; b.x0 = p.x + b.seite * 74; dong(); wackeln = 1; }
-    else { b.art = 'wand'; b.x0 = b.x; b.y0 = b.y; b.vy = -160; b.vx = Math.sign(d) * -40; dong(); rio.art = 'holt'; rio.t = 0; rio.von = { x: rio.x, y: rio.y }; }
+    if (b.wie === 'genau' && !b.aus || b.riese) { b.art = 'rein'; b.genau = true; b.x0 = b.x; b.y0 = b.y; }
+    else if (b.wie === 'wand') { dong(); vorbei(b, Math.sign(d) || 1); }
+    else { b.art = 'rand'; b.x0 = p.x + b.seite * 74; dong(); wackeln = 1; }
   } else if (b.art === 'rand') {       // tanzt auf dem Ring: links, rechts, hinein
     const u = b.t / .95, k = Math.min(1, u); b.x = b.x0 + (p.x - b.x0) * k + Math.sin(k * Math.PI * 2) * b.seite * -50 * (1 - k); b.y = p.y - 46 - Math.abs(Math.sin(k * Math.PI * 2.5)) * 85 * (1 - k * .6); b.r = 46;
     if (!b.zwei && u > .4) { b.zwei = true; dong(); wackeln = .7; }
+    if (b.aus && u > .72) { dong(); wackeln = .7; vorbei(b, b.seite); return; }
     if (u >= 1) { b.art = 'rein'; b.t = 0; b.x0 = b.x; b.y0 = b.y; }
-  } else if (b.art === 'wand') {
-    if (rio.art === 'traegt') { b.x = rio.x; b.y = rio.y + 62; b.r = 46; }
-    else { b.vy += 700 * dt; b.x += b.vx * dt; b.y = Math.min(600, b.y + b.vy * dt); b.r = 46; }
   } else if (b.art === 'rein') {
     const u = Math.min(1, b.t / .34), gr = korb.gr; b.x = b.x0 + (p.x - b.x0) * Math.min(1, u * 2.5); b.y = b.y0 + (p.y + 125 * gr - b.y0) * u * u; if (!b.riese) b.r = 46;
     if (u < 1) return;
@@ -101,7 +102,7 @@ function ballSchritt(dt) {
     b.art = 'boden'; b.t = 0; b.vy = 300; b.vx = (Math.random() < .5 ? -1 : 1) * 260;
   } else {                             // fällt auf den Boden, hüpft weg; der nächste Ball liegt schon bereit
     b.vy += 1900 * dt; b.y += b.vy * dt; b.x += b.vx * dt; if (b.y > 770) { b.y = 770; b.vy *= -.55; if (b.t < .7) dong(); }
-    if (b.t > .55) { ball = null; warte = .12; if (phase === 'spiel' && punkte >= ZIEL[runde]) { geschafft++; phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(800, 300, 160, 1.7); hops = 1; } }
+    if (b.t > (b.aus ? 1.15 : .55)) { ball = null; warte = .12; if (phase === 'spiel' && punkte >= ZIEL[runde]) { geschafft++; phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(800, 300, 160, 1.7); hops = 1; } }
   }
 }
 function rioSchritt(dt) {

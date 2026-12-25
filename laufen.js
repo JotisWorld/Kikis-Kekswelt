@@ -88,9 +88,10 @@
       const umkehrbar = !hops && von !== 'tor' && nach !== 'tor' && !von.startsWith('keksRand') && !nach.startsWith('keksRand')
         && DRAUSSEN.includes(von) === DRAUSSEN.includes(nach);
       if (hops) kiki.classList.remove('laeuft');
-      let t0 = null;
+      let t0 = null, tLetzt = 0;
       function schritt(t) {
-        if (t0 === null) t0 = t;
+        if (t0 === null) t0 = t; else if (t - tLetzt > 70) t0 += t - tLetzt - 70;   // stockt das Bild, läuft Kiki danach von derselben Stelle sichtbar weiter statt zu springen (Tea, 25.12.2026)
+        tLetzt = t;
         const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
         pos.x = start.x + (zx - start.x) * f; pos.y = start.y + (zy - start.y) * f;
         setzeKiki();
@@ -99,7 +100,7 @@
         const pause = window.doseAmWeg && (!hops || f === 1) ? window.doseAmWeg(pos.x, pos.y, f === 1 && i === weg.length - 1) : 0;
         if (pause) {
           kiki.classList.remove('laeuft');
-          setTimeout(() => { if (!hops) kiki.classList.toggle('links', zx < start.x - .1); kiki.classList.add('laeuft'); t0 = performance.now() - f * dauer; requestAnimationFrame(schritt); }, pause);
+          setTimeout(() => { if (!hops) kiki.classList.toggle('links', zx < start.x - .1); kiki.classList.add('laeuft'); t0 = tLetzt = performance.now(); t0 -= f * dauer; requestAnimationFrame(schritt); }, pause);
           return;
         }
         if (f < 1 && wartend && umkehrbar) {

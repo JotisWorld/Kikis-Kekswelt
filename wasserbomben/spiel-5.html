@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wasserschlacht · Kikis Kekswelt</title>
+<!--
+  Wasserbomben, Spiel 5: die Wasserschlacht (Tea, 25.12.2026). Der Spieler wirft selbst, mit der eigenen Hand (werfen.js).
+  Mick, Kiki und Biskoti tauchen hinter Büschen und GROSSEN Gartenzwergen auf und werfen Wasserbomben nach dem Spieler.
+  - Tippen auf eine Figur: Bombe werfen. Trifft man, während sie gerade ausholt, platzt ihr die eigene Bombe über dem Kopf (zählt doppelt).
+  - Tippen auf eine anfliegende Bombe: sie platzt in der Luft, und man bleibt trocken.
+  - Rio schwebt auf seiner Stange an Luftballons vorbei und pikst mit dem Schnabel einen Wasserballon auf: Dusche für die anderen. Auf Rio kann man nicht werfen.
+  - Drei Runden: 1. Mick, 2. Kiki und Biskoti, 3. alle zusammen. Eine Runde ist fertig, wenn alle pitschnass sind.
+  - Wird man selbst pitschnass (6 Tropfen), kommt ein Handtuch, und es geht weiter. Man kann nicht verlieren.
+  Zum Schluss Planschbecken und Pokal: ein goldener Stern für jede Runde, in der man trockener war als die anderen (kein Handtuch).
+  In jeder Runde stehen andere von Teas Gartenzwergen, Büschen, Blumentöpfen und griechischen Statuen im Garten.
+  Keine Schrift im Spiel. Leertaste wirft auf die nächste Figur, Pfeiltasten wechseln die Runde.
+-->
+<style>
+  .pfeil { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: clamp(34px, 5vw, 66px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: #ff8a3c; padding: 0; cursor: pointer; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+  .pfeil svg { width: 60%; pointer-events: none; } .pfeil:disabled { opacity: .35; cursor: default; } .pfeil[hidden] { display: none; }
+  #rundeZurueck { left: 1.2%; } #rundeVor { right: 1.2%; }
+  .pfeil.ruft { animation: ruft .8s ease-in-out infinite alternate; } @keyframes ruft { to { transform: translateY(-50%) scale(1.25); } }
+</style>
+</head>
+<body>
+<script src="../spielkern.js"></script>
+<script src="werfen.js"></script>
+<script>
+const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
+  titel: { de: 'Wasserschlacht', en: 'Water Fight', el: 'Νεροπόλεμος' },
+  spiel: { de: 'Wasserschlacht: Tippe auf Mick, Kiki und Biskoti, dann werden sie nass. Tippe auf anfliegende Wasserbomben, dann bleibst du trocken.', en: 'Water fight: tap Mick, Kiki and Biskoti to soak them. Tap flying water balloons to stay dry.', el: 'Νεροπόλεμος: πάτα τον Μικ, την Κίκι και τον Μπισκότι για να τους βρέξεις. Πάτα τις νερόμπομπες που έρχονται για να μείνεις στεγνός.' } });
+const { g, W, H } = K, ROCK = localStorage.getItem('kekswelt-avatar') === 'rock';
+// oben = so viel vom Bild ist Kopf und Oberkörper; mitte = wo der Kopf im Bild sitzt (0 bis 1)
+const FIGUR = {
+  mick: { bild: K.bild('../bilder/avatare/junge-brille-sitzt.webp'), oben: .5, mitte: .4, ton: 1 },
+  kiki: { bild: K.bild(ROCK ? '../bilder/kiki2-gehen/schritt-3.webp' : '../bilder/kiki-gehen/schritt-3.webp'), oben: .62, mitte: .5, ton: 1.35 },
+  biskoti: { bild: K.bild('../bilder/biskoti-steht.webp'), oben: .62, mitte: .5, ton: 1.7 } };
+const rioBild = K.bild('../bilder/basketball/rio.webp');
+// Verstecke von hinten nach vorne: x, y (Boden), h (Höhe). In jeder Runde stehen dort andere von Teas Zwergen, Büschen und Töpfen.
+const VERSTECKE = [{ x: 1010, y: 640, h: 235 }, { x: 700, y: 662, h: 255 }, { x: 1410, y: 690, h: 260 }, { x: 440, y: 745, h: 305 }, { x: 195, y: 830, h: 335 }];
+const GARTEN = [
+  ['shop/einzeln/zwergin-blumentopf', 'shop/einzeln/flieder', 'shop/einzeln/hortensie', 'shop/einzeln/zwerg-giesskanne', 'shop/einzeln/rosenbusch'],
+  ['shop/einzeln/rosenbusch', 'shop/einzeln/hortensie-topf', 'shop/einzeln/monstera', 'shop/einzeln/zwerg-gemuese', 'shop/einzeln/wandelroeschen'],
+  ['shop/einzeln/zwerg-gemuese', 'shop/einzeln/zwergin-blumentopf', 'shop/einzeln/hortensie', 'shop/einzeln/flieder', 'shop/einzeln/zwerg-giesskanne']].map((r) => r.map((n) => K.bild(`../bilder/${n}.webp`)));
+// Nur zum Anschauen, dahinter versteckt sich niemand: x, y, h
+const DEKO = [[['shop/einzeln/rose', 860, 610, 105], ['shop/einzeln/lavendel', 1225, 622, 115], ['shop/einzeln/bogenhanf', 585, 604, 100]],
+  [['wasserbomben/statue-zeus', 855, 622, 165], ['wasserbomben/statue-eule', 1215, 630, 150], ['shop/einzeln/lavendel', 580, 606, 110]],
+  [['wasserbomben/statue-goettin', 855, 622, 165], ['shop/einzeln/wandelroeschen', 1222, 626, 120], ['shop/einzeln/rose', 575, 606, 105]]]
+  .map((r) => r.map(([n, x, y, h]) => ({ bild: K.bild(`../bilder/${n}.webp`), x, y, h, wackel: 0 })));
+// brauch = so viele Treffer, bis jemand ganz nass ist; ruhe = Pause im Versteck (Sekunden); rio = so oft fliegt Rio vorbei
+const RUNDEN = [{ wer: ['mick'], brauch: 4, ruhe: 1, rio: 11 }, { wer: ['kiki', 'biskoti'], brauch: 4, ruhe: 1.3, rio: 10 }, { wer: ['mick', 'kiki', 'biskoti'], brauch: 4, ruhe: 1.7, rio: 9 }];
+const EIGEN = 6;   // so viele Bomben, dann kommt das Handtuch
+let stand, nr, phase, phasenZeit, gegner, gegen, ich, ichZeigt, handtuch, rio, letzterTipp, geschafft, gab, pfuetzen;
+// phase: 'spiel', 'pause' (Runde geschafft), 'fest' (Planschbecken), 'fertig'
+
+function rundeHolen(i) {
+  nr = i; VERSTECKE.forEach((v, k) => { v.bild = GARTEN[i][k]; }); phase = 'spiel'; phasenZeit = 0; letzterTipp = K.zeit; gegen = []; handtuch = 0; const r = RUNDEN[i];
+  stand[i] = stand[i] || { handtuch: false, ich: 0, gegner: r.wer.map((n, k) => ({ n, nass: 0, zeigt: 0, platz: null, hoch: 0, zustand: 'weg', t: 0, warte: .5 + k * .9, zittern: 0, dreh: 1 })) };
+  gegner = stand[i].gegner; gegner.forEach((q) => { q.zustand = 'weg'; q.platz = null; q.hoch = 0; q.t = 0; }); ich = ichZeigt = stand[i].ich; rio = { da: false, t: 0, naechste: 4 + Math.random() * 3, froh: 0, pick: 0 }; knoepfe();
+}
+function neu() { stand = []; geschafft = [false, false, false]; pfuetzen = []; gab = false; VERSTECKE.forEach((v) => { v.wackel = 0; }); B.neu(); rundeHolen(0); }
+
+const trocken = () => gegner.filter((q) => q.nass < RUNDEN[nr].brauch), zuSehen = () => trocken().filter((q) => q.platz && q.hoch > .4);
+const lachen = (t = 1) => [700, 880, 760, 960].forEach((f, i) => K.klang(f * t * .75, .09, 'triangle', .07, f * t * .95, .06 + i * .1));
+function masse(q) { const v = q.platz, f = FIGUR[q.n], h = v.h * .8 / f.oben, w = h * (f.bild.da() ? f.bild.naturalWidth / f.bild.naturalHeight : .6), y = v.y - v.h * (.55 + .9 * q.hoch); return { x: v.x, oben: y, w, h, kopfX: v.x, kopfY: y + v.h * .24 }; }
+function nassMachen(q, menge) {
+  if (q.nass >= RUNDEN[nr].brauch) return; const m = masse(q); q.nass = Math.min(RUNDEN[nr].brauch, q.nass + menge); q.zittern = 1; B.spritzen(m.kopfX, m.kopfY, 26, null, 1); lachen(FIGUR[q.n].ton);
+  if (q.zustand === 'holt') { B.spritzen(m.kopfX, m.oben - 20, 46, '#ff5fae', 1.4); B.platsch(1.3); K.konfetti(m.kopfX, m.oben, 26); }
+  q.zustand = 'nass'; q.t = 0; if (q.nass >= RUNDEN[nr].brauch) { K.raus(m.kopfX, m.kopfY, 'keks'); K.konfetti(m.kopfX, m.kopfY, 50, 1.2); [784, 988, 1319].forEach((f, i) => K.klang(f, .2, 'triangle', .1, null, .1 + i * .08)); }
+}
+const B = Werfen(K, { landen(b) {
+  const nah = Math.max(0, Math.min(1, (b.zy - 480) / 380)); B.platsch(b.gold ? 1.4 : 1); B.spritzen(b.zx, b.zy, b.gold ? 60 : 30, b.farbe, (.7 + nah * .5) * (b.gold ? 1.6 : 1));
+  if (b.zy > 560) pfuetzen.push({ x: b.zx, y: b.zy + 10, r: 45 + nah * 55, t: 4 }); if (phase !== 'spiel') return;
+  VERSTECKE.forEach((v) => { if (Math.abs(b.zx - v.x) < v.h * .5 && b.zy > v.y - v.h && b.zy < v.y + 30) v.wackel = 1; });
+  const da = trocken().filter((q) => q.platz && q.hoch > .2).map((q) => { const m = masse(q); return { q, d: Math.hypot(b.zx - m.kopfX, (b.zy - m.kopfY - q.platz.h * .15) * .8) / q.platz.h }; }).sort((a, c) => a.d - c.d);
+  if (b.gold) da.forEach((n) => nassMachen(n.q, 2)); else if (da.length && da[0].d < .62) nassMachen(da[0].q, da[0].q.zustand === 'holt' ? 2 : 1); else if (da.length && da[0].d < 1.15) nassMachen(da[0].q, .5);   // knapp daneben: ein paar Spritzer
+} });
+
+// ---------- Tippen ----------
+const ort = (q) => { const u = Math.min(1, q.t / q.flug); return { x: q.x + (q.zx - q.x) * u, y: q.y + (q.zy - q.y) * u - q.bogen * 4 * u * (1 - u), r: q.r + (165 - q.r) * u * u }; };
+function abwehren(i) { const q = gegen[i], o = ort(q); gegen.splice(i, 1); B.spritzen(o.x, o.y, 44, q.farbe, 1.3); B.platsch(1.1); K.konfetti(o.x, o.y, 16); [880, 1175].forEach((f, k) => K.klang(f, .14, 'triangle', .1, f * 1.2, k * .07)); }
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit;
+  if (phase === 'fest' || phase === 'fertig') { B.spritzen(x, y, 34, ['#ff5fae', '#ffd23f', '#9a6bf0', '#1fb5a8'][Math.floor(Math.random() * 4)], 1.2); B.platsch(.8); lachen(1 + Math.random() * .6); return; }
+  if (phase !== 'spiel') { B.tipp(x, y); return; }
+  if (taste) { if (gegen.length) return abwehren(0); const q = zuSehen()[0]; if (q) { const m = masse(q); x = m.kopfX; y = m.kopfY; } else y = 560; }
+  for (let i = gegen.length - 1; i >= 0; i--) { const o = ort(gegen[i]); if (Math.hypot(o.x - x, o.y - y) < o.r + 48) return abwehren(i); }
+  // Auf Rio wird nie geworfen (Tea, 25.12.2026: Tiere sind nur in lustigen Rollen dabei). Wer ihn antippt, dem hilft er mit dem Schnabel.
+  if (rio.da && Math.hypot(x - rio.x, y - rio.y) < 140 && !zuSehen().some((q) => { const m = masse(q); return Math.hypot(x - m.kopfX, y - m.kopfY) < q.platz.h * .4; })) { if (rio.wirft) schnabel(); else kraechzen(); return; }
+  B.tipp(x, y);
+}
+function kraechzen() { rio.froh = 1.2; K.klang(1300, .12, 'sawtooth', .035, 1700); K.klang(1500, .16, 'sawtooth', .035, 1900, .15); }
+// Rio pikst den goldenen Wasserballon mit dem Schnabel auf: Dusche für alle, die gerade hinter den Büschen hervorschauen
+function schnabel() { const [x, y] = ballonOrt(); rio.wirft = 0; rio.pick = 1; B.platsch(1.5); B.spritzen(x, y, 60, '#ffc21a', 1.8); K.konfetti(x, y, 40, 1.2); kraechzen(); dusche = { t: 0, wer: zuSehen() }; }
+const ballonOrt = () => [rio.x - 92, rio.y - 62];
+
+// ---------- Knöpfe „zurück“ und „vor“ (vorige und nächste Runde) ----------
+const TEXT = { de: ['Vorige Runde', 'Nächste Runde'], en: ['Previous round', 'Next round'], el: ['Προηγούμενος γύρος', 'Επόμενος γύρος'] };
+const [knopfZurueck, knopfVor] = [['rundeZurueck', 'M15 5 L8 12 L15 19'], ['rundeVor', 'M9 5 L16 12 L9 19']].map(([id, weg]) => {
+  const k = document.createElement('button'); k.id = id; k.className = 'pfeil'; k.innerHTML = `<svg viewBox="0 0 24 24"><path d="${weg}" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; document.getElementById('buehne').appendChild(k); return k;
+});
+function knopfSprache() { const t = TEXT[localStorage.getItem('kekswelt-sprache')] || TEXT.de; knopfZurueck.setAttribute('aria-label', t[0]); knopfVor.setAttribute('aria-label', t[1]); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knopfSprache, 0)); knopfSprache();
+function knoepfe() { knopfZurueck.hidden = knopfVor.hidden = phase !== 'spiel'; knopfZurueck.disabled = nr === 0; knopfVor.disabled = nr === 2; [knopfZurueck, knopfVor].forEach((k) => k.classList.remove('ruft')); }
+function blaettern(d) { if (phase !== 'spiel' || !RUNDEN[nr + d]) return; B.leeren(); K.klang(520, .15, 'triangle', .1, d > 0 ? 780 : 360); rundeHolen(nr + d); }
+knopfZurueck.addEventListener('click', () => blaettern(-1)); knopfVor.addEventListener('click', () => blaettern(1));
+addEventListener('keydown', (e) => { if (e.code === 'ArrowLeft') blaettern(-1); if (e.code === 'ArrowRight') blaettern(1); });
+
+// ---------- Ablauf ----------
+function abfeuern(x, y, r, farbe, flug = 1.35) { gegen.push({ x, y, r, farbe, t: 0, flug, zx: 330 + Math.random() * 900, zy: 340 + Math.random() * 230, bogen: 120 + Math.random() * 90, dreh: (Math.random() - .5) * 6 }); K.klang(620, .35, 'triangle', .08, 260); }
+function gegnerSchritt(q, dt) {
+  q.t += dt; q.zittern = Math.max(0, q.zittern - dt * 1.1); q.zeigt += (q.nass / RUNDEN[nr].brauch - q.zeigt) * Math.min(1, dt * 6);
+  const fertig = q.nass >= RUNDEN[nr].brauch, z = q.zustand;
+  if (z === 'weg') { q.hoch += (0 - q.hoch) * Math.min(1, dt * 9); if (q.hoch < .03) q.platz = q.platz && q.t < .3 ? q.platz : null;
+    if (!fertig && q.t > q.warte && phase === 'spiel') { const frei = VERSTECKE.filter((v) => v !== q.alt && !gegner.some((o) => o.platz === v)); q.platz = q.alt = frei[Math.floor(Math.random() * frei.length)]; q.dreh = q.platz.x > 800 ? -1 : 1; q.zustand = 'da'; q.t = 0; K.klang(700 * FIGUR[q.n].ton * .8, .12, 'sine', .07, 1200); } return; }
+  q.hoch += (1 - q.hoch) * Math.min(1, dt * 9);
+  if (z === 'da' && q.t > .9) { q.zustand = 'holt'; q.t = 0; q.farbe = ['#ff5fae', '#2f8ee0', '#ff9a1f', '#9a6bf0'][Math.floor(Math.random() * 4)]; }
+  else if (z === 'holt' && q.t > 1.15) { const m = masse(q); abfeuern(m.kopfX, m.oben - 26, q.platz.h * .13, q.farbe); q.zustand = 'ruht'; q.t = 0; }
+  else if (z === 'ruht' && q.t > 1.1 && !B.wartet || z === 'nass' && q.t > (fertig ? 1.8 : 1)) { q.zustand = 'weg'; q.t = 0; q.warte = RUNDEN[nr].ruhe * (.6 + Math.random() * .8); }
+}
+function rioSchritt(dt) {
+  rio.t += dt; rio.froh = Math.max(0, rio.froh - dt); rio.pick = Math.max(0, rio.pick - dt * 2.6);
+  if (!rio.da) { if (rio.t > rio.naechste && phase === 'spiel' && !geschafft[nr]) { rio.da = true; rio.t = 0; rio.links = Math.random() < .5; rio.wirft = .3 + Math.random() * .35; K.klang(1300, .14, 'sawtooth', .04, 1700); K.klang(1500, .16, 'sawtooth', .04, 1100, .16); } return; }
+  const u = rio.t / 8.5; rio.x = (rio.links ? u : 1 - u) * 1900 - 150; rio.y = 335 + Math.sin(K.zeit * 1.6) * 26;
+  if (rio.wirft && phase === 'spiel' && (u > rio.wirft && zuSehen().length || u > .8)) schnabel();
+  if (u > 1) { rio.da = false; rio.t = 0; rio.naechste = RUNDEN[nr].rio * (.7 + Math.random() * .6); }
+}
+let dusche = null;   // Rios Wasser, das auf Mick, Kiki und Biskoti regnet
+function schritt(dt) {
+  phasenZeit += dt; B.schritt(dt); VERSTECKE.forEach((v) => { v.wackel = Math.max(0, (v.wackel || 0) - dt * 1.3); });
+  for (let i = pfuetzen.length - 1; i >= 0; i--) if ((pfuetzen[i].t -= dt) <= 0) pfuetzen.splice(i, 1);
+  if (phase === 'spiel' || phase === 'pause') { gegner.forEach((q) => gegnerSchritt(q, dt)); rioSchritt(dt); }
+  if (dusche) { dusche.t += dt / .45; if (dusche.t >= 1) { const wer = dusche.wer; dusche = null; if (phase === 'spiel') wer.forEach((q) => { if (q.platz) { const m = masse(q); B.spritzen(m.kopfX, m.oben - 30, 30, '#7cc8f5', 1.2); nassMachen(q, 1); } }); } }
+  for (let i = gegen.length - 1; i >= 0; i--) { const q = gegen[i]; q.t += dt; if (q.t < q.flug) continue; gegen.splice(i, 1); B.platsch(1.4); B.spritzen(q.zx, q.zy, 44, q.farbe, 1.9); B.nassesGlas(q.zx, q.zy, 26, 900); lachen(1.2);
+    if (phase === 'spiel' && !geschafft[nr]) { ich = stand[nr].ich = Math.min(EIGEN, ich + 1); if (ich >= EIGEN && !handtuch) { handtuch = .001; stand[nr].handtuch = true; gegen = []; B.nassesGlas(800, 400, 50, 1500); } } }
+  if (handtuch) { handtuch += dt / 1.9; if (handtuch >= .5 && ich === EIGEN) { ich = stand[nr].ich = 0; K.klang(500, .4, 'sine', .12, 1100); } if (handtuch >= 1) handtuch = 0; }
+  ichZeigt += (ich - ichZeigt) * Math.min(1, dt * 7);
+  if (phase === 'spiel' && !geschafft[nr] && !trocken().length && phasenZeit > .4) { geschafft[nr] = true; phase = 'pause'; phasenZeit = 0; gegen = []; B.leeren(); knoepfe(); K.fanfare(); K.konfetti(400, 300, 90, 1.5); K.konfetti(1200, 300, 90, 1.5); }
+  if (phase === 'spiel' && geschafft[nr] && phasenZeit > 1.5) (nr < 2 ? knopfVor : knopfZurueck).classList.add('ruft');   // hier sind schon alle nass: der Pfeil winkt
+  if (phase === 'pause' && phasenZeit > 2.6) { const n = [nr + 1, 0, 1, 2].find((i) => geschafft[i] === false); if (n !== undefined) rundeHolen(n); else { phase = 'fest'; phasenZeit = 0; rio.da = false; pfuetzen = []; K.fanfare(); } }
+  if (phase === 'fest' || phase === 'fertig') {
+    if (Math.random() < dt * 2.2) { const x = 250 + Math.random() * 1100; B.spritzen(x, 690, 14, null, .9); }
+    if (Math.floor(phasenZeit / .45) !== Math.floor((phasenZeit - dt) / .45) && phasenZeit < 14) K.klang([392, 494, 587, 494, 440, 523, 659, 523][Math.floor(phasenZeit / .45) % 8], .2, 'triangle', .07);
+    if (phasenZeit > .9 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(720 + i * 55, 300, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); }
+    if (phase === 'fest' && phasenZeit > 4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
+  }
+}
+
+// ---------- Zeichnen ----------
+function nassBild(f) {   // dieselbe Figur, aber blau und nass (einmal vorbereitet)
+  if (f.nassB || !f.bild.da()) return f.nassB; const c = document.createElement('canvas'), h = 520, w = c.width = Math.round(h * f.bild.naturalWidth / f.bild.naturalHeight); c.height = h; const s = c.getContext('2d'); s.drawImage(f.bild, 0, 0, w, h); s.globalCompositeOperation = 'source-atop';
+  const v = s.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(60,150,235,.55)'); v.addColorStop(1, 'rgba(110,200,255,.3)'); s.fillStyle = v; s.fillRect(0, 0, w, h); s.fillStyle = 'rgba(235,248,255,.8)'; for (let i = 0; i < 46; i++) { const x = (i * 137.5) % w, y = (i * 83.3) % h, r = 2 + i % 4; s.beginPath(); s.ellipse(x, y, r, r * 1.7, 0, 0, 7); s.fill(); } return f.nassB = c;
+}
+function figurMalen(n, x, y, w, h, nass, dreh = 1, kipp = 0) { const f = FIGUR[n]; if (!f.bild.da()) return; g.save(); g.translate(x, y + h); g.rotate(kipp); g.scale(dreh, 1); const l = -w * f.mitte; g.drawImage(f.bild, l, -h, w, h); const b = nass > .02 && nassBild(f); if (b) { g.globalAlpha = Math.min(1, nass); g.drawImage(b, l, -h, w, h); } g.restore(); }
+function gegnerMalen(q) {
+  if (!q.platz || q.hoch < .03) return; const m = masse(q), v = q.platz, z = Math.sin(K.zeit * 42) * q.zittern * v.h * .035, hops = q.nass >= RUNDEN[nr].brauch ? Math.abs(Math.sin(K.zeit * 7)) * v.h * .06 : 0;
+  g.save(); g.beginPath(); g.rect(0, 0, W, v.y - v.h * .4); g.clip(); figurMalen(q.n, m.x + z, m.oben - hops, m.w, m.h, q.zeigt * .95, q.dreh, Math.sin(K.zeit * 3 + v.x) * .025); g.restore();
+  if (q.zustand === 'holt') { const u = Math.min(1, q.t / .5), s = Math.sin(K.zeit * 16) * .1; B.bombeMalen(m.kopfX + Math.sin(K.zeit * 9) * 6, m.oben - v.h * .1 * u, v.h * .15 * u, q.farbe, s, s); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .5, r1 = v.h * .24, r2 = v.h * (.29 + .03 * Math.sin(K.zeit * 14)); g.beginPath(); g.moveTo(m.kopfX + Math.cos(a) * r1, m.oben - v.h * .1 + Math.sin(a) * r1); g.lineTo(m.kopfX + Math.cos(a) * r2, m.oben - v.h * .1 + Math.sin(a) * r2); g.stroke(); } }
+  if (q.zeigt > .3) { g.fillStyle = 'rgba(130,205,255,.9)'; for (let i = 0; i < 4; i++) { const t = (K.zeit * 1.1 + i * .27) % 1; g.globalAlpha = 1 - t; B.tropfenForm(m.kopfX + (i - 1.5) * v.h * .15, m.oben + v.h * (.2 + t * .5), v.h * .02); g.fill(); } g.globalAlpha = 1; }
+}
+function versteckMalen(v) { if (!v.bild.da()) return; const w = v.h * v.bild.naturalWidth / v.bild.naturalHeight; B.schatten(v.x, v.y - 6, w * .46, .22); g.save(); g.translate(v.x, v.y); g.rotate(Math.sin(K.zeit * 26) * v.wackel * .045); g.drawImage(v.bild, -w / 2, -v.h, w, v.h); g.restore(); }
+function rioMalen(x, y, h = 270) {   // Rio sitzt auf seiner Stange, drei Luftballons tragen sie
+  if (!rioBild.da()) return; const w = h * rioBild.naturalWidth / rioBild.naturalHeight, k = h / 270; g.save(); g.translate(x, y); g.rotate(Math.sin(K.zeit * 1.9) * .07 + (rio.froh ? Math.sin(K.zeit * 14) * .06 : 0) - Math.sin(rio.pick * Math.PI) * .32);
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; [[-70, -205, -58], [0, -232, 0], [70, -205, 42]].forEach(([bx, by, sx]) => { g.beginPath(); g.moveTo(sx * k, 26 * k); g.lineTo(bx * k, by * k + 46 * k); g.stroke(); });
+  [[-70, -205, '#ff5fae'], [70, -205, '#2bb3b1'], [0, -232, '#ffd23f']].forEach(([bx, by, f], i) => { const s = Math.sin(K.zeit * 2 + i) * 4, v = g.createRadialGradient(bx * k - 14 * k, by * k - 16 * k, 2, bx * k, by * k, 50 * k); v.addColorStop(0, '#fff'); v.addColorStop(.35, f); v.addColorStop(1, f); g.fillStyle = v; g.beginPath(); g.ellipse(bx * k + s, by * k, 40 * k, 48 * k, 0, 0, 7); g.fill(); });
+  g.drawImage(rioBild, -w * .42, -h * .42, w, h); g.restore();
+}
+function meinTropfen(x, y, r, voll) { g.fillStyle = 'rgba(150,170,190,.35)'; B.tropfenForm(x, y, r); g.fill(); if (voll > 0) { g.save(); B.tropfenForm(x, y, r); g.clip(); g.fillStyle = '#2f9ff0'; g.fillRect(x - r, y + r * 1.25 - voll * r * 2.75, r * 2, voll * r * 2.75); g.restore(); } g.strokeStyle = '#fff'; g.lineWidth = 3; B.tropfenForm(x, y, r); g.stroke(); }
+function anzeige() {
+  const n = gegner.length; K.pille(24, 18, 24 + n * 128);   // die anderen: Gesicht und wie nass sie schon sind
+  gegner.forEach((q, i) => { const f = FIGUR[q.n], x = 74 + i * 128, y = 52; g.save(); g.beginPath(); g.arc(x, y, 29, 0, 7); g.fillStyle = '#cfeaff'; g.fill(); g.clip(); if (f.bild.da()) { const b = f.bild, s = b.naturalWidth, kopf = q.n === 'mick' ? [.18, 0, .52] : q.n === 'kiki' ? [.22, .01, .56] : [.12, .02, .76]; g.drawImage(b, s * kopf[0], b.naturalHeight * kopf[1], s * kopf[2], s * kopf[2], x - 31, y - 31, 62, 62); } g.restore(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 29, 0, 7); g.stroke(); meinTropfen(x + 54, y + 4, 19, q.zeigt); });
+  K.pille(24, 98, 222); for (let i = 0; i < 3; i++) { if (i === nr) { g.fillStyle = 'rgba(112,73,184,.22)'; g.beginPath(); g.arc(74 + i * 61, 132, 31, 0, 7); g.fill(); } g.fillStyle = geschafft[i] ? '#ffc928' : 'rgba(154,166,180,.55)'; B.stern(74 + i * 61, 134, 25); }
+  K.pille(560, 812, 420); g.fillStyle = '#f6c9a0'; g.strokeStyle = '#b5764c'; g.lineWidth = 3; g.beginPath(); g.arc(606, 846, 25, 0, 7); g.fill(); g.stroke();   // ich selbst: sechs Tropfen, dann kommt das Handtuch
+  g.fillStyle = '#2b2340'; [-9, 9].forEach((d) => { g.beginPath(); g.arc(606 + d, 841, 3.6, 0, 7); g.fill(); }); g.lineWidth = 3.5; g.strokeStyle = '#2b2340'; g.beginPath(); g.arc(606, 848, 11, .3, 2.84); g.stroke();
+  for (let i = 0; i < EIGEN; i++) meinTropfen(662 + i * 50, 851, 17, Math.max(0, Math.min(1, ichZeigt - i)));
+}
+function handtuchMalen() {
+  const u = handtuch, x = -900 + u * 3300; g.save(); g.translate(x, 0); g.rotate(Math.sin(u * 14) * .03); const v = g.createLinearGradient(-420, 0, 420, 0); v.addColorStop(0, '#fff'); v.addColorStop(.5, '#ffe3f0'); v.addColorStop(1, '#fff'); g.fillStyle = v; g.beginPath(); g.moveTo(-420, -40); for (let i = 0; i <= 12; i++) g.lineTo(420 + Math.sin(i * 1.3 + u * 20) * 26, -40 + i * 82); for (let i = 12; i >= 0; i--) g.lineTo(-420 + Math.sin(i * 1.3 + u * 20) * 26, -40 + i * 82); g.closePath(); g.fill();
+  g.globalAlpha = .75; ['#ff8cc6', '#2bb3b1', '#ffd23f'].forEach((f, i) => { g.fillStyle = f; g.fillRect(-300 + i * 90, -40, 44, 990); g.fillRect(40 + i * 90, -40, 44, 990); }); g.restore();
+}
+function pokal(x, y, s, sterne) {
+  g.save(); g.translate(x, y); g.scale(s, s); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); });
+  g.fillStyle = v; g.beginPath(); g.moveTo(-92, -150); g.lineTo(92, -150); g.bezierCurveTo(92, -40, 60, 6, 18, 18); g.lineTo(18, 56); g.lineTo(64, 72); g.lineTo(64, 96); g.lineTo(-64, 96); g.lineTo(-64, 72); g.lineTo(-18, 56); g.lineTo(-18, 18); g.bezierCurveTo(-60, 6, -92, -40, -92, -150); g.fill();
+  g.fillStyle = '#2f9ff0'; B.tropfenForm(0, -78, 34); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(-12, -78, 6, 13, .3, 0, 7); g.fill();
+  for (let i = 0; i < 3; i++) { const d = Math.max(0, Math.min(1, phasenZeit * 1.6 - 1.4 - i * .7)), an = i < sterne; g.fillStyle = an ? '#ffd23f' : 'rgba(255,255,255,.6)'; g.strokeStyle = '#fff'; B.stern((i - 1) * 104, -232 - (i === 1 ? 34 : 0), (an ? 52 : 38) * d); } g.restore();
+}
+function festMalen() {   // alle planschen zusammen
+  const a = Math.min(1, phasenZeit * 1.4), da = (1 - a) * 500, px = 800, py = 730;
+  g.fillStyle = 'rgba(20,60,15,.25)'; g.beginPath(); g.ellipse(px, 868 + da, 700, 34, 0, 0, 7); g.fill();
+  g.fillStyle = '#ff8cc6'; g.beginPath(); g.ellipse(px, py + da, 680, 88, 0, 0, 7); g.fill(); g.fillStyle = '#5bbcf5'; g.beginPath(); g.ellipse(px, py + da, 635, 66, 0, 0, 7); g.fill();
+  [['kiki', 430, 470], ['mick', 800, 620], ['biskoti', 1170, 440]].forEach(([n, x, h], i) => { const f = FIGUR[n]; if (!f.bild.da()) return; const w = h * f.bild.naturalWidth / f.bild.naturalHeight, t = K.zeit * 6 + i * 2, oben = py - h * f.oben * 1.08 - Math.abs(Math.sin(t)) * 38 + da; g.save(); g.beginPath(); g.rect(0, 0, W, py + 26 + da); g.clip(); figurMalen(n, x + Math.sin(t / 2) * 14, oben, w, h, .55, 1, Math.sin(t / 2) * .06); g.restore(); });
+  g.fillStyle = 'rgba(110,200,255,.85)'; g.beginPath(); g.moveTo(166, py + da); for (let x = 166; x <= 1434; x += 26) g.lineTo(x, py + 4 + Math.sin(x * .03 + K.zeit * 4) * 9 + da); g.bezierCurveTo(1434, py + 92 + da, 166, py + 92 + da, 166, py + da); g.fill();
+  const v = g.createLinearGradient(0, py, 0, 870); v.addColorStop(0, '#ff9fd0'); v.addColorStop(1, '#e0438f'); g.fillStyle = v; g.beginPath(); g.moveTo(120, py + da); g.bezierCurveTo(130, py + 96 + da, 1470, py + 96 + da, 1480, py + da); g.lineTo(1430, 842 + da); g.bezierCurveTo(1300, 892 + da, 300, 892 + da, 170, 842 + da); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 9; i++) { const u = (i - 4) / 4; B.tropfenForm(800 + u * 560, 846 - Math.abs(u) ** 2 * 44 + da, 17); g.fill(); }
+  const s = stand.filter((q) => q && !q.handtuch).length; pokal(800, 262 - (1 - a) * 400, .66, s); rioMalen(1370 + Math.sin(K.zeit * .8) * 40, 400 + Math.sin(K.zeit * 1.6) * 20, 240);
+}
+function malen() {
+  if (phase === 'fest' || phase === 'fertig') { festMalen(); B.wasserMalen(); B.glasMalen(); return; }
+  pfuetzen.forEach((q) => { g.globalAlpha = Math.min(1, q.t * .8) * .6; g.fillStyle = '#7cc8f5'; g.beginPath(); g.ellipse(q.x, q.y, q.r, q.r * .34, 0, 0, 7); g.ellipse(q.x + q.r * .6, q.y + q.r * .12, q.r * .5, q.r * .2, 0, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  DEKO[nr].forEach(versteckMalen); VERSTECKE.forEach((v) => { gegner.forEach((q) => { if (q.platz === v) gegnerMalen(q); }); versteckMalen(v); });
+  B.eimerMalen(); B.wasserMalen(); B.handMalen();
+  gegen.forEach((q) => { const o = ort(q); B.bombeMalen(o.x, o.y, o.r, q.farbe, q.dreh * q.t, Math.sin(q.t * 24) * .1); });
+  if (rio.da) { rioMalen(rio.x, rio.y); if (rio.wirft) B.bombeMalen(...ballonOrt(), 36, '#ffc21a', Math.sin(K.zeit * 5) * .2, 0); }   // Rio ganz vorne: Bomben fliegen hinter ihm vorbei
+  B.glasMalen(); anzeige(); if (handtuch) handtuchMalen();
+  if (phase === 'spiel' && !handtuch && !geschafft[nr] && K.zeit - letzterTipp > 2.6) { if (gegen.length) { const o = ort(gegen[0]); K.hand(o.x, o.y); } else { const q = zuSehen()[0]; if (q) { const m = masse(q); K.hand(m.kopfX, m.kopfY); } } }
+}
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="spiele.js?v=3"></script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

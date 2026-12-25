@@ -9,8 +9,8 @@
   Die Blumen haben Durst (braun, der Tropfen darüber ist leer). Antippen: eine Wasserbombe fliegt genau dorthin und platzt.
   Hat eine Blume genug Wasser, blüht sie auf und schenkt einen Keks. JEDER Wurf hilft: daneben geworfenes Wasser fließt
   als kleiner Bach zur nächsten durstigen Blume (halb so viel). Man kann nicht verlieren und nicht hängen bleiben.
-  Biskoti taucht hinter der Hecke auf: wer ihn trifft, macht ihn pitschnass, er schüttelt sich und wirft einen Keks.
-  Drei Beete (4, 5 und 6 Blumen); im dritten hilft der Gartenzwerg: antippen, und er gießt alle Blumen.
+  Biskoti und Teas Gartenzwerge gucken hinter der Hecke hervor: wer sie trifft, macht sie pitschnass, sie schütteln sich und werfen einen Keks.
+  Drei Runden mit Teas Pflanzen (Beetblumen, Büsche, Töpfe und Büsche); in jeder hilft ein anderer Gartenzwerg: antippen, und er gießt alle.
   Zum Schluss wächst die Riesen-Sonnenblume: 5 Wasserbomben, dann ein Regenbogen, 3 Bonbons und 1 Lolli.
   Keine Schrift im Spiel. Leertaste wirft auf die nächste durstige Blume.
 -->
@@ -21,19 +21,20 @@
 const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
   titel: { de: 'Micks Wasserbomben 1', en: 'Mick’s Water Balloons 1', el: 'Οι νερόμπομπες του Μικ 1' },
   spiel: { de: 'Wasserbomben: Tippe auf die durstigen Blumen, dann blühen sie auf.', en: 'Water balloons: tap the thirsty flowers to make them bloom.', el: 'Νερόμπομπες: πάτα τα διψασμένα λουλούδια για να ανθίσουν.' } });
-const { g, W, H } = K, ARTEN = ['rose', 'hortensie', 'gelb', 'lavendel'], bunt = {}, trocken = {};
+const { g, W, H } = K, ARTEN = ['rose', 'hortensie', 'gelb', 'lavendel', 'rosenbusch', 'flieder', 'wandelroeschen', 'hortensie-topf', 'monstera', 'bogenhanf'], TOPF = ['hortensie-topf', 'monstera', 'bogenhanf'], bunt = {}, trocken = {};
 ARTEN.forEach((a) => { bunt[a] = K.bild(`../bilder/wasserbomben/${a}.webp`); trocken[a] = K.bild(`../bilder/wasserbomben/${a}-trocken.webp`); });
-const biskotiBild = K.bild('../bilder/biskoti-steht.webp'), zwergBild = K.bild('../bilder/wasserbomben/zwerg.webp');
+const biskotiBild = K.bild('../bilder/biskoti-steht.webp'), ZWERGE = ['zwerg-giesskanne', 'zwergin-blumentopf', 'zwerg-gemuese'].map((n) => K.bild(`../bilder/shop/einzeln/${n}.webp`));
+// Drei Runden, jede mit anderen Pflanzen: erst die Beetblumen, dann die Büsche, dann Töpfe und Büsche gemischt. brauch = so viele Wasserbomben
 const BEETE = [
-  { brauch: 1, orte: [[270, 760], [610, 700], [990, 700], [1330, 760]] },
-  { brauch: 2, orte: [[230, 710], [500, 810], [800, 700], [1100, 810], [1370, 710]] },
-  { brauch: 2, orte: [[180, 710], [430, 820], [620, 690], [980, 690], [1170, 820], [1420, 710]] }];
+  { brauch: 2, orte: [['rose', 220, 740], ['hortensie', 510, 825], ['gelb', 620, 690], ['lavendel', 985, 690], ['rose', 1100, 825], ['hortensie', 1380, 740]] },
+  { brauch: 3, orte: [['rosenbusch', 200, 740], ['wandelroeschen', 480, 830], ['flieder', 610, 690], ['rosenbusch', 990, 690], ['wandelroeschen', 1120, 830], ['flieder', 1400, 740]] },
+  { brauch: 3, orte: [['hortensie-topf', 160, 710], ['flieder', 330, 840], ['monstera', 480, 690], ['rosenbusch', 620, 840], ['wandelroeschen', 990, 840], ['bogenhanf', 1120, 690], ['monstera', 1270, 840], ['hortensie-topf', 1430, 710]] }];
 const START = { x: 800, y: 850 }, FLUG = .5;
 let runde, phase, phasenZeit, blumen, bomben, tropfen, bach, ringe, falter, biskoti, zwerg, letzterTipp, letzterWurf = -9, sonne, regenbogen;
 // phase: 'spiel', 'pause' (Beet blüht), 'riese' (Sonnenblume wächst), 'regen' (Süßes), 'fertig'
 function beet() {
-  const b = BEETE[runde]; blumen = b.orte.map(([x, y], i) => ({ x, y, art: ARTEN[(i + runde) % 4], brauch: b.brauch, wasser: 0, zeigt: 0, plopp: 0, blueht: false, gr: .52 + (y - 690) / 130 * .16 }));
-  biskoti = { x: 0, hoch: 0, da: false, t: 0, naechste: 3 + Math.random() * 2, nass: 0 }; zwerg = runde === 2 ? { x: 800, y: 705, hilft: 0, fertig: false } : null; falter = falter || [];
+  const b = BEETE[runde]; blumen = b.orte.map(([art, x, y]) => ({ x, y, art, brauch: b.brauch, wasser: 0, zeigt: 0, plopp: 0, blueht: false, gr: .52 + (y - 690) / 130 * .16 }));
+  biskoti = { x: 0, hoch: 0, da: false, t: 0, naechste: 1.5 + Math.random(), nass: 0, wer: -1 }; zwerg = { x: 800, y: 705, hilft: 0, fertig: false }; falter = falter || [];
 }
 function neu() { runde = 0; phase = 'spiel'; phasenZeit = 0; bomben = []; tropfen = []; bach = []; ringe = []; falter = []; sonne = 0; regenbogen = 0; sonneZeigt = 0; letzterTipp = K.zeit; beet(); }
 let sonneZeigt = 0; neu();
@@ -78,9 +79,9 @@ function schritt(dt) {
   blumen.forEach((f) => { f.zeigt += (f.wasser / f.brauch - f.zeigt) * Math.min(1, dt * 7); f.plopp = Math.max(0, f.plopp - dt * 2.2); });
   falter.forEach((s) => { const m = mitte(s.zu), tx = m.x + Math.sin(K.zeit * .9 + s.ph) * 90, ty = m.y - 80 + Math.sin(K.zeit * 1.7 + s.ph) * 45; s.x += (tx - s.x) * dt * 1.5; s.y += (ty - s.y) * dt * 1.5; });
   const k = biskoti; k.t += dt;
-  if (k.nass) { k.nass = Math.max(0, k.nass - dt); if (Math.random() < dt * 40) tropfen.push({ x: k.x + (Math.random() - .5) * 130, y: 430 + Math.random() * 80, vx: (Math.random() - .5) * 500, vy: -150, r: 4 + Math.random() * 5, t: .5, f: '#8fd6ff' }); if (!k.nass) { k.da = false; k.t = 0; k.naechste = 4 + Math.random() * 3; } }
-  else if (k.da && k.t > 3.2) { k.da = false; k.t = 0; k.naechste = 3 + Math.random() * 3; }
-  else if (!k.da && k.t > k.naechste && phase === 'spiel') { k.da = true; k.t = 0; k.x = 250 + Math.random() * 1100; K.klang(700, .12, 'sine', .08, 1200); }
+  if (k.nass) { k.nass = Math.max(0, k.nass - dt); if (Math.random() < dt * 40) tropfen.push({ x: k.x + (Math.random() - .5) * 130, y: 430 + Math.random() * 80, vx: (Math.random() - .5) * 500, vy: -150, r: 4 + Math.random() * 5, t: .5, f: '#8fd6ff' }); if (!k.nass) { k.da = false; k.t = 0; k.naechste = 1.5 + Math.random() * 2; } }
+  else if (k.da && k.t > 3.2) { k.da = false; k.t = 0; k.naechste = 1.5 + Math.random() * 2; }
+  else if (!k.da && k.t > k.naechste && phase === 'spiel') { k.da = true; k.t = 0; k.x = 250 + Math.random() * 1100; k.wer = k.wer < 0 || Math.random() < .6 ? [0, 1, 2].filter((i) => i !== k.wer && i !== runde)[Math.floor(Math.random() * 2)] ?? -1 : -1; K.klang(700, .12, 'sine', .08, 1200); }
   k.hoch += ((k.da ? 1 : 0) - k.hoch) * Math.min(1, dt * 8);
   if (zwerg) zwerg.hilft = Math.max(0, zwerg.hilft - dt);
   if (phase === 'spiel' && !durstig().length) { phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(400, 300, 90, 1.5); K.konfetti(1200, 300, 90, 1.5); }
@@ -99,9 +100,9 @@ let gab = false;
 function tropfenForm(x, y, r) { g.beginPath(); g.moveTo(x, y - r * 1.5); g.bezierCurveTo(x + r * .4, y - r * .8, x + r, y - r * .2, x + r, y + r * .25); g.arc(x, y + r * .25, r, 0, Math.PI); g.bezierCurveTo(x - r, y - r * .2, x - r * .4, y - r * .8, x, y - r * 1.5); g.closePath(); }
 function blumeMalen(f) {
   const b = bunt[f.art], t = trocken[f.art]; if (!b.da() || !t.da()) return;
-  const gr = f.gr * 1.05 * (.84 + f.zeigt * .2 + Math.sin(f.plopp * Math.PI) * .12), w = b.naturalWidth * gr, h = b.naturalHeight * gr, matt = (1 - f.zeigt) * .13;
+  const gr = f.gr * 1.05 * 360 / b.naturalHeight * (.84 + f.zeigt * .2 + Math.sin(f.plopp * Math.PI) * .12), w = b.naturalWidth * gr, h = b.naturalHeight * gr, matt = (1 - f.zeigt) * .13;
   g.fillStyle = 'rgba(30,80,20,.22)'; g.beginPath(); g.ellipse(f.x, f.y, w * .45, 15, 0, 0, 7); g.fill();
-  g.save(); g.translate(f.x, f.y); g.transform(1, 0, matt + Math.sin(K.zeit * 1.4 + f.x) * (.01 + f.zeigt * .025), 1 - matt * .8, 0, 0);
+  g.save(); g.translate(f.x, f.y); g.transform(1, 0, TOPF.includes(f.art) ? 0 : matt + Math.sin(K.zeit * 1.4 + f.x) * (.01 + f.zeigt * .025), 1 - matt * .8, 0, 0);
   if (f.zeigt < .99) g.drawImage(t, -w / 2, -h + 8, w, h);
   if (f.zeigt > .01) { g.globalAlpha = Math.min(1, f.zeigt); g.drawImage(b, -w / 2, -h + 8, w, h); g.globalAlpha = 1; }
   g.restore();
@@ -129,13 +130,14 @@ function sonnenblume() {
 function stern(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath(); g.fill(); }
 function malen() {
   if (regenbogen) { g.lineWidth = 24; ['#ff5c6c', '#ff9f3f', '#ffe14a', '#6fd06a', '#4fa8ff', '#9a6bf0'].forEach((f, i) => { g.globalAlpha = .62; g.strokeStyle = f; g.beginPath(); g.arc(800, 640, 610 - i * 23, Math.PI, Math.PI + Math.PI * regenbogen); g.stroke(); }); g.globalAlpha = 1; }
-  // Biskoti hinter der Hecke
-  if (biskoti.hoch > .02 && biskotiBild.da()) {
-    const h = 235, b = h * biskotiBild.naturalWidth / biskotiBild.naturalHeight, z = biskoti.nass ? Math.sin(K.zeit * 45) * 9 : Math.sin(K.zeit * 5) * 3; g.save(); g.beginPath(); g.rect(0, 0, W, 524); g.clip(); g.drawImage(biskotiBild, biskoti.x - b / 2 + z, 548 - (h - 62) * biskoti.hoch, b, h);
+  // Biskoti oder ein Gartenzwerg hinter der Hecke
+  const guckt = biskoti.wer < 0 ? biskotiBild : ZWERGE[biskoti.wer];
+  if (biskoti.hoch > .02 && guckt.da()) {
+    const h = 235, b = h * guckt.naturalWidth / guckt.naturalHeight, z = biskoti.nass ? Math.sin(K.zeit * 45) * 9 : Math.sin(K.zeit * 5) * 3; g.save(); g.beginPath(); g.rect(0, 0, W, 524); g.clip(); g.drawImage(guckt, biskoti.x - b / 2 + z, 548 - (h - 62) * biskoti.hoch, b, h);
     if (biskoti.nass) { g.fillStyle = 'rgba(120,200,255,.6)'; for (let i = 0; i < 6; i++) { tropfenForm(biskoti.x - 60 + i * 24 + z, 420 + (K.zeit * 160 + i * 47) % 90, 7); g.fill(); } } g.restore();
   }
   const stehen = [...blumen.map((f) => ({ y: f.y, m: () => blumeMalen(f) }))];
-  if (zwerg && phase !== 'riese' && phase !== 'regen' && phase !== 'fertig') stehen.push({ y: zwerg.y, m: () => { if (!zwergBild.da()) return; const h = 170, b = h * zwergBild.naturalWidth / zwergBild.naturalHeight, w = zwerg.hilft ? Math.sin(K.zeit * 16) * .12 : Math.sin(K.zeit * 2) * .02; g.save(); g.translate(zwerg.x, zwerg.y - (zwerg.hilft ? Math.abs(Math.sin(K.zeit * 8)) * 22 : 0)); g.rotate(w); g.drawImage(zwergBild, -b / 2, -h, b, h); g.restore(); if (!zwerg.fertig) { g.fillStyle = '#ffd23f'; stern(zwerg.x + 62, zwerg.y - 160 + Math.sin(K.zeit * 4) * 6, 17); } } });
+  if (zwerg && phase !== 'riese' && phase !== 'regen' && phase !== 'fertig') stehen.push({ y: zwerg.y, m: () => { if (!ZWERGE[runde].da()) return; const h = 170, b = h * ZWERGE[runde].naturalWidth / ZWERGE[runde].naturalHeight, w = zwerg.hilft ? Math.sin(K.zeit * 16) * .12 : Math.sin(K.zeit * 2) * .02; g.save(); g.translate(zwerg.x, zwerg.y - (zwerg.hilft ? Math.abs(Math.sin(K.zeit * 8)) * 22 : 0)); g.rotate(w); g.drawImage(ZWERGE[runde], -b / 2, -h, b, h); g.restore(); if (!zwerg.fertig) { g.fillStyle = '#ffd23f'; stern(zwerg.x + 62, zwerg.y - 160 + Math.sin(K.zeit * 4) * 6, 17); } } });
   stehen.sort((a, b) => a.y - b.y).forEach((s) => s.m());
   let kopf = null; if (phase === 'riese' || phase === 'regen' || phase === 'fertig') kopf = sonnenblume();
   falter.forEach(falterMalen);
@@ -154,7 +156,7 @@ function malen() {
 }
 K.start({ schritt, malen, tipp, nochmal: neu });
 </script>
-<script src="spiele.js"></script>
+<script src="spiele.js?v=3"></script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
 </body>
 </html>
