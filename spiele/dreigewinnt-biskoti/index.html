@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kiki.bros.bot – Drei gewinnt</title>
+<!-- Web-App: Name, Symbol und Farbe für "App installieren" -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#6a3fd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keks-Chaos">
+<style>
+  /* ---------- Farben & Grundlayout ---------- */
+  :root {
+    color-scheme: light;
+    --lila: #6a3fd8;
+    --blau: #2563eb;
+    --rosa: #ff6fb1;
+    --nacht: #16124a;
+    --hell: #eef2ff;
+    --tinte: #1b1640;
+    --gold: #ffc531;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif; color: var(--tinte);
+    /* Hintergrund: weicher Verlauf mit kleinen bunten Streuseln */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg opacity='.35'%3E%3Crect x='10' y='14' width='9' height='3' rx='1.5' fill='%23ff6fb1' transform='rotate(30 14 15)'/%3E%3Crect x='70' y='20' width='9' height='3' rx='1.5' fill='%232563eb' transform='rotate(-40 74 21)'/%3E%3Crect x='40' y='60' width='9' height='3' rx='1.5' fill='%23ffc531' transform='rotate(70 44 61)'/%3E%3Crect x='95' y='80' width='9' height='3' rx='1.5' fill='%236a3fd8' transform='rotate(15 99 81)'/%3E%3Crect x='20' y='95' width='9' height='3' rx='1.5' fill='%232fb344' transform='rotate(-20 24 96)'/%3E%3Ccircle cx='60' cy='100' r='2' fill='%23ff8c1a'/%3E%3Ccircle cx='100' cy='45' r='2' fill='%23ff6fb1'/%3E%3C/g%3E%3C/svg%3E"),
+      linear-gradient(160deg, #fdf0ff 0%, #ece6ff 45%, #e0ecff 100%);
+    background-attachment: fixed;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px 12px 32px;
+  }
+  h1 { margin: 0; font-size: 1.9rem; color: var(--lila); letter-spacing: .5px;
+       text-shadow: 0 2px 0 #fff, 0 4px 12px rgba(106, 63, 216, .25); }
+  .untertitel { margin: 2px 0 14px; opacity: .75; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+  button.k {
+    border: none; border-radius: 999px; padding: 10px 20px; font-size: 1rem; font-weight: 700;
+    cursor: pointer; color: white; min-height: 44px;
+    background: linear-gradient(180deg, #4f86ff, var(--blau));
+    box-shadow: 0 4px 0 #1d4bc0, 0 6px 14px rgba(37, 99, 235, .3);
+    transition: transform .1s ease;
+  }
+  button.k:active { transform: translateY(3px); box-shadow: 0 1px 0 #1d4bc0; }
+  button.k.zweit { background: white; color: var(--blau); box-shadow: 0 4px 0 #c7d5ff; }
+  button.k.rosa { background: linear-gradient(180deg, #ff8cc4, #f0559c); box-shadow: 0 4px 0 #c43878, 0 6px 14px rgba(240, 85, 156, .3); }
+
+  /* ---------- Karte mit allen Runden ---------- */
+  .karte-screen { width: min(96vw, 520px); }
+  .kapitel-kopf {
+    position: relative; border-radius: 20px; overflow: hidden; color: white;
+    box-shadow: 0 8px 24px rgba(60, 40, 140, .25); margin-bottom: 12px;
+    aspect-ratio: 16 / 8; background: linear-gradient(160deg, #241a6b, #4b2fb8);
+  }
+  .kapitel-kopf img.banner { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+  .kapitel-kopf .nacht { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: radial-gradient(circle at 75% 25%, #fff6c9 0 6%, transparent 7%),
+                radial-gradient(circle at 20% 30%, #fff 0 .6%, transparent 1%), radial-gradient(circle at 40% 15%, #fff 0 .5%, transparent 1%),
+                radial-gradient(circle at 60% 40%, #fff 0 .5%, transparent 1%), radial-gradient(circle at 88% 60%, #fff 0 .6%, transparent 1%),
+                radial-gradient(circle at 10% 70%, #fff 0 .5%, transparent 1%), linear-gradient(180deg, #120d45, #3b2a9e); }
+  .kapitel-kopf .nacht img { width: 22%; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255,255,255,.3), 0 0 30px rgba(130, 170, 255, .7); }
+  .kapitel-kopf .titel {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 56px 10px;
+    background: linear-gradient(transparent, rgba(22, 18, 74, .85)); text-align: center;
+  }
+  .kapitel-kopf .titel small { display: block; opacity: .85; font-size: .8rem; }
+  .kapitel-kopf .titel b { font-size: 1.2rem; }
+  .pfeil {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%;
+    border: none; background: rgba(255,255,255,.9); color: var(--lila); font-size: 1.4rem; font-weight: 800; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,.25);
+  }
+  .pfeil:disabled { opacity: .35; cursor: default; }
+  .pfeil.links { left: 8px; } .pfeil.rechts { right: 8px; }
+  .kapitel-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 10px; font-weight: 600; }
+  .kapitel-info button { padding: 6px 14px; min-height: 36px; font-size: .9rem; }
+  .level-gitter { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .level {
+    aspect-ratio: 1; border: none; border-radius: 14px; cursor: pointer; font-weight: 800; font-size: 1rem;
+    color: white; background: linear-gradient(180deg, #9a7bff, var(--lila)); box-shadow: 0 3px 0 #4a28a8;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1.1;
+  }
+  .level .st { font-size: .55rem; letter-spacing: -1px; color: var(--gold); }
+  .level.zu { background: #d9d4ee; color: #9b94bf; box-shadow: 0 3px 0 #bdb6dc; cursor: default; }
+  .level.aktuell { background: linear-gradient(180deg, #ff9fd0, var(--rosa)); box-shadow: 0 3px 0 #c43878; animation: puls 1.4s ease-in-out infinite; }
+  @keyframes puls { 50% { transform: scale(1.1); } }
+  .gesamt { text-align: center; margin-top: 12px; font-weight: 600; opacity: .8; }
+
+  /* ---------- Spiel-Bildschirm ---------- */
+  .spiel-screen { width: min(94vw, 480px); display: flex; flex-direction: column; align-items: center; }
+  .kapitel-zeile { width: 100%; font-weight: 700; margin-bottom: 8px; text-align: center; color: var(--lila); }
+  .hud { width: 100%; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .kasten {
+    background: white; border-radius: 14px; padding: 8px 10px; text-align: center;
+    box-shadow: 0 3px 10px rgba(60, 40, 140, .1);
+  }
+  .kasten small { display: block; font-size: .75rem; opacity: .7; }
+  .kasten b { font-size: 1.25rem; }
+  .ziel-inhalt { display: flex; align-items: center; justify-content: center; gap: 4px 8px; flex-wrap: wrap; }
+  .ziel-inhalt span { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; }
+  .ziel-inhalt .symbol.mini { width: 28px; height: 28px; }
+  .ziel-inhalt .ok { color: #22a04b; }
+  .glasur-mini { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(160deg, #ffd1ea, #ff9fcf); display: inline-block; }
+
+  /* Figur mit Sprechblase */
+  .sprecher { width: 100%; display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-height: 52px; }
+  .sprecher img { width: 50px; height: 50px; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,.2); flex: none; }
+  .blase {
+    position: relative; background: white; border-radius: 16px; padding: 8px 14px; font-weight: 600;
+    box-shadow: 0 3px 10px rgba(60, 40, 140, .12);
+  }
+  .blase::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px;
+    border: 7px solid transparent; border-left: 0; border-right-color: white; }
+  .blase.neu { animation: blubb .35s ease-out; }
+  @keyframes blubb { 0% { transform: scale(.8); } 70% { transform: scale(1.06); } }
+
+  /* ---------- Spielfeld ---------- */
+  .brett {
+    position: relative; width: 100%; aspect-ratio: 1;
+    background: linear-gradient(160deg, #8b63ff, var(--lila) 60%, #5130b8); border-radius: 20px; padding: 6px;
+    box-shadow: 0 8px 24px rgba(60, 40, 140, .3), inset 0 2px 0 rgba(255,255,255,.3); touch-action: none; user-select: none;
+  }
+  .innen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 14px;
+           background: repeating-conic-gradient(#efe9ff 0 25%, #f8f5ff 0 50%) 0 0 / 25% 25%; }
+  .glasur {
+    position: absolute; width: 12.5%; height: 12.5%; padding: 2px; transition: transform .25s ease, opacity .25s ease;
+  }
+  .glasur::before {
+    content: ""; display: block; width: 100%; height: 100%; border-radius: 10px;
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.8) 0 8%, transparent 9%),
+                linear-gradient(160deg, #ffd6ec, #ff9fcf);
+    box-shadow: inset 0 -3px 0 rgba(214, 70, 140, .35);
+  }
+  .glasur.dick::before {   /* dicker Zuckerguss: 2 Treffer nötig */
+    background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.8) 0 8%, transparent 9%),
+                repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 3px, transparent 3px 9px),
+                linear-gradient(160deg, #ff8cc4, #e0438f);
+    box-shadow: inset 0 -4px 0 rgba(150, 20, 80, .45);
+  }
+  .glasur.weg { transform: scale(1.4); opacity: 0; }
+  /* Eiskristalle im Weihnachtskapitel (Tea, 20.12.2026): wie Zuckerguss, nur aus Eis */
+  .glasur.eis::before {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' fill='none' opacity='.9'%3E%3Cpath d='M20 6v28M7.9 13l24.2 14M7.9 27l24.2-14M16 9l4 4 4-4M16 31l4-4 4 4'/%3E%3C/g%3E%3C/svg%3E") center / 70% no-repeat,
+                radial-gradient(circle at 28% 22%, rgba(255,255,255,.95) 0 9%, transparent 10%),
+                linear-gradient(160deg, rgba(220,244,255,.95), rgba(120,190,240,.9));
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.7), inset 0 -3px 0 rgba(40,110,180,.35);
+  }
+  .glasur.eis.dick::before {   /* dickes Eis: 2 Treffer nötig */
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' fill='none' opacity='.9'%3E%3Cpath d='M20 6v28M7.9 13l24.2 14M7.9 27l24.2-14M16 9l4 4 4-4M16 31l4-4 4 4'/%3E%3C/g%3E%3C/svg%3E") center / 70% no-repeat,
+                radial-gradient(circle at 28% 22%, rgba(255,255,255,.95) 0 9%, transparent 10%),
+                repeating-linear-gradient(135deg, rgba(255,255,255,.4) 0 3px, transparent 3px 9px),
+                linear-gradient(160deg, #9fd8ff, #3d8fd6);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.7), inset 0 -4px 0 rgba(20,70,140,.45);
+  }
+  .glasur-mini.eis { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' fill='none' opacity='.9'%3E%3Cpath d='M20 6v28M7.9 13l24.2 14M7.9 27l24.2-14M16 9l4 4 4-4M16 31l4-4 4 4'/%3E%3C/g%3E%3C/svg%3E") center / 80% no-repeat, linear-gradient(160deg, #dcf4ff, #78bef0); }
+  .stein {
+    position: absolute; top: 0; left: 0; width: 12.5%; height: 12.5%; padding: 3px; cursor: pointer; z-index: 1;
+    /* Flüssig: Bewegung nur über transform (die Grafikkarte schiebt, nichts wird neu berechnet) */
+    --z: 0; --s: 0; --sc: 1; --rot: 0deg;
+    transform: translate(calc(var(--s) * 100%), calc(var(--z) * 100%)) scale(var(--sc)) rotate(var(--rot));
+    transition: transform .2s ease-out, opacity .2s ease; will-change: transform;
+  }
+  .symbol.keks { width: 100%; height: 100%; display: grid; place-items: center;
+                 filter: drop-shadow(0 2px 2px rgba(80, 30, 40, .3)); }
+  .symbol.keks svg { width: 96%; height: 96%; }
+  .stein.gewaehlt { --sc: 1.15; z-index: 3; }
+  .stein.gewaehlt::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 212, 59, .5); z-index: -1; }
+  .stein.weg { --sc: 1.3; --rot: 20deg; opacity: 0; }
+  .stein.tipp { animation: wackeln .5s ease-in-out 3; }
+  @keyframes wackeln { 50% { transform: translate(calc(var(--s) * 100%), calc(var(--z) * 100%)) scale(1.12) rotate(8deg); } }
+  /* Spezial-Steine: Muffin (4er), Cupcake (über Eck), Torte (5er) */
+  .stein.spezial::before {
+    content: ""; position: absolute; inset: 2px; border-radius: 50%; z-index: -1;
+    background: radial-gradient(circle, rgba(255, 240, 150, .9), rgba(255, 240, 150, 0) 70%);
+    animation: leuchten 1.4s ease-in-out infinite;
+  }
+  .stein.torte::before {
+    inset: 1px; opacity: .85; animation: drehen 2.5s linear infinite;
+    background: conic-gradient(#ff6fb1, #ffc531, #2fb344, #2563eb, #8b5cf6, #ff6fb1);
+  }
+  .stein.spezial .keks { animation: glitzern 1.2s ease-in-out infinite; }
+  @keyframes drehen { to { transform: rotate(360deg); } }
+  @keyframes glitzern { 50% { transform: scale(.9); } }
+  @keyframes leuchten { 50% { opacity: .4; } }
+  .ring { position: absolute; z-index: 4; pointer-events: none; width: 12.5%; height: 12.5%; border-radius: 50%;
+          border: 4px solid #fff; box-shadow: 0 0 16px #ffe066, inset 0 0 16px #ffe066; animation: ring .5s ease-out forwards; }
+  @keyframes ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+
+  /* Musik-Knopf oben rechts */
+  .musik-knopf { position: fixed; top: 10px; right: 10px; z-index: 15; border: none; border-radius: 999px;
+    padding: 8px 14px; min-height: 40px; font-weight: 700; cursor: pointer; background: white; color: var(--lila);
+    box-shadow: 0 3px 10px rgba(60, 40, 140, .2); }
+  .musik-knopf.aus { color: #9b94bf; }
+  .blitz { position: absolute; z-index: 4; pointer-events: none; border-radius: 999px;
+           background: linear-gradient(90deg, transparent, #fff 20%, #ffe066 50%, #fff 80%, transparent);
+           animation: blitz .45s ease-out forwards; }
+  .blitz.senk { background: linear-gradient(180deg, transparent, #fff 20%, #ffe066 50%, #fff 80%, transparent); }
+  @keyframes blitz { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* Kurze Meldungen wie "Über Eck!" */
+  .meldung {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+    background: white; color: var(--lila); font-weight: 800; font-size: 1.3rem;
+    padding: 8px 18px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    pointer-events: none; animation: hoch 1.1s ease-out forwards; z-index: 5; white-space: nowrap;
+  }
+  @keyframes hoch { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); }
+                    20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+                    100% { opacity: 0; transform: translate(-50%, -120%); } }
+
+  .knoepfe { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+  .regel { max-width: 480px; text-align: center; font-size: .9rem; opacity: .75; margin-top: 12px; }
+
+  /* ---------- Geschichten-Fenster ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(22, 18, 74, .6);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .fenster {
+    background: white; border-radius: 22px; padding: 22px 22px 18px; max-width: 440px; width: 100%;
+    text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); max-height: 94vh; overflow-y: auto;
+    animation: rein .3s ease-out;
+  }
+  @keyframes rein { from { transform: scale(.85); opacity: 0; } }
+  /* Bildergalerie */
+  .kapitel-info .knoepfe { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .galerie-fenster { max-width: 720px; }
+  .galerie-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+  .galerie-gitter button { border: none; background: var(--hell); border-radius: 14px; padding: 6px; cursor: pointer; font: inherit;
+                           font-size: .8rem; font-weight: 700; color: var(--lila); display: flex; flex-direction: column; gap: 4px; }
+  .galerie-gitter img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+  .galerie-gross { margin: 0 0 12px; }
+  .galerie-gross img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 14px; display: block; }
+  .galerie-gross figcaption { margin-top: 6px; font-weight: 700; color: var(--lila); }
+  .fenster h2 { margin: 8px 0 8px; color: var(--lila); font-size: 1.4rem; }
+  .fenster p { line-height: 1.55; margin: 0 0 12px; }
+  .fenster .ziel-text { background: var(--hell); border-radius: 12px; padding: 8px; font-weight: 600; }
+  .fenster .knopf-reihe { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .gesichter { display: flex; justify-content: center; gap: 6px; }
+  .fenster-steine { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+  .fenster-steine .keks { width: 44px; height: 44px; }
+  .gesichter img { width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .gesichter img.gross { width: 76px; height: 76px; }
+  .szene.hoch { aspect-ratio: 4 / 3; }
+  .szene { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center 22%; border-radius: 14px; margin-bottom: 10px; display: block; }
+  .sterne-gross { font-size: 2.6rem; letter-spacing: 4px; margin: 4px 0 8px; }
+  .sterne-gross span { display: inline-block; color: #e2ddf3; }
+  .sterne-gross span.an { color: var(--gold); text-shadow: 0 2px 0 #d99a00; animation: stern .5s ease-out backwards; }
+  .sterne-gross span:nth-child(2) { animation-delay: .25s; } .sterne-gross span:nth-child(3) { animation-delay: .5s; }
+  @keyframes stern { 0% { transform: scale(0) rotate(-90deg); } 70% { transform: scale(1.3); } }
+
+  /* Streusel-Regen liegt über allem, fängt aber keine Klicks ab */
+  #streusel { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+</style>
+</head>
+<body>
+
+  <h1>kiki.bros.bot</h1>
+  <p class="untertitel">Drei gewinnt – Biskotis Keks-Chaos</p>
+
+  <!-- Karte: alle Kapitel und Runden -->
+  <section class="karte-screen" id="karte-screen">
+    <div class="kapitel-kopf" id="kapitel-kopf"></div>
+    <div class="kapitel-info">
+      <span id="kapitel-sterne"></span>
+      <span class="knoepfe"><button class="k zweit" id="galerie-knopf">Alle Bilder</button>
+      <button class="k zweit" id="geschichte-knopf">Geschichte lesen</button></span>
+    </div>
+    <div class="level-gitter" id="level-gitter"></div>
+    <p class="gesamt" id="gesamt"></p>
+  </section>
+
+  <!-- Das eigentliche Spiel -->
+  <section class="spiel-screen" id="spiel-screen" hidden>
+    <div class="kapitel-zeile" id="kapitel-zeile"></div>
+    <div class="hud">
+      <div class="kasten"><small>Ziel</small><div class="ziel-inhalt" id="ziel"></div></div>
+      <div class="kasten"><small>Züge</small><b id="zuege">0</b></div>
+      <div class="kasten"><small>Punkte</small><b id="punkte">0</b></div>
+    </div>
+    <div class="sprecher"><img id="sprecher-bild" alt=""><div class="blase" id="blase"></div></div>
+
+    <div class="brett"><div class="innen" id="feld"></div></div>
+
+    <div class="knoepfe">
+      <button class="k" id="tipp">Tipp</button>
+      <button class="k zweit" id="neustart">Neu starten</button>
+      <button class="k zweit" id="zur-karte">Zur Karte</button>
+    </div>
+    <p class="regel">Tausche zwei Nachbar-Kekse (anklicken oder wischen). Drei gleiche in einer Reihe oder vier im Viereck verschwinden.<br>
+       <b>4 in einer Reihe</b> = Muffin · <b>Über Eck</b> (L- oder T-Form) = Cupcake · <b>5 in einer Reihe</b> = Torte<br>
+       <b>So benutzt du sie:</b> Tausche sie mit irgendeinem Nachbarn!<br>
+       Muffin räumt Reihe und Spalte ab · Cupcake räumt alles rundherum ab · Torte lässt alle Kekse der getauschten Sorte verschwinden.</p>
+  </section>
+
+  <!-- Bildergalerie: alle Kapitelbilder ansehen -->
+  <div class="overlay" id="galerie" hidden>
+    <div class="fenster galerie-fenster">
+      <h2 id="galerie-titel">Alle Bilder</h2>
+      <div class="galerie-gitter" id="galerie-gitter"></div>
+      <figure class="galerie-gross" id="galerie-gross" hidden><img id="galerie-bild" alt=""><figcaption id="galerie-text"></figcaption></figure>
+      <div class="knopf-reihe">
+        <button class="k zweit" id="galerie-zurueck" hidden>Alle Bilder</button>
+        <button class="k rosa" id="galerie-zu">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fenster für Geschichte, Sieg und Niederlage -->
+  <div class="overlay" id="overlay" hidden>
+    <div class="fenster">
+      <img class="szene" id="fenster-szene" alt="" hidden>
+      <div class="gesichter" id="fenster-bilder"></div>
+      <h2 id="fenster-titel"></h2>
+      <div class="sterne-gross" id="fenster-sterne" hidden></div>
+      <p id="fenster-text"></p>
+      <div class="fenster-steine" id="fenster-steine" hidden></div>
+      <p class="ziel-text" id="fenster-ziel"></p>
+      <div class="knopf-reihe">
+        <button class="k zweit" id="fenster-knopf2" hidden></button>
+        <button class="k rosa" id="fenster-knopf"></button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="streusel" aria-hidden="true"></canvas>
+  <button class="musik-knopf" id="musik-knopf">♪ Musik: an</button>
+
+<script>
+{
+  // ---------- 1. Die Kekse (Spielsteine, als SVG gezeichnet) ----------
+  // Bunte Streusel: [x, y, Drehung, Farbe]
+  const STREUSEL = (liste) => liste.map(([x, y, w, f]) =>
+    `<rect x="${x - 2.2}" y="${y - .8}" width="4.4" height="1.6" rx=".8" fill="${f}" transform="rotate(${w} ${x} ${y})"/>`).join("");
+  // Kleine Zuckerperlen: [x, y, Farbe]
+  const PERLEN = (liste) => liste.map(([x, y, f]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="${f}"/>`).join("");
+  // Glanzpunkt oben links, damit die Kekse glänzen
+  const GLANZ = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="1.8" fill="white" opacity=".7" transform="rotate(-30 ${x} ${y})"/>`;
+
+  const SYMBOLE = [
+    { id: "smarties", name: "Smarties-Keks", mehrzahl: "Smarties-Kekse", svg:
+      '<svg viewBox="0 0 40 40"><circle cx="20" cy="20.5" r="17.5" fill="#b8742f"/><circle cx="20" cy="19.5" r="16" fill="#e8b46c"/>' +
+      '<path d="M8 16c3-6 9-9 15-8" stroke="#f6d39b" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="13" cy="14" rx="3.8" ry="3" fill="#ff4d6d"/><ellipse cx="25" cy="12" rx="3.8" ry="3" fill="#3b82f6"/>' +
+      '<ellipse cx="27.5" cy="23" rx="3.8" ry="3" fill="#ffd43b"/><ellipse cx="17" cy="26" rx="3.8" ry="3" fill="#2fb344"/>' +
+      '<ellipse cx="20" cy="19" rx="3.2" ry="2.6" fill="#ff8c1a"/><ellipse cx="10.5" cy="21.5" rx="2.8" ry="2.2" fill="#a855f7"/>' +
+      '<circle cx="12" cy="13" r="1" fill="white" opacity=".8"/><circle cx="24" cy="11" r="1" fill="white" opacity=".8"/>' +
+      '<circle cx="26.5" cy="22" r="1" fill="white" opacity=".8"/><circle cx="16" cy="25" r="1" fill="white" opacity=".8"/></svg>' },
+    { id: "stern", name: "Sternkeks", mehrzahl: "Sternkekse", svg:
+      '<svg viewBox="0 0 40 40"><path d="M20 2.5l5 10.6 11.5 1.4-8.5 8 2.2 11.5L20 28.4 9.8 34l2.2-11.5-8.5-8 11.5-1.4z" fill="#d8953f" stroke="#b27028" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<path d="M20 6.5l3.8 8 8.6 1-6.4 6 1.7 8.6L20 25.8l-7.7 4.3 1.7-8.6-6.4-6 8.6-1z" fill="#ffd84d"/>' +
+      STREUSEL([[20, 12, 20, "#ff4d8d"], [15, 17, -40, "#3b82f6"], [25, 17.5, 60, "#2fb344"], [18, 22, 80, "#a855f7"], [23, 23, -10, "#ff8c1a"]]) +
+      GLANZ(16, 12) + '</svg>' },
+    { id: "mond", name: "Mondkeks", mehrzahl: "Mondkekse", svg:
+      '<svg viewBox="0 0 40 40"><path d="M27 3.5a17 17 0 1 0 9.5 29.5A14 14 0 1 1 27 3.5z" fill="#d9a85c" stroke="#b07f37" stroke-width="1.5"/>' +
+      '<path d="M24.5 6.2a14.6 14.6 0 1 0 9 24.4A16.5 16.5 0 0 1 24.5 6.2z" fill="#9fd4ff"/>' +
+      PERLEN([[11, 15, "#fff"], [9, 22, "#ffe066"], [13, 28, "#fff"], [19, 32, "#ff9fcf"], [15, 9, "#fff"], [14.5, 21, "#ff9fcf"]]) +
+      '<path d="M18 14l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#fff"/>' + GLANZ(12, 11) + '</svg>' },
+    { id: "herz", name: "Herzkeks", mehrzahl: "Herzkekse", svg:
+      '<svg viewBox="0 0 40 40"><path d="M20 35.5S3.5 25.5 3 14.5C2.7 8.3 7.2 4 12.2 4c3.5 0 6 2 7.8 4.7C21.8 6 24.3 4 27.8 4c5 0 9.5 4.3 9.2 10.5C36.5 25.5 20 35.5 20 35.5z" fill="#d8953f"/>' +
+      '<path d="M20 31.5S7 23.3 6.8 14.8C6.6 10.3 9.8 7.6 13 7.6c3 0 5 2.2 7 5 2-2.8 4-5 7-5 3.2 0 6.4 2.7 6.2 7.2C33 23.3 20 31.5 20 31.5z" fill="#ff7eb9"/>' +
+      STREUSEL([[13, 15, 30, "#fff"], [26, 14, -30, "#ffe066"], [20, 19, 80, "#3b82f6"], [15, 22, -60, "#2fb344"], [25, 22, 20, "#fff"], [20, 26, -20, "#a855f7"]]) +
+      GLANZ(11.5, 11.5) + '</svg>' },
+    { id: "schoko", name: "Schokokeks", mehrzahl: "Schokokekse", svg:
+      '<svg viewBox="0 0 40 40"><circle cx="20" cy="20.5" r="17.5" fill="#4a2a1a"/><circle cx="20" cy="19.5" r="16" fill="#6b3d26"/>' +
+      '<path d="M7 17c3 2 5-1 8 1s4 4 7 2 5-3 7-1 3 1 4 0" stroke="#fff4e0" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M8 25c3 1 5-2 8 0s5 2 8 0 4-1 7 0" stroke="#fff4e0" stroke-width="2" fill="none" stroke-linecap="round" opacity=".9"/>' +
+      STREUSEL([[13, 11, 30, "#ff4d8d"], [24, 10, -20, "#ffe066"], [28, 15, 70, "#3b82f6"], [18, 30, -40, "#2fb344"], [26, 29, 10, "#ff8c1a"]]) +
+      GLANZ(12, 9) + '</svg>' },
+    { id: "blume", name: "Blumenkeks", mehrzahl: "Blumenkekse", svg:
+      '<svg viewBox="0 0 40 40"><g fill="#e2b46e" stroke="#bd8b45" stroke-width="1.3">' +
+      '<circle cx="20" cy="8" r="7.2"/><circle cx="31.4" cy="16.3" r="7.2"/><circle cx="27" cy="29.7" r="7.2"/><circle cx="13" cy="29.7" r="7.2"/><circle cx="8.6" cy="16.3" r="7.2"/>' +
+      '</g><g fill="#c9a2ff"><circle cx="20" cy="8.5" r="5.3"/><circle cx="30.8" cy="16.6" r="5.3"/><circle cx="26.6" cy="29.1" r="5.3"/><circle cx="13.4" cy="29.1" r="5.3"/><circle cx="9.2" cy="16.6" r="5.3"/></g>' +
+      '<circle cx="20" cy="19.5" r="9" fill="#c9a2ff"/><circle cx="20" cy="19.5" r="5" fill="#ffd43b"/>' +
+      PERLEN([[18.5, 18.5, "#ff8c1a"], [21.5, 20.5, "#ff8c1a"], [20, 7, "#fff"], [31, 15, "#fff"], [9, 15, "#fff"], [26, 30, "#fff"], [14, 30, "#fff"]]) +
+      GLANZ(17, 5.5) + '</svg>' },
+  ];
+
+  // ---------- Themen: Alle 10 Runden zaubert Biskotis Backprogramm andere Steine aufs Feld (Tea, 20.12.2026) ----------
+  // Jedes Thema hat 6 Steine auf denselben Plätzen wie die Kekse (smarties, stern, mond, herz, schoko, blume),
+  // damit Ziele, Spezial-Steine und Farben gleich funktionieren.
+  const SVG = (inhalt) => '<svg viewBox="0 0 40 40">' + inhalt + '</svg>';
+  const KERNE = (n, r, cx, cy, f) => Array.from({ length: n }, (_, i) => {
+    const w = i / n * Math.PI * 2; const x = (cx + Math.cos(w) * r).toFixed(1), y = (cy + Math.sin(w) * r).toFixed(1);
+    return `<ellipse cx="${x}" cy="${y}" rx="1.1" ry="1.8" fill="${f}" transform="rotate(${(w * 180 / Math.PI + 90).toFixed(0)} ${x} ${y})"/>`;
+  }).join("");
+  const AUGEN = (x1, x2, y) => `<circle cx="${x1}" cy="${y}" r="1.7" fill="#2b2140"/><circle cx="${x2}" cy="${y}" r="1.7" fill="#2b2140"/>` +
+    `<circle cx="${x1 + .6}" cy="${y - .6}" r=".6" fill="#fff"/><circle cx="${x2 + .6}" cy="${y - .6}" r=".6" fill="#fff"/>`;
+  const stein = (name, mehrzahl, svg) => ({ name, mehrzahl, svg });
+
+  const THEMEN = [
+    { name: "Kekse", ansage: "Biskoti hat sein Backprogramm wieder im Griff: Es gibt wieder Kekse mit bunten Streuseln!",
+      steine: Object.fromEntries(SYMBOLE.map(s => [s.id, s])) },
+
+    { name: "Obst", ansage: "Huch! Biskotis Backprogramm spielt schon wieder verrückt: Statt Keksen purzelt jetzt frisches Obst über das Spielfeld!",
+      steine: {
+        smarties: stein("Orange", "Orangen", SVG(
+          '<circle cx="20" cy="22" r="15.5" fill="#ff9a1f" stroke="#d9730a" stroke-width="1.5"/><circle cx="20" cy="22" r="11" fill="#ffb347" opacity=".55"/>' +
+          PERLEN([[12, 20, "#ffd08a"], [16, 28, "#ffd08a"], [25, 27, "#ffd08a"], [28, 18, "#ffd08a"], [22, 16, "#ffd08a"], [20, 31, "#ffd08a"]]) +
+          '<path d="M20 7.5V4" stroke="#6b4a2b" stroke-width="2" stroke-linecap="round"/>' +
+          '<path d="M21 6.5c3-4.5 9-4.5 11-1-3 3-8 4-11 1z" fill="#38b24a" stroke="#23863a" stroke-width="1"/>' + GLANZ(13, 14))),
+        stern: stein("Banane", "Bananen", SVG(
+          '<path d="M6 12c2 14 14 22 28 18 1-.3 1.5-1.5.6-2.2C23 30 13 23 10 11c-.3-1.3-4.2-1.5-4 1z" fill="#ffd93b" stroke="#c99a00" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M9.5 14c3 8.5 10 14 19.5 15" stroke="#fff3a6" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+          '<path d="M5.6 12l.8-4.5 3.4.8-.6 3.9z" fill="#6b4a2b"/><circle cx="34.6" cy="28.6" r="1.3" fill="#6b4a2b"/>')),
+        mond: stein("Blaubeere", "Blaubeeren", SVG(
+          '<path d="M20 9c1-3 3-5 6-5" stroke="#23863a" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+          '<path d="M21 8c4-2 8-1 9 2-4 1-7 1-9-2z" fill="#38b24a"/>' +
+          '<g fill="#6f9cf2" stroke="#3f6fd0" stroke-width="1.4"><circle cx="20" cy="15.5" r="7.5"/><circle cx="12.5" cy="27" r="8"/><circle cx="27.5" cy="27" r="8"/></g>' +
+          '<g fill="#2f4fa0"><circle cx="20" cy="15" r="1.8"/><circle cx="12.5" cy="26.5" r="1.8"/><circle cx="27.5" cy="26.5" r="1.8"/></g>' +
+          GLANZ(16, 12) + GLANZ(8.5, 23) + GLANZ(23.5, 23))),
+        herz: stein("Erdbeere", "Erdbeeren", SVG(
+          '<path d="M20 37C10 31 5.5 21 7 15c1.5-5 8-6.5 13-3.5 5-3 11.5-1.5 13 3.5 1.5 6-3 16-13 22z" fill="#ff4d6d" stroke="#d62850" stroke-width="1.5"/>' +
+          '<g fill="#ffe066">' + [[13, 18], [20, 17], [27, 18], [15, 24], [22, 23.5], [28, 24], [18, 29.5], [24, 29]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx=".9" ry="1.4"/>`).join("") + '</g>' +
+          '<path d="M11 11.5c3 1.5 6 .5 9-4.5 3 5 6 6 9 4.5-2 3.5-5.5 4.5-9 3.5-3.5 1-7 0-9-3.5z" fill="#38b24a" stroke="#23863a" stroke-width="1"/>' + GLANZ(12, 16))),
+        schoko: stein("Kiwi", "Kiwis", SVG(
+          '<circle cx="20" cy="20" r="17" fill="#8a5a2b"/><circle cx="20" cy="20" r="14.5" fill="#7cc242"/>' +
+          '<circle cx="20" cy="20" r="10" fill="#9bd45c"/><circle cx="20" cy="20" r="5" fill="#eef8c8"/>' +
+          KERNE(12, 7.5, 20, 20, "#2b2140") + GLANZ(12, 10))),
+        blume: stein("Traube", "Trauben", SVG(
+          '<path d="M20 7V3" stroke="#6b4a2b" stroke-width="2" stroke-linecap="round"/><path d="M21 6c3-3 8-3 10 0-3 2-7 2-10 0z" fill="#38b24a"/>' +
+          '<g fill="#a467d8" stroke="#6d34a3" stroke-width="1.2">' +
+          [[11, 12], [17, 12], [23, 12], [29, 12], [14, 19], [20, 19], [26, 19], [17, 26], [23, 26], [20, 33]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4"/>`).join("") + '</g>' +
+          PERLEN([[10, 10.5, "#e5c8ff"], [19, 17.5, "#e5c8ff"], [16, 24.5, "#e5c8ff"], [22, 10.5, "#e5c8ff"]]))),
+      } },
+
+    { name: "Radtour-Proviant", ansage: "Biskoti packt für die Radtour: Jetzt hüpfen Karotten, Äpfel, Brezeln und Trinkflaschen aus seinem Rucksack!",
+      steine: {
+        smarties: stein("Karotte", "Karotten", SVG(
+          '<path d="M27 9 8 33c-1 1.5.6 3 2 2l25-18c3-3-3-11-8-8z" fill="#ff8a1f" stroke="#d9650a" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M18 19l3 2M14 25l3 2M23 14l2.5 1.5" stroke="#d9650a" stroke-width="1.3" stroke-linecap="round"/>' +
+          '<path d="M30 9c-1-4 0-7 2-8 1 3 0 6-1 8zM32 11c2-3 5-4 7-3-1 3-4 4-6 4zM31 10c1-4 4-6 6-6 0 3-2 5-5 7z" fill="#38b24a" stroke="#23863a" stroke-width=".9"/>')),
+        stern: stein("Käsestück", "Käsestücke", SVG(
+          '<path d="M3.5 27 33 12l3.5 3v16H3.5z" fill="#ffd43b" stroke="#d9a400" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M3.5 27 33 12l3.5 3L7 29z" fill="#ffe680"/>' +
+          '<g fill="#f2b705"><circle cx="13" cy="31" r="2.3"/><circle cx="24" cy="25" r="3"/><circle cx="31" cy="31" r="1.8"/><circle cx="20" cy="31.5" r="1.4"/></g>')),
+        mond: stein("Trinkflasche", "Trinkflaschen", SVG(
+          '<rect x="15" y="3" width="10" height="6" rx="2" fill="#3a8fd6"/><rect x="17.5" y="1" width="5" height="3" rx="1" fill="#2b6cb0"/>' +
+          '<rect x="11.5" y="8" width="17" height="30" rx="6" fill="#7cc7ff" stroke="#3a8fd6" stroke-width="1.5"/>' +
+          '<rect x="11.5" y="19" width="17" height="8" fill="#fff" opacity=".85"/>' +
+          '<path d="M17 23c1.5-2 4.5-2 6 0" stroke="#ff7eb9" stroke-width="1.6" fill="none" stroke-linecap="round"/>' + GLANZ(15, 12))),
+        herz: stein("Apfel", "Äpfel", SVG(
+          '<path d="M20 12c-4-3-14-3-15 7-1 9 6 17.5 10 17.5 2 0 3-1 5-1s3 1 5 1c4 0 11-8.5 10-17.5-1-10-11-10-15-7z" fill="#ff4d6d" stroke="#d62850" stroke-width="1.5"/>' +
+          '<path d="M20 12.5c0-4 1-7 3-9" stroke="#6b4a2b" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+          '<path d="M22 8c3-4 8-4 10-2-3 3-7 4-10 2z" fill="#38b24a" stroke="#23863a" stroke-width="1"/>' + GLANZ(11, 17))),
+        schoko: stein("Brezel", "Brezeln", SVG(
+          '<g fill="none" stroke-linecap="round"><path d="M20 31C10 37 3 27 8.5 18.5S22 15 20 24M20 31c10 6 17-4 11.5-12.5S18 15 20 24M11 31.5c4-6 14-6 18 0" stroke="#8a4f1d" stroke-width="7"/>' +
+          '<path d="M20 31C10 37 3 27 8.5 18.5S22 15 20 24M20 31c10 6 17-4 11.5-12.5S18 15 20 24M11 31.5c4-6 14-6 18 0" stroke="#c47a35" stroke-width="4.5"/></g>' +
+          PERLEN([[9, 21, "#fff"], [14, 15, "#fff"], [26, 15, "#fff"], [32, 22, "#fff"], [20, 29, "#fff"], [13, 31, "#fff"], [27, 31, "#fff"]]))),
+        blume: stein("Pflaume", "Pflaumen", SVG(
+          '<path d="M20 8c0-3 1-5 3-6" stroke="#6b4a2b" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+          '<path d="M22 6c3-4 9-4 11-1-3 3-8 4-11 1z" fill="#38b24a" stroke="#23863a" stroke-width="1"/>' +
+          '<ellipse cx="20" cy="22" rx="13" ry="14.5" fill="#9b59d0" stroke="#6d34a3" stroke-width="1.5"/>' +
+          '<path d="M20 8.5c-4 6-4 21 0 28" stroke="#6d34a3" stroke-width="1.4" fill="none" opacity=".8"/>' +
+          '<ellipse cx="14" cy="17" rx="3" ry="5" fill="#c9a2ff" opacity=".55"/>' + GLANZ(13, 13))),
+      } },
+
+    { name: "Spielsachen", ansage: "Biskoti hat aus Versehen auf Micks Controller gedrückt: Jetzt springen Würfel, Teddys und Controller über das Spielfeld!",
+      steine: {
+        smarties: stein("Würfel", "Würfel", SVG(
+          '<rect x="5.5" y="5.5" width="29" height="29" rx="7" fill="#ff9a3c" stroke="#d9650a" stroke-width="1.6"/>' +
+          '<rect x="8" y="7.5" width="24" height="5" rx="2.5" fill="#ffc08a" opacity=".6"/>' +
+          '<g fill="#fff"><circle cx="13" cy="13" r="2.6"/><circle cx="27" cy="13" r="2.6"/><circle cx="20" cy="20" r="2.6"/><circle cx="13" cy="27" r="2.6"/><circle cx="27" cy="27" r="2.6"/></g>')),
+        stern: stein("Glücksstern", "Glückssterne", SVG(
+          '<path d="M20 2.5l5 10.6 11.5 1.4-8.5 8 2.2 11.5L20 28.4 9.8 34l2.2-11.5-8.5-8 11.5-1.4z" fill="#ffd43b" stroke="#e0a000" stroke-width="1.6" stroke-linejoin="round"/>' +
+          AUGEN(16.5, 23.5, 17) + '<path d="M17 21.5c1.8 1.8 4.2 1.8 6 0" stroke="#2b2140" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="14" cy="21" r="1.6" fill="#ff9fcf"/><circle cx="26" cy="21" r="1.6" fill="#ff9fcf"/>')),
+        mond: stein("Controller", "Controller", SVG(
+          '<path d="M10 13h20c5 0 8 6 8 12 0 6-3 9-6 9-3 0-4.5-4.5-7.5-4.5h-9C12.5 29.5 11 34 8 34c-3 0-6-3-6-9 0-6 3-12 8-12z" fill="#7cc7ff" stroke="#3a8fd6" stroke-width="1.6"/>' +
+          '<path d="M9.5 22h7M13 18.5v7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<circle cx="27" cy="19.5" r="2" fill="#ff5fa2"/><circle cx="31" cy="23" r="2" fill="#ffd43b"/><circle cx="23.5" cy="23" r="2" fill="#2fb344"/><circle cx="27" cy="26.5" r="2" fill="#a855f7"/>')),
+        herz: stein("Herzchen", "Herzchen", SVG(
+          '<path d="M20 35.5S3.5 25.5 3 14.5C2.7 8.3 7.2 4 12.2 4c3.5 0 6 2 7.8 4.7C21.8 6 24.3 4 27.8 4c5 0 9.5 4.3 9.2 10.5C36.5 25.5 20 35.5 20 35.5z" fill="#ff5fa2" stroke="#d63384" stroke-width="1.6"/>' +
+          '<path d="M10 10.5c1.5-2 4-2.5 6-1" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".8"/>' +
+          '<path d="M29 18l1 2.3 2.4.4-1.8 1.6.5 2.4-2.1-1.2-2.1 1.2.5-2.4-1.8-1.6 2.4-.4z" fill="#fff"/>')),
+        schoko: stein("Teddy", "Teddys", SVG(
+          '<g fill="#9a5f2a" stroke="#6b3d16" stroke-width="1.3"><circle cx="10" cy="11" r="5.5"/><circle cx="30" cy="11" r="5.5"/><circle cx="20" cy="22" r="13.5"/></g>' +
+          '<circle cx="10" cy="11" r="2.8" fill="#d9a066"/><circle cx="30" cy="11" r="2.8" fill="#d9a066"/>' +
+          '<ellipse cx="20" cy="27" rx="6.5" ry="5" fill="#d9a066"/><ellipse cx="20" cy="25" rx="2.3" ry="1.7" fill="#2b2140"/>' +
+          '<path d="M20 26.5v2.5M17.5 29.5c1.5 1 3.5 1 5 0" stroke="#2b2140" stroke-width="1.2" fill="none" stroke-linecap="round"/>' + AUGEN(15, 25, 19))),
+        blume: stein("Kopfhörer", "Kopfhörer", SVG(
+          '<path d="M7 25V21a13 13 0 0 1 26 0v4" stroke="#7c45c4" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+          '<rect x="3" y="21" width="10" height="15" rx="4.5" fill="#b57cf0" stroke="#7c45c4" stroke-width="1.5"/>' +
+          '<rect x="27" y="21" width="10" height="15" rx="4.5" fill="#b57cf0" stroke="#7c45c4" stroke-width="1.5"/>' +
+          '<circle cx="8" cy="28.5" r="2.6" fill="#7ff0ff"/><circle cx="32" cy="28.5" r="2.6" fill="#7ff0ff"/>')),
+      } },
+
+    { name: "Sommer-Picknick", ansage: "Die Sonne lacht: Biskotis Programm zaubert Eis, Melonen und Limonade für das Picknick!",
+      steine: {
+        smarties: stein("Eistüte", "Eistüten", SVG(
+          '<path d="M11.5 19h17l-8.5 19z" fill="#e8b46c" stroke="#b27028" stroke-width="1.3" stroke-linejoin="round"/>' +
+          '<path d="M14 24l9 0M15.5 29h7M13 20l6 13M27 20l-6 13" stroke="#b27028" stroke-width="1" opacity=".7"/>' +
+          '<path d="M10 19.5c-1-6 3.5-11 10-11s11 5 10 11c-1 2-3 1-4 0-1 2-3 2-4 .5-1 1.5-3.5 1.5-4.5 0-1 1.5-3 1.5-4 0-1 1-3 1.5-3.5-.5z" fill="#ffb380" stroke="#f08a4b" stroke-width="1.3"/>' +
+          '<circle cx="21" cy="7" r="3" fill="#e5383b"/><path d="M21 4c1-2 3-3 4-3" stroke="#23863a" stroke-width="1.2" fill="none"/>' +
+          STREUSEL([[14, 14, 30, "#fff"], [24, 13, -30, "#3b82f6"], [19, 16, 70, "#2fb344"]]))),
+        stern: stein("Sonne", "Sonnen", SVG(
+          '<g fill="#ffb703">' + Array.from({ length: 8 }, (_, i) => `<path d="M20 1.5l3 6h-6z" transform="rotate(${i * 45} 20 20)"/>`).join("") + '</g>' +
+          '<circle cx="20" cy="20" r="11" fill="#ffd43b" stroke="#f0a800" stroke-width="1.5"/>' +
+          AUGEN(16.5, 23.5, 18) + '<path d="M16.5 22.5c2 2 5 2 7 0" stroke="#2b2140" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="14" cy="22" r="1.5" fill="#ff9fcf"/><circle cx="26" cy="22" r="1.5" fill="#ff9fcf"/>')),
+        mond: stein("Limonade", "Limonaden", SVG(
+          '<path d="M27 3l-4 13" stroke="#ff5fa2" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<path d="M9 10h22l-3 27H12z" fill="#bfe6ff" stroke="#5aa9e6" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M10 15h20l-2.5 22H12.5z" fill="#7cc7ff" opacity=".8"/>' +
+          '<circle cx="31" cy="11" r="5" fill="#ffe066" stroke="#e0b100"/><path d="M31 6v10M26 11h10M27.5 7.5l7 7M34.5 7.5l-7 7" stroke="#fff6c0" stroke-width=".9"/>' +
+          PERLEN([[16, 22, "#fff"], [22, 27, "#fff"], [18, 31, "#fff"], [24, 20, "#fff"]]))),
+        herz: stein("Melone", "Melonen", SVG(
+          '<path d="M3 13a17 17 0 0 0 34 0z" fill="#2fb344" stroke="#1f8a33" stroke-width="1.3"/>' +
+          '<path d="M5.5 13a14.5 14.5 0 0 0 29 0z" fill="#d8f5c8"/><path d="M7.5 13a12.5 12.5 0 0 0 25 0z" fill="#ff5c7a"/>' +
+          '<g fill="#2b2140">' + [[13, 17], [20, 19], [27, 17], [16, 22], [24, 22]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx=".9" ry="1.5"/>`).join("") + '</g>' +
+          '<path d="M10 15.5c2 3 4 5 7 6" stroke="#fff" stroke-width="1.5" fill="none" opacity=".5" stroke-linecap="round"/>')),
+        schoko: stein("Picknickkorb", "Picknickkörbe", SVG(
+          '<path d="M10 17c0-9 20-9 20 0" stroke="#8a5424" stroke-width="2.6" fill="none"/>' +
+          '<path d="M7 15l5 6h16l5-6z" fill="#fff"/><path d="M9 15h4l2 3h-4zM17 15h4l1 3h-4zM25 15h4l-1 3h-4z" fill="#e5383b"/>' +
+          '<path d="M5 18h30l-3.5 17h-23z" fill="#c4874a" stroke="#8a5424" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M7 23.5h26M8 29h24M13 18l1 17M20 18v17M27 18l-1 17" stroke="#8a5424" stroke-width="1.1" opacity=".75"/>')),
+        blume: stein("Schmetterling", "Schmetterlinge", SVG(
+          '<g stroke="#7c45c4" stroke-width="1.3"><ellipse cx="11" cy="14" rx="8" ry="9" fill="#b57cf0"/><ellipse cx="29" cy="14" rx="8" ry="9" fill="#b57cf0"/>' +
+          '<ellipse cx="12.5" cy="28" rx="6" ry="6.5" fill="#d8b4fe"/><ellipse cx="27.5" cy="28" rx="6" ry="6.5" fill="#d8b4fe"/></g>' +
+          '<circle cx="11" cy="13" r="3" fill="#ffe066"/><circle cx="29" cy="13" r="3" fill="#ffe066"/>' +
+          '<rect x="18.3" y="9" width="3.4" height="25" rx="1.7" fill="#3b2a70"/><path d="M19 9c-1-4-3-6-5-7M21 9c1-4 3-6 5-7" stroke="#3b2a70" stroke-width="1.2" fill="none" stroke-linecap="round"/>')),
+      } },
+
+    { name: "Seeschätze", ansage: "Platsch! Eine Welle schwappt über das Spielfeld: Jetzt schwimmen Fische, Enten, Muscheln und Schildkröten herum!",
+      steine: {
+        smarties: stein("Fisch", "Fische", SVG(
+          '<path d="M29 20l9-8v16z" fill="#ff8a3d" stroke="#d9650a" stroke-width="1.4" stroke-linejoin="round"/>' +
+          '<ellipse cx="17" cy="20" rx="14" ry="10" fill="#ff8a3d" stroke="#d9650a" stroke-width="1.5"/>' +
+          '<path d="M15 10.5c3 2 4 6 3 9.5M21 11c2.5 2.5 3 6 2 9" stroke="#fff" stroke-width="1.8" fill="none" opacity=".75"/>' +
+          '<circle cx="9" cy="18" r="2.4" fill="#fff"/><circle cx="8.6" cy="18" r="1.4" fill="#2b2140"/>' +
+          '<path d="M5 23c1.5 1 3 1 4 0" stroke="#2b2140" stroke-width="1.1" fill="none" stroke-linecap="round"/>')),
+        stern: stein("Badeente", "Badeenten", SVG(
+          '<path d="M5 24c0-4 4-6 8-5 3 1 6 1 9-1 4-2 9 0 11 3 3 5-1 13-11 13H14C8 34 5 30 5 24z" fill="#ffd93b" stroke="#e0a800" stroke-width="1.5"/>' +
+          '<circle cx="14" cy="13" r="8" fill="#ffd93b" stroke="#e0a800" stroke-width="1.5"/>' +
+          '<path d="M5 14c-3 0-4 1.5-3 2.5 1.5 1.5 4 1 6 0z" fill="#ff8a1f" stroke="#d9650a" stroke-width="1"/>' +
+          '<circle cx="12" cy="11" r="1.7" fill="#2b2140"/><circle cx="12.5" cy="10.4" r=".6" fill="#fff"/>' +
+          '<path d="M19 25c3 2 7 2 10-1" stroke="#e0a800" stroke-width="1.5" fill="none" stroke-linecap="round"/>' + GLANZ(17, 9))),
+        mond: stein("Segelboot", "Segelboote", SVG(
+          '<path d="M19 4v22" stroke="#6b4a2b" stroke-width="1.8"/>' +
+          '<path d="M20 5l12 19H20z" fill="#fff" stroke="#9fb7d6" stroke-width="1.2"/><path d="M18 9L8 24h10z" fill="#9fd4ff" stroke="#5aa9e6" stroke-width="1.2"/>' +
+          '<path d="M5 26h30l-5 8H10z" fill="#3a8fd6" stroke="#2b6cb0" stroke-width="1.4" stroke-linejoin="round"/>' +
+          '<path d="M2 37c3-2 5-2 8 0s5 2 8 0 5-2 8 0 5 2 8 0 4-2 5-1" stroke="#7cc7ff" stroke-width="1.8" fill="none" stroke-linecap="round"/>')),
+        herz: stein("Muschel", "Muscheln", SVG(
+          '<path d="M20 35 5 18c0-8 6.5-13.5 15-13.5S35 10 35 18z" fill="#ff9fcf" stroke="#e05d9e" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M20 35 9 9M20 35 14 6M20 35V5M20 35l6-29M20 35l11-26" stroke="#e05d9e" stroke-width="1.2" opacity=".8"/>' +
+          '<path d="M16 34h8l-1 3.5h-6z" fill="#ff7eb9" stroke="#e05d9e" stroke-width="1"/>' + GLANZ(12, 12))),
+        schoko: stein("Schildkröte", "Schildkröten", SVG(
+          '<g fill="#7cc242" stroke="#4e8a26" stroke-width="1.2"><circle cx="34" cy="23" r="4.2"/><ellipse cx="10" cy="31" rx="3.5" ry="2.6"/><ellipse cx="29" cy="31" rx="3.5" ry="2.6"/><path d="M4 26l-3 1 3 1.5z"/></g>' +
+          '<path d="M4 27a15.5 14 0 0 1 31 0z" fill="#8a5a2b" stroke="#5c3a17" stroke-width="1.5"/>' +
+          '<path d="M14 27l2-7h7l2 7M16 20l-3-5M23 20l3-5M10 27l3-6M29 27l-3-6" stroke="#c4874a" stroke-width="1.4" fill="none"/>' +
+          '<circle cx="35.5" cy="22" r="1" fill="#2b2140"/>')),
+        blume: stein("Seestern", "Seesterne", SVG(
+          '<path d="M20 3c2 0 3 7 4.5 9.5S35 13 35.5 15s-6 5.5-7 8.5 3 10 1.5 11.5-7.5-4-10-4-8.5 5.5-10 4 2.5-8.5 1.5-11.5S4 17 4.5 15s8.5-.5 11-2.5S18 3 20 3z" fill="#b57cf0" stroke="#7c45c4" stroke-width="1.5" stroke-linejoin="round"/>' +
+          PERLEN([[20, 9, "#f0e0ff"], [20, 14, "#f0e0ff"], [29, 16, "#f0e0ff"], [11, 16, "#f0e0ff"], [25, 27, "#f0e0ff"], [15, 27, "#f0e0ff"], [20, 20, "#f0e0ff"]]))),
+      } },
+
+    { name: "Hühnerhof", ansage: "Gack-gack! Jetzt wuseln Küken, Eier, Schweinchen und Kürbisse über das Spielfeld!",
+      steine: {
+        smarties: stein("Kürbis", "Kürbisse", SVG(
+          '<path d="M20 9c0-3 1-5 3-6" stroke="#23863a" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+          '<g fill="#ff8a1f" stroke="#d9650a" stroke-width="1.3"><ellipse cx="11" cy="23" rx="8" ry="12"/><ellipse cx="29" cy="23" rx="8" ry="12"/><ellipse cx="20" cy="23" rx="8" ry="13"/></g>' +
+          '<path d="M21 9c4-3 9-2 10 1-4 2-7 1-10-1z" fill="#38b24a"/>' + GLANZ(15, 15))),
+        stern: stein("Küken", "Küken", SVG(
+          '<path d="M14 35v3M24 35v3M12 38h4M22 38h4" stroke="#ff8a1f" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<circle cx="20" cy="22" r="13.5" fill="#ffd93b" stroke="#e0a800" stroke-width="1.5"/>' +
+          '<path d="M18 8.5c0-3 2-4.5 3-4.5-.5 1.5 0 3 1 4" stroke="#e0a800" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+          AUGEN(15.5, 24.5, 19) + '<path d="M17.5 23l2.5 3 2.5-3z" fill="#ff8a1f" stroke="#d9650a" stroke-width=".8" stroke-linejoin="round"/>' +
+          '<path d="M8 25c2 3 5 3 6 1" stroke="#e0a800" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="12" cy="22.5" r="1.6" fill="#ffb3cf"/><circle cx="28" cy="22.5" r="1.6" fill="#ffb3cf"/>')),
+        mond: stein("Ei", "Eier", SVG(
+          '<path d="M20 3c-7.5 0-12.5 11.5-12.5 20 0 7.5 5.5 13.5 12.5 13.5S32.5 30.5 32.5 23C32.5 14.5 27.5 3 20 3z" fill="#cfe8ff" stroke="#7fb2e3" stroke-width="1.5"/>' +
+          PERLEN([[16, 14, "#7fb2e3"], [24, 18, "#7fb2e3"], [14, 25, "#7fb2e3"], [22, 29, "#7fb2e3"], [27, 25, "#7fb2e3"], [19, 21, "#7fb2e3"]]) + GLANZ(14.5, 11))),
+        herz: stein("Schweinchen", "Schweinchen", SVG(
+          '<path d="M8 12l-2-8 8 4zM32 12l2-8-8 4z" fill="#ff9fc2" stroke="#e57aa5" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<circle cx="20" cy="21" r="14.5" fill="#ffb3cf" stroke="#e57aa5" stroke-width="1.5"/>' +
+          '<ellipse cx="20" cy="26" rx="6.5" ry="4.8" fill="#ff8fb8" stroke="#e57aa5" stroke-width="1.2"/>' +
+          '<ellipse cx="17.7" cy="26" rx="1.2" ry="1.7" fill="#b84d7a"/><ellipse cx="22.3" cy="26" rx="1.2" ry="1.7" fill="#b84d7a"/>' +
+          AUGEN(14.5, 25.5, 17.5))),
+        schoko: stein("Nest", "Nester", SVG(
+          '<ellipse cx="14.5" cy="17" rx="5" ry="6.5" fill="#fff8ec" stroke="#d9c4a0" stroke-width="1.2"/><ellipse cx="25" cy="16" rx="5" ry="6.5" fill="#fff8ec" stroke="#d9c4a0" stroke-width="1.2"/>' +
+          '<path d="M3 19c0 9 7.5 16 17 16s17-7 17-16c-4 3-10 4-17 4S7 22 3 19z" fill="#a0612b" stroke="#6b3d16" stroke-width="1.5"/>' +
+          '<path d="M6 23c6 4 22 4 28 0M8 28c5 3 19 3 24 0M5 20l6 6M35 20l-6 6M14 24l3 8M26 24l-3 8" stroke="#d9a066" stroke-width="1.3" fill="none" stroke-linecap="round"/>')),
+        blume: stein("Feder", "Federn", SVG(
+          '<path d="M31 4C20 6 10 16 8 31c8-2 20-9 23-27z" fill="#b57cf0" stroke="#7c45c4" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M31 4C24 13 15 24 5 36" stroke="#5b2a9a" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+          '<path d="M25 12l-6-1M22 16l-7-.5M19 20l-6 0M16 24.5l-5 .5M24 13l3 5M21 17l3 5.5M18 21l2.5 5" stroke="#e5c8ff" stroke-width="1.1" stroke-linecap="round"/>')),
+      } },
+
+    { name: "Weihnachten", ansage: "Es schneit! Biskotis Programm ist ganz in Weihnachtsstimmung: Jetzt gibt es Zuckerstangen, Geschenke, Zimtsterne und Schneeflocken!",
+      steine: {
+        smarties: stein("Geschenk", "Geschenke", SVG(
+          '<rect x="5" y="15" width="30" height="21" rx="3" fill="#ff6b3d" stroke="#d9481a" stroke-width="1.5"/>' +
+          '<rect x="3.5" y="11" width="33" height="7" rx="2.5" fill="#ff8a5c" stroke="#d9481a" stroke-width="1.5"/>' +
+          '<rect x="17.5" y="11" width="5" height="25" fill="#ffd43b"/>' +
+          '<path d="M20 11c-4-6-11-6-10-2 1 3 6 3 10 2zM20 11c4-6 11-6 10-2-1 3-6 3-10 2z" fill="#ffd43b" stroke="#e0a000" stroke-width="1.2"/>' +
+          PERLEN([[10, 24, "#fff"], [29, 28, "#fff"], [12, 31, "#fff"], [28, 21, "#fff"]]))),
+        stern: stein("Zimtstern", "Zimtsterne", SVG(
+          '<path d="M20 2.5l5 10.6 11.5 1.4-8.5 8 2.2 11.5L20 28.4 9.8 34l2.2-11.5-8.5-8 11.5-1.4z" fill="#b7793d" stroke="#8a5424" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M20 6.5l3.8 8 8.6 1-6.4 6 1.7 8.6L20 25.8l-7.7 4.3 1.7-8.6-6.4-6 8.6-1z" fill="#fffaf0"/>' +
+          PERLEN([[20, 13, "#d9b48a"], [16, 18, "#d9b48a"], [24, 18, "#d9b48a"], [20, 21, "#d9b48a"]]))),
+        mond: stein("Schneeflocke", "Schneeflocken", SVG(
+          '<g stroke="#5aa9e6" stroke-width="5" stroke-linecap="round"><path d="M20 3v34M5.3 11.5l29.4 17M5.3 28.5l29.4-17"/></g>' +
+          '<g stroke="#cfeaff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M20 3v34M5.3 11.5l29.4 17M5.3 28.5l29.4-17"/>' +
+          [0, 60, 120, 180, 240, 300].map(w => `<path d="M16 7.5l4 4 4-4" transform="rotate(${w} 20 20)"/>`).join("") + '</g>' +
+          '<circle cx="20" cy="20" r="3.5" fill="#fff" stroke="#5aa9e6" stroke-width="1.2"/>')),
+        herz: stein("Zuckerstange", "Zuckerstangen", SVG(
+          '<path d="M25 37V13a6.5 6.5 0 0 0-13 0v2" stroke="#c81e45" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+          '<path d="M25 37V13a6.5 6.5 0 0 0-13 0v2" stroke="#fff" stroke-width="6.5" fill="none" stroke-linecap="round"/>' +
+          '<path d="M25 37V13a6.5 6.5 0 0 0-13 0v2" stroke="#ff3355" stroke-width="6.5" fill="none" stroke-dasharray="3.5 3.5"/>' +
+          '<path d="M14 11a5 5 0 0 1 5-3" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8" stroke-linecap="round"/>')),
+        schoko: stein("Lebkuchenmann", "Lebkuchenmänner", SVG(
+          '<path d="M20 2.5a6 6 0 0 1 4.6 9.9C28 13 33 14 34.5 15.5c1.5 2-.5 4-2.5 3.5l-6-1.5 1 6 4.5 9.5c1 2.5-2 4-3.5 2.5L20 28l-8 7.5c-1.5 1.5-4.5 0-3.5-2.5L13 23.5l1-6-6 1.5c-2 .5-4-1.5-2.5-3.5C7 14 12 13 15.4 12.4A6 6 0 0 1 20 2.5z" fill="#b7793d" stroke="#8a5424" stroke-width="1.4" stroke-linejoin="round"/>' +
+          '<circle cx="17.8" cy="7.5" r="1.1" fill="#2b2140"/><circle cx="22.2" cy="7.5" r="1.1" fill="#2b2140"/>' +
+          '<path d="M17.5 10.3c1.5 1.2 3.5 1.2 5 0M8 16.5l3 .3M29 16.8l3-.3M11 32l2.5-2M29 32l-2.5-2" stroke="#fff" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+          '<circle cx="20" cy="16.5" r="1.4" fill="#ff3355"/><circle cx="20" cy="21" r="1.4" fill="#2fb344"/><circle cx="20" cy="25.5" r="1.4" fill="#ff3355"/>')),
+        blume: stein("Christbaumkugel", "Christbaumkugeln", SVG(
+          '<path d="M20 2v4" stroke="#c9a227" stroke-width="1.5"/><rect x="16" y="5.5" width="8" height="5" rx="1.2" fill="#ffd43b" stroke="#c9a227" stroke-width="1"/>' +
+          '<circle cx="20" cy="24" r="13.5" fill="#a855f7" stroke="#7c3aed" stroke-width="1.5"/>' +
+          '<path d="M7.5 22c4 3 8.5-3 12.5 0s8.5-3 12.5 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+          PERLEN([[12, 28, "#ffe066"], [20, 30, "#ffe066"], [28, 28, "#ffe066"], [20, 16, "#fff"]]) + GLANZ(13.5, 17))),
+      } },
+  ];
+  // Gäste zwischen den Keksen (Tea, 20.12.2026): Die Kekse bleiben. Alle 10 Runden ersetzen 1 oder 2 neue Teile
+  // je eine Kekssorte (nie den Lieblingskeks des Kapitels). Ein Gast nimmt den Platz mit der passenden Farbe ein.
+  const RUNDEN_PRO_GAST = 10;
+  // Nur Backsachen als Gäste (Tea: „soll immer zum Keksthema passen“). Pro Platz: aus welchen Themen der Gast kommt.
+  // smarties: Orange, Eistüte · stern: Banane, Zimtstern, Küken (Teas Liebling, einzige Ausnahme) · mond: Blaubeere, Ei · herz: Erdbeere, Apfel, Zuckerstange
+  // schoko: Brezel, Lebkuchenmann · blume: Traube (Rosinen), Pflaume
+  const BACKGAESTE = { smarties: [1, 4], stern: [1, 7, 6], mond: [1, 6], herz: [1, 2, 7], schoko: [2, 7], blume: [1, 2] };
+  function gaesteFuer(nr, sorten, lieblings) {
+    const block = Math.floor((nr - 1) / RUNDEN_PRO_GAST);
+    if (block === 0) return {};                                  // die ersten 10 Runden: nur Kekse
+    const zufall = zufallMitStart(block * 104729 + 7);
+    const anzahl = block % 2 === 1 ? 1 : 2;
+    const plaetze = sorten.filter(s => s !== lieblings);
+    const gaeste = {};
+    for (let n = 0; n < anzahl; n++) {
+      const platz = plaetze.splice(Math.floor(zufall() * plaetze.length), 1)[0];
+      const auswahl = BACKGAESTE[platz];
+      gaeste[platz] = auswahl[Math.floor(zufall() * auswahl.length)];
+    }
+    return gaeste;
+  }
+
+  // Die Köpfe der Figuren
+  const FIGUREN = {
+    kiki: { name: "Kiki", bild: "kiki.webp" }, mick: { name: "Mick", bild: "mick.webp" },
+    joti: { name: "Joti", bild: "joti.webp" }, biskoti: { name: "Biskoti", bild: "biskoti.webp" },
+  };
+
+  // Was die Figuren beim Spielen sagen
+  const SPRUECHE = {
+    start: ["Los geht's!", "Du schaffst das!", "Auf die Kekse, fertig, los!", "Ich drück dir die Daumen!"],
+    super: ["Super!", "Wow, lecker!", "Klasse Zug!", "Mmmh, Streusel!", "Toll gemacht!"],
+    kombo: ["Kettenreaktion!", "Uiii, das rollt!", "Was für eine Kombo!"],
+    muffin: ["Ein Muffin!", "Mmmh, Muffin!", "Muffin-Zeit!"],
+    cupcake: ["Ein Cupcake!", "Uiii, ein Cupcake!", "Cupcake mit Sahne!"],
+    torte: ["Eine Torte!", "Wow, eine ganze Torte!", "Torten-Alarm!"],
+    knapp: ["Nur noch wenige Züge!", "Gut aufpassen jetzt!", "Gleich geschafft?"],
+  };
+
+  // ---------- 2. Die Geschichte in 8 Kapiteln (je 40 Runden = 320 Runden) ----------
+  const RUNDEN_PRO_KAPITEL = 40;
+  const KAPITEL = [
+    {
+      titel: "Biskotis Backprogramm", bilder: ["biskoti"], szene: "bibliothek.webp", sprecher: "biskoti", lieblingskeks: "smarties",
+      text: "In der Stadtbibliothek lernen Kiki, Mick und Joti jeden Nachmittag zusammen. Mit dabei ist Biskoti, ihr kleiner Roboter mit Kopfhörern und Lorbeerkranz. Für die Lernpause wollte er Kekse backen – aber nach seinem Update spielt sein Backprogramm verrückt! Überall purzeln Kekse mit bunten Streuseln durcheinander. Kiki liebt die mit Smarties am meisten. Und alle zehn Runden schmuggelt das verrückte Programm ein, zwei neue Sachen zwischen die Kekse!",
+    },
+    {
+      titel: "Micks Sternenplan", bilder: ["mick", "joti"], szene: "kueche.webp", sprecher: "mick", lieblingskeks: "stern",
+      text: "Kikis Smarties-Kekse sind gerettet! Nach dem Abendessen in der Küche hat Mick einen Plan: Wenn sie alle Sternkekse einsammeln, findet Biskoti sein Rezept wieder. Joti passt auf, dass keine Züge verschwendet werden – und dass niemand heimlich nascht. Aber Vorsicht: Auf manchen Feldern klebt jetzt rosa Zuckerguss!",
+    },
+    {
+      titel: "Die Keks-Radtour", bilder: ["kiki", "biskoti"], szene: "fahrrad.webp", sprecher: "kiki", lieblingskeks: "herz",
+      text: "Am Wochenende machen alle eine Radtour am See entlang. Biskoti fährt auf seinem kleinen blauen Rad mit – und hat die Kekse in den Rucksack gepackt. Doch bei jeder Kurve hüpfen Herzkekse heraus! Kiki zählt auf ihrer Uhr mit, wie viele schon eingesammelt sind.",
+    },
+    {
+      titel: "Spielenachmittag bei Mick", bilder: ["mick", "biskoti"], szene: "zocken.jpg", sprecher: "mick", lieblingskeks: "mond",
+      text: "An einem sonnigen Nachmittag machen es sich Mick und Biskoti auf dem großen blauen Sitzsack in Micks Zimmer gemütlich. Die Sonne scheint durchs Fenster, das „Good Vibes“-Schild leuchtet blau, der Controller liegt bereit – und Biskoti trägt einen Blumenkranz. Mitten im Spiel findet Mick hinten an Biskoti den großen Neustart-Knopf! Damit der Neustart klappt, braucht Biskoti noch Mondkekse – die backt er am liebsten, auch wenn draußen die Sonne scheint.",
+    },
+    {
+      titel: "Das große Picknick", bilder: ["kiki", "mick", "joti", "biskoti"], szene: "see.jpg", sprecher: "biskoti", lieblingskeks: "blume",
+      text: "Biskoti ist fast wieder ganz der Alte! Für das große Picknick am See möchte er einen riesigen Teller mit allen Keksen backen – ganz besonders mit Blumenkeksen. Das wird eine knifflige Backrunde. Hilfst du ihm dabei?",
+    },
+    {
+      titel: "Paddeltag auf dem See", bilder: ["joti", "kiki", "mick", "biskoti"], szene: "paddeln.webp", hoch: true, sprecher: "kiki", lieblingskeks: "herz",
+      text: "Biskoti blinzelt, lächelt und sagt: „Hallo Kiki, hallo Mick, hallo Joti!“ Sein Speicher ist wieder in Ordnung, und seitdem backt er jeden Tag. Heute geht es mit den Paddelbrettern auf den See. Biskoti paddelt tapfer auf seinem eigenen kleinen Brett mit, die Keksdose fest unterm Arm. Doch eine Welle schwappt, und die Herzkekse schaukeln durcheinander! Kiki, Mick und Joti paddeln schnell hinterher.",
+    },
+    {
+      titel: "Im Hühnerhof", bilder: ["mick", "kiki", "joti", "biskoti"], szene: "huehnerhof.webp", sprecher: "mick", lieblingskeks: "blume",
+      text: "Für neue Kekse braucht Biskoti frische Eier. Also besuchen alle den Hühnerhof. Mick sammelt die Eier in seinen Korb, Kiki hält ein braunes Huhn im Arm, und Joti zählt die Küken. Biskoti hat sich ein Küken auf die Hand gesetzt – und vor lauter Freude purzeln ihm die Blumenkekse aus der Tasche, mitten zwischen die Hühner!",
+    },
+    {
+      titel: "Weihnachten mit Tea", bilder: ["kiki", "joti", "mick", "biskoti"], szene: "weihnachten.webp", hoch: true, sprecher: "biskoti", lieblingskeks: "stern",
+      text: "Es ist Weihnachten. Der Baum leuchtet, draußen fällt Schnee, und Tea hat alle zum Plätzchenbacken eingeladen. Joti, Kiki und Mick kuscheln sich in ihren Weihnachtspullis zusammen. Unter dem Baum warten schon Geschenke in Türkis, Mint und Flieder. Biskoti möchte für jeden einen Sternkeks backen. Das wird die schwierigste Backrunde von allen. Hilfst du ein letztes Mal?",
+    },
+  ];
+  const ENDE = {
+    titel: "Alle 320 Runden geschafft!",
+    bilder: ["biskoti"], szene: "biskoti-herz.webp", hoch: true,
+    text: "Biskoti formt mit seinen Händen ein Herz, seine Augen glitzern, und er piept: „Ich mag Kiki und Mick!“ Dann flüstert er noch: „Und Joti und Tea natürlich auch.“ Danke fürs Helfen!",
+  };
+  const GESAMT_RUNDEN = KAPITEL.length * RUNDEN_PRO_KAPITEL;   // 320
+
+  // ---------- 3. Runden automatisch erzeugen ----------
+  // Ein Zufallsgenerator mit "Startwert": gleiche Runde = immer gleiches Ziel
+  function zufallMitStart(start) {
+    return () => { start |= 0; start = start + 0x6D2B79F5 | 0; let t = Math.imul(start ^ start >>> 15, 1 | start);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  function rundenDaten(nr) {                       // nr = 1 ... 320
+    const kap = Math.floor((nr - 1) / RUNDEN_PRO_KAPITEL);
+    const i = (nr - 1) % RUNDEN_PRO_KAPITEL;       // 0 ... 39 innerhalb des Kapitels
+    // Schwierigkeit: Runden 1–200 genau wie früher (0 ... 1), die neuen Kapitel 6–8 etwas kniffliger (bis 1,25)
+    const d = nr <= 200 ? (nr - 1) / 199 : 1 + (nr - 201) / Math.max(1, GESAMT_RUNDEN - 201) * 0.25;
+    const zufall = zufallMitStart(nr * 7919);
+    // Kapitel 1 hat nur 5 Kekssorten (leichter), danach alle 6
+    const sorten = kap === 0 ? SYMBOLE.slice(0, 5).map(s => s.id) : SYMBOLE.map(s => s.id);
+    const lieblings = KAPITEL[kap].lieblingskeks;
+    const andere = sorten.filter(s => s !== lieblings);
+    const wahl = () => andere[Math.floor(zufall() * andere.length)];
+
+    let art = ["lieblings", "punkte", "zwei", "glasur", "sorte"][i % 5];
+    if (art === "glasur" && kap === 0) art = "zwei";   // Zuckerguss erst ab Kapitel 2
+    if (i === 0) art = "lieblings";                    // jedes Kapitel startet mit dem Lieblingskeks
+
+    const r = { nr, kap, sorten, gaeste: gaesteFuer(nr, sorten, lieblings), glasur: null, dosen: null, zuege: 30 };   // jede Runde: 30 Züge
+    if (art === "lieblings" || art === "sorte") {
+      const typ = art === "lieblings" ? lieblings : wahl();
+      r.ziel = { art: "sammeln", typen: { [typ]: 15 + Math.round(d * 15) + (i % 3) } };
+    } else if (art === "zwei") {
+      const a = lieblings, b = wahl();
+      const n = 10 + Math.round(d * 10);
+      r.ziel = { art: "sammeln", typen: { [a]: n, [b]: n } };
+    } else if (art === "punkte") {
+      r.ziel = { art: "punkte", punkte: Math.round((1200 + nr * 10) / 50) * 50 };
+    } else {
+      // Zuckerguss-Runde: viele Felder, ab Kapitel 3 auch dicker Guss (2 Treffer)
+      r.ziel = { art: "glasur" };
+      r.glasur = muster(zufall, 14 + 2 * Math.round(d * 9), kap >= 2 ? .2 + d * .4 : 0, null, 0, true);
+    }
+    // Extra-Zuckerguss in manchen anderen Runden – in Kapitel 1 ab Runde 11 nur ein bisschen (4 oder 5 Felder, Tea 20.12.)
+    if (!r.glasur && kap >= 1 && i % 3 === 0)
+      r.glasur = muster(zufall, 4 + 2 * Math.round(d * 4), kap >= 3 ? .3 : 0, null, 0, true);
+    else if (!r.glasur && kap === 0 && i >= 10 && i % 3 === 0)
+      r.glasur = muster(zufall, 4 + (i % 2), 0, null, 0, true);
+    // Weihnachtskapitel: in jeder zweiten Runde Eiskristalle statt Zuckerguss (Tea: „so 'ne Besonderheit“)
+    if (kap === KAPITEL.length - 1 && i % 2 === 0) {
+      r.eis = true;
+      if (!r.glasur) r.glasur = muster(zufall, 4 + 2 * (i % 4 === 0 ? 1 : 0), .3, null, 0, true);
+    }
+    // Keksdosen ab Runde 3 in den meisten Runden – ab Kapitel 2 auch mit Schleife (2 Treffer)
+    if (nr >= 3 && i % 4 !== 1)
+      r.dosen = muster(zufall, 2 + 2 * Math.round(d * 4), kap >= 1 ? .25 + d * .5 : 0, r.glasur, 2);
+    // Alle Hindernisse müssen zusätzlich weg, damit die Runde geschafft ist
+    const zaehle = (m) => m ? m.flat().filter(v => v > 0).length : 0;
+    r.ziel.glasur = zaehle(r.glasur);
+    r.ziel.dosen = zaehle(r.dosen);
+    return r;
+  }
+
+  // Wählt "anzahl" Felder spiegelgleich (links und rechts) aus.
+  // Wert 1 = ein Treffer nötig, 2 = zwei Treffer (Anteil "dick"). Felder in "besetzt" bleiben frei.
+  // mitte = true: nicht an den Rand, damit man gut Reihen darauf bilden kann (Tea, 20.12.2026).
+  // Erst wenn die Mitte voll ist (sehr viele Felder), darf es auch an den Rand.
+  function muster(zufall, anzahl, dick, besetzt, abZeile, mitte = false) {
+    const m = Array.from({ length: N }, () => Array(N).fill(0));
+    let gesetzt = 0, versuche = 0;
+    while (gesetzt < anzahl && versuche++ < 1000) {
+      const innen = mitte && versuche < 600;
+      const z = innen ? 1 + Math.floor(zufall() * (N - 2)) : abZeile + Math.floor(zufall() * (N - abZeile));
+      const s = innen ? 1 + Math.floor(zufall() * (N / 2 - 1)) : Math.floor(zufall() * (N / 2));
+      if (m[z][s] || (besetzt && besetzt[z][s])) continue;
+      m[z][s] = m[z][N - 1 - s] = zufall() < dick ? 2 : 1;
+      gesetzt += 2;
+    }
+    return m;
+  }
+
+  // ---------- 4. Fortschritt im Browser speichern ----------
+  const SPEICHER = "biskoti-fortschritt-v2";
+  let fortschritt = { frei: 1, sterne: {} };
+  try { fortschritt = JSON.parse(localStorage.getItem(SPEICHER)) || fortschritt; } catch (e) {}
+  const speichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(fortschritt)); } catch (e) {} };
+
+  // ---------- 5. Spielzustand ----------
+  const N = 8;                         // 8 x 8 Felder
+  const feldEl = document.getElementById("feld");
+  let raster = [];                     // raster[zeile][spalte] = { typ, el, spezial }
+  let glasur = [];                     // glasur[zeile][spalte] = { el, stufe } oder null
+  let runde = null, zuege = 0, punkte = 0, gesammelt = {}, glasurWeg = 0, dosenWeg = 0;
+  let beschaeftigt = false;            // während Animationen keine Eingaben
+  let gewaehlt = null;                 // angeklickter Stein [z, s]
+
+  const warte = (ms) => new Promise(r => setTimeout(r, ms));
+  const zufallsTyp = () => runde.sorten[Math.floor(Math.random() * runde.sorten.length)];
+  // Stein einer Runde: Keks oder Gast (ohne Angabe: die laufende Runde)
+  const symbol = (id, r = runde) => (r && r.gaeste && r.gaeste[id] ? THEMEN[r.gaeste[id]].steine[id] : SYMBOLE.find(s => s.id === id));
+  const zufaelligAus = (liste) => liste[Math.floor(Math.random() * liste.length)];
+
+  function symbolHTML(id, klasse = "symbol", r) {
+    const s = symbol(id, r);
+    return `<div class="${klasse} keks" role="img" aria-label="${s.name}">${s.svg}</div>`;
+  }
+
+  // ---------- Spezial-Steine: Muffin, Cupcake, Torte ----------
+  // Farbe der Sahne passend zur Kekssorte
+  const SAHNE = { smarties: "#ffa94d", stern: "#ffd84d", mond: "#9fd4ff", herz: "#ff7eb9", schoko: "#8a5236", blume: "#c9a2ff" };
+  // Kleiner Keks obendrauf (das SVG der Sorte, verkleinert)
+  const topper = (typ, x, y, g) => symbol(typ).svg.replace('<svg viewBox="0 0 40 40">', `<svg x="${x}" y="${y}" width="${g}" height="${g}" viewBox="0 0 40 40">`);
+  const BUNT = (y) => STREUSEL([[11, y, 30, "#fff"], [17, y + 2, -40, "#3b82f6"], [24, y + 1, 60, "#2fb344"], [29, y + 3, -10, "#ff4d8d"], [20, y - 2, 80, "#ffe066"]]);
+
+  function spezialHTML(art, typ) {
+    let svg, name;
+    if (art === "muffin") {
+      name = "Muffin";
+      svg = '<svg viewBox="0 0 40 40"><path d="M8 22h24l-3.5 15h-17z" fill="#fff" stroke="#d9d0f5" stroke-width="1"/>' +
+        `<path d="M13 22l1.5 15M18 22l.7 15M22 22l-.7 15M27 22l-1.5 15" stroke="${SAHNE[typ]}" stroke-width="1.6"/>` +
+        `<path d="M5 23c0-9 6.5-14 15-14s15 5 15 14c0 2-1.5 3-3.5 3h-23C6.5 26 5 25 5 23z" fill="${SAHNE[typ]}"/>` +
+        '<path d="M9 17c2-3 5-5 9-5.5" stroke="#fff" stroke-width="2" opacity=".6" fill="none" stroke-linecap="round"/>' +
+        BUNT(19) + topper(typ, 13, 0, 14) + '</svg>';
+    } else if (art === "cupcake") {
+      name = "Cupcake";
+      svg = '<svg viewBox="0 0 40 40"><path d="M10 26h20l-3 12H13z" fill="#ff9fcf" stroke="#e46fa8" stroke-width="1"/>' +
+        '<path d="M14 26l1 12M20 26v12M26 26l-1 12" stroke="#fff" stroke-width="1.4" opacity=".7"/>' +
+        `<g fill="${SAHNE[typ]}" stroke="#fff" stroke-opacity=".5" stroke-width="1"><ellipse cx="20" cy="25" rx="13" ry="4.5"/>` +
+        '<ellipse cx="20" cy="20" rx="10.5" ry="4.5"/><ellipse cx="20" cy="15.5" rx="7.5" ry="4"/></g>' +
+        BUNT(21) + topper(typ, 13.5, 0, 13) + '</svg>';
+    } else {
+      name = "Torte";
+      svg = '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="35" rx="17" ry="3.5" fill="#e2ddf3"/>' +
+        '<path d="M5 18h30v15c0 2-7 3.5-15 3.5S5 35 5 33z" fill="#ffd6ec"/>' +
+        '<path d="M5 24.5c5 2 25 2 30 0v3c-5 2-25 2-30 0z" fill="#ff7eb9"/><path d="M5 30c5 2 25 2 30 0v1.5c-5 2-25 2-30 0z" fill="#9fd4ff"/>' +
+        '<ellipse cx="20" cy="18" rx="15" ry="4.5" fill="#fff"/>' +
+        '<path d="M5 18c0 3 2 4 3 4s1-2 3-2 1 3 3 3 2-2 4-2 1 3 3 3 2-2 4-2 1 2 3 2 2-1 3-2 2 1 3 0" fill="#fff"/>' +
+        STREUSEL([[10, 17, 30, "#ff4d8d"], [15, 19, -40, "#3b82f6"], [20, 16.5, 70, "#2fb344"], [26, 18.5, -20, "#ffc531"], [30, 17, 50, "#a855f7"]]) +
+        '<rect x="18.6" y="5" width="2.8" height="11" rx="1" fill="#7fb8ff"/><path d="M18.6 8l2.8-2M18.6 11l2.8-2M18.6 14l2.8-2" stroke="#fff" stroke-width=".9"/>' +
+        '<path d="M20 0.5c2 2.5 2 4 0 5-2-1-2-2.5 0-5z" fill="#ffb02e"/><circle cx="20" cy="3.6" r="1" fill="#fff6c9"/></svg>';
+    }
+    return `<div class="symbol keks" role="img" aria-label="${name}">${svg}</div>`;
+  }
+
+  // ---------- 6. Steine erzeugen und bewegen ----------
+  function setzePosition(el, z, s) {
+    el.style.top = (z * 12.5) + "%";
+    el.style.left = (s * 12.5) + "%";
+  }
+
+  // Steine (Kekse und Dosen) werden über transform verschoben – das läuft viel flüssiger als top/left
+  function setzeStein(el, z, s) {
+    el.style.setProperty("--z", z);
+    el.style.setProperty("--s", s);
+  }
+
+  function neuerStein(typ, z, s, startZeile = z) {
+    const el = document.createElement("div");
+    el.className = "stein";
+    el.innerHTML = typ === "dose" ? "" : symbolHTML(typ);   // Dosen bekommen ihr Bild in neueDose()
+    const stein = { typ, el, spezial: null };
+    setzeStein(el, startZeile, s);   // erst oben (außerhalb) ...
+    feldEl.appendChild(el);
+    if (startZeile !== z) requestAnimationFrame(() => requestAnimationFrame(() => setzeStein(el, z, s))); // ... dann fallen lassen
+    return stein;
+  }
+
+  // ---------- Keksdosen: Hindernis-Kacheln ----------
+  // Sie lassen sich nicht tauschen. Werden direkt daneben Kekse abgeräumt (oder trifft sie
+  // ein Spezial-Stein), bekommen sie einen Treffer. Dosen mit Schleife brauchen 2 Treffer.
+  function doseHTML(stufe, klasse = "symbol") {
+    const schleife = stufe > 1
+      ? '<rect x="17.5" y="10" width="5" height="24" fill="#ff4d8d"/><path d="M20 10l-8-6v10zM20 10l8-6v10z" fill="#ff4d8d" stroke="#d6337a" stroke-width=".8"/><circle cx="20" cy="10" r="2.4" fill="#ff8cc0"/>'
+      : "";
+    return `<div class="${klasse} keks" role="img" aria-label="Keksdose">` +
+      '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="33" rx="15" ry="4.5" fill="#2b5fb8"/>' +
+      '<rect x="5" y="15" width="30" height="18" fill="#3b82f6"/>' +
+      '<path d="M5 22h30M5 28h30" stroke="#9fd4ff" stroke-width="1.6"/>' +
+      '<circle cx="20" cy="25" r="4.5" fill="#e0a96d" stroke="#b77b45"/><circle cx="18.5" cy="24" r=".9" fill="#5a3a1e"/><circle cx="21.5" cy="26.5" r=".9" fill="#5a3a1e"/>' +
+      '<ellipse cx="20" cy="15" rx="16" ry="5.5" fill="#60a5fa" stroke="#2b5fb8" stroke-width="1"/>' +
+      '<ellipse cx="20" cy="14.2" rx="11" ry="3.2" fill="#93c5fd"/>' + schleife + '</svg></div>';
+  }
+
+  function neueDose(stufe, z, s, startZeile = z) {
+    const st = neuerStein("dose", z, s, startZeile);
+    st.dose = stufe;
+    st.el.classList.add("dose");
+    st.el.innerHTML = doseHTML(stufe);
+    return st;
+  }
+
+  function legeGlasur() {
+    glasur = [];
+    for (let z = 0; z < N; z++) {
+      glasur[z] = [];
+      for (let s = 0; s < N; s++) {
+        glasur[z][s] = null;
+        const stufe = runde.glasur ? runde.glasur[z][s] : 0;
+        if (stufe) {
+          const el = document.createElement("div");
+          el.className = "glasur" + (stufe > 1 ? " dick" : "") + (runde.eis ? " eis" : "");
+          setzePosition(el, z, s);
+          feldEl.appendChild(el);
+          glasur[z][s] = { el, stufe };
+        }
+      }
+    }
+  }
+
+  // Startfeld ohne fertige Dreier-Reihen (Zuckerguss und Keksdosen bleiben liegen)
+  function fuelleFeld() {
+    // Beim Neu-Mischen bleiben vorhandene Keksdosen an ihrem Platz
+    const alteDosen = raster.length ? raster.map(reihe => reihe.map(st => st && st.dose ? st : null)) : null;
+    feldEl.querySelectorAll(".stein:not(.dose)").forEach(e => e.remove());
+    raster = [];
+    for (let z = 0; z < N; z++) {
+      raster[z] = [];
+      for (let s = 0; s < N; s++) {
+        if (alteDosen) {
+          if (alteDosen[z][s]) { raster[z][s] = alteDosen[z][s]; continue; }
+        } else if (runde.dosen && runde.dosen[z][s]) {
+          raster[z][s] = neueDose(runde.dosen[z][s], z, s, z - N);
+          continue;
+        }
+        let typ;
+        do { typ = zufallsTyp(); } while (
+          (s >= 2 && raster[z][s-1].typ === typ && raster[z][s-2].typ === typ) ||
+          (z >= 2 && raster[z-1][s].typ === typ && raster[z-2][s].typ === typ) ||
+          (z >= 1 && s >= 1 && raster[z-1][s].typ === typ && raster[z][s-1].typ === typ && raster[z-1][s-1].typ === typ)
+        );
+        raster[z][s] = neuerStein(typ, z, s, z - N);
+      }
+    }
+    if (!findeMoeglichenZug()) fuelleFeld();
+  }
+
+  // ---------- 7. Reihen finden ----------
+  // Sucht waagrechte und senkrechte Reihen ab 3 gleichen Steinen.
+  // Ein Stein, der in beiden Richtungen in einer Reihe liegt, ist eine Form "über Eck".
+  function findeReihen(typen) {
+    const waag = new Set(), senk = new Set(), linien = [];
+    let laengste = 0;
+    for (let z = 0; z < N; z++) {
+      let start = 0;
+      for (let s = 1; s <= N; s++) {
+        if (s < N && typen[z][s] === typen[z][start]) continue;
+        const laenge = s - start;
+        if (laenge >= 3) {
+          const zellen = [];
+          for (let i = start; i < s; i++) { waag.add(z + "," + i); zellen.push(z + "," + i); }
+          linien.push(zellen); laengste = Math.max(laengste, laenge);
+        }
+        start = s;
+      }
+    }
+    for (let s = 0; s < N; s++) {
+      let start = 0;
+      for (let z = 1; z <= N; z++) {
+        if (z < N && typen[z][s] === typen[start][s]) continue;
+        const laenge = z - start;
+        if (laenge >= 3) {
+          const zellen = [];
+          for (let i = start; i < z; i++) { senk.add(i + "," + s); zellen.push(i + "," + s); }
+          linien.push(zellen); laengste = Math.max(laengste, laenge);
+        }
+        start = z;
+      }
+    }
+    const alle = new Set([...waag, ...senk]);
+    // Viereck: 4 gleiche Kekse im Quadrat (2 x 2) verschwinden auch (Tea, 20.12.2026)
+    const vierecke = [];
+    for (let z = 0; z < N - 1; z++) for (let s = 0; s < N - 1; s++) {
+      const t = typen[z][s];
+      if (typen[z][s + 1] === t && typen[z + 1][s] === t && typen[z + 1][s + 1] === t) {
+        const zellen = [z + "," + s, z + "," + (s + 1), (z + 1) + "," + s, (z + 1) + "," + (s + 1)];
+        zellen.forEach(k => alle.add(k)); vierecke.push(zellen);
+      }
+    }
+    const kreuz = [...waag].filter(k => senk.has(k));   // Zellen "über Eck"
+    return { alle, linien, laengste, ueberEck: kreuz.length > 0, kreuz, vierecke };
+  }
+
+  // Die Torte gehört zu keiner Sorte: sie bekommt einen eigenen Namen, damit sie nie in einer Reihe zählt
+  // Torten und Keksdosen bekommen eine eigene Kennung, damit sie nie eine Reihe bilden
+  const typenRaster = () => raster.map((reihe, z) => reihe.map((st, s) =>
+    st.spezial === "torte" || st.dose ? st.typ + z + s : st.typ));
+  const NACHBARN = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const imFeld = (z, s) => z >= 0 && z < N && s >= 0 && s < N;
+
+  // Gibt es noch einen Tausch, der eine Reihe ergibt?
+  function findeMoeglichenZug() {
+    // Spezial-Steine kann man immer mit einem Nachbarn tauschen
+    for (let z = 0; z < N; z++) for (let s = 0; s < N; s++)
+      if (raster[z][s].spezial) for (const [dz, ds] of NACHBARN)
+        if (imFeld(z + dz, s + ds)) return [[z, s], [z + dz, s + ds]];
+    const t = typenRaster();
+    for (let z = 0; z < N; z++) for (let s = 0; s < N; s++) {
+      for (const [dz, ds] of [[0,1],[1,0]]) {
+        const z2 = z + dz, s2 = s + ds;
+        if (z2 >= N || s2 >= N) continue;
+        [t[z][s], t[z2][s2]] = [t[z2][s2], t[z][s]];
+        const treffer = findeReihen(t).alle.size > 0;
+        [t[z][s], t[z2][s2]] = [t[z2][s2], t[z][s]];
+        if (treffer) return [[z, s], [z2, s2]];
+      }
+    }
+    return null;
+  }
+
+  // ---------- 8. Tauschen ----------
+  async function tausche(a, b) {
+    const [z1, s1] = a, [z2, s2] = b;
+    // Keksdosen lassen sich wie Kekse verschieben (Tea, 20.12.2026)
+    beschaeftigt = true;
+    [raster[z1][s1], raster[z2][s2]] = [raster[z2][s2], raster[z1][s1]];
+    setzeStein(raster[z1][s1].el, z1, s1); setzeStein(raster[z2][s2].el, z2, s2);
+    await warte(200);
+
+    // Torte getauscht: alle Kekse der anderen Sorte verschwinden
+    const A = raster[z1][s1], B = raster[z2][s2];
+    if (A.spezial === "torte" || B.spezial === "torte") {
+      zuege--;
+      const weg = new Set([z1 + "," + s1, z2 + "," + s2]);
+      const beideTorten = A.spezial === "torte" && B.spezial === "torte";
+      const andere = A.spezial === "torte" ? B : A;
+      const sorte = andere.dose ? haeufigsteSorte() : andere.typ;   // Torte mit Dose getauscht: die häufigste Sorte verschwindet
+      for (let z = 0; z < N; z++) for (let s = 0; s < N; s++)
+        if (beideTorten || raster[z][s].typ === sorte) weg.add(z + "," + s);
+      (A.spezial === "torte" ? A : B).ausgeloest = true;
+      if (beideTorten) A.ausgeloest = B.ausgeloest = true;
+      zeigeMeldung(beideTorten ? "Doppel-Torte!!" : "Torten-Zauber!");
+      ton.spezial();
+      await abraeumen([a, b], weg);
+      pruefeEnde();
+      beschaeftigt = false;
+      return;
+    }
+
+    // Muffin oder Cupcake getauscht: wirkt sofort, egal mit welchem Nachbarn
+    if (A.spezial || B.spezial) {
+      zuege--;
+      const weg = new Set();
+      if (A.spezial) weg.add(z1 + "," + s1);
+      if (B.spezial) weg.add(z2 + "," + s2);
+      if (A.spezial && B.spezial) zeigeMeldung("Doppel-Power!");
+      await abraeumen([a, b], weg);
+      pruefeEnde();
+      beschaeftigt = false;
+      return;
+    }
+
+    if (findeReihen(typenRaster()).alle.size === 0) {
+      // Kein Treffer: zurücktauschen
+      [raster[z1][s1], raster[z2][s2]] = [raster[z2][s2], raster[z1][s1]];
+      setzeStein(raster[z1][s1].el, z1, s1); setzeStein(raster[z2][s2].el, z2, s2);
+      await warte(200);
+      beschaeftigt = false;
+      return;
+    }
+    zuege--;
+    await abraeumen([a, b]);
+    pruefeEnde();
+    beschaeftigt = false;
+  }
+
+  // Leuchtender Streifen, wenn ein Streusel-Keks eine Reihe/Spalte abräumt
+  function zeigeBlitz(z, s) {
+    const w = document.createElement("div");
+    w.className = "blitz";
+    Object.assign(w.style, { left: "0", width: "100%", top: (z * 12.5 + 4) + "%", height: "4.5%" });
+    const h = document.createElement("div");
+    h.className = "blitz senk";
+    Object.assign(h.style, { top: "0", height: "100%", left: (s * 12.5 + 4) + "%", width: "4.5%" });
+    feldEl.append(w, h);
+    setTimeout(() => { w.remove(); h.remove(); }, 500);
+  }
+
+  // ---------- 9. Abräumen, Nachrutschen, Kettenreaktionen ----------
+  // Ring-Effekt für den Cupcake
+  function zeigeRing(z, s) {
+    const r = document.createElement("div");
+    r.className = "ring";
+    setzePosition(r, z, s);
+    feldEl.appendChild(r);
+    setTimeout(() => r.remove(), 550);
+  }
+
+  // Welche Sorte gibt es gerade am häufigsten? (für eine Torte, die "mitgerissen" wird)
+  function haeufigsteSorte() {
+    const zaehler = {};
+    for (const reihe of raster) for (const st of reihe) if (st.typ !== "torte" && !st.dose) zaehler[st.typ] = (zaehler[st.typ] || 0) + 1;
+    return Object.entries(zaehler).sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  async function abraeumen(getauscht, startWeg = null) {
+    let kombo = 1;
+    while (true) {
+      // Beim Torten-Tausch steht schon fest, was weg soll, sonst Reihen suchen
+      const { alle, linien, laengste, ueberEck, kreuz } = startWeg
+        ? { alle: startWeg, linien: [], laengste: 0, ueberEck: false, kreuz: [] }
+        : findeReihen(typenRaster());
+      startWeg = null;
+      if (alle.size === 0) break;
+      const weg = new Set(alle);
+
+      // a) Neue Spezial-Steine: 5er = Torte, über Eck = Cupcake, 4er = Muffin
+      const neue = new Map(), verbraucht = new Set();
+      const platz = (zellen) => {
+        if (kombo === 1 && getauscht) for (const [z, s] of getauscht) if (zellen.includes(z + "," + s)) return z + "," + s;
+        return zellen[Math.floor(zellen.length / 2)];
+      };
+      for (const zellen of linien) if (zellen.length >= 5) {
+        neue.set(platz(zellen), "torte"); zellen.forEach(k => verbraucht.add(k));
+      }
+      for (const k of kreuz) if (!verbraucht.has(k)) {
+        neue.set(k, "cupcake");
+        for (const zellen of linien) if (zellen.includes(k)) zellen.forEach(v => verbraucht.add(v));
+      }
+      for (const zellen of linien) if (zellen.length === 4 && !zellen.some(k => verbraucht.has(k))) {
+        neue.set(platz(zellen), "muffin"); zellen.forEach(k => verbraucht.add(k));
+      }
+      // Wo schon ein Spezial-Stein liegt, entsteht kein neuer (der alte wird ausgelöst)
+      for (const k of [...neue.keys()]) { const [z, s] = k.split(",").map(Number); if (raster[z][s].spezial) neue.delete(k); }
+
+      // b) Spezial-Steine, die mit abgeräumt werden, lösen ihre Wirkung aus
+      let explosionen = 0;
+      const stapel = [...weg];
+      const dazu = (k) => { if (!weg.has(k)) { weg.add(k); stapel.push(k); } };
+      while (stapel.length) {
+        const [z, s] = stapel.pop().split(",").map(Number);
+        const st = raster[z][s];
+        if (!st.spezial || st.ausgeloest) continue;
+        st.ausgeloest = true;
+        explosionen++;
+        if (st.spezial === "muffin") {          // ganze Reihe und Spalte
+          zeigeBlitz(z, s);
+          for (let i = 0; i < N; i++) { dazu(z + "," + i); dazu(i + "," + s); }
+        } else if (st.spezial === "cupcake") {  // alles rundherum (Raute mit Radius 2)
+          zeigeRing(z, s);
+          for (let dz = -2; dz <= 2; dz++) for (let ds = -2; ds <= 2; ds++) {
+            const zz = z + dz, ss = s + ds;
+            if (Math.abs(dz) + Math.abs(ds) <= 2 && zz >= 0 && zz < N && ss >= 0 && ss < N) dazu(zz + "," + ss);
+          }
+        } else {                                 // Torte: die häufigste Sorte verschwindet
+          const sorte = haeufigsteSorte();
+          for (let zz = 0; zz < N; zz++) for (let ss = 0; ss < N; ss++) if (raster[zz][ss].typ === sorte) dazu(zz + "," + ss);
+        }
+      }
+
+      // Keksdosen: ein Treffer, wenn direkt daneben Kekse verschwinden oder ein Spezial-Stein sie erwischt
+      const getroffen = new Set();
+      for (const k of weg) {
+        const [z, s] = k.split(",").map(Number);
+        if (raster[z][s].dose) { getroffen.add(k); continue; }
+        for (const [dz, ds] of NACHBARN)
+          if (imFeld(z + dz, s + ds) && raster[z + dz][s + ds].dose) getroffen.add((z + dz) + "," + (s + ds));
+      }
+      let dosenAuf = 0;
+      for (const k of getroffen) {
+        const [z, s] = k.split(",").map(Number);
+        const st = raster[z][s];
+        st.dose--;
+        if (st.dose <= 0) { weg.add(k); dosenWeg++; dosenAuf++; }
+        else {                                     // Schleife ab, Dose bleibt noch liegen
+          weg.delete(k);
+          st.el.innerHTML = doseHTML(st.dose);
+          st.el.classList.remove("tipp"); void st.el.offsetWidth; st.el.classList.add("tipp");
+        }
+      }
+      if (dosenAuf) zeigeMeldung(dosenAuf > 1 ? dosenAuf + " Dosen auf!" : "Dose auf!");
+      for (const k of neue.keys()) weg.delete(k);
+
+      // c) Punkte: 10 pro Keks, mal Kombo, plus Boni
+      let bonus = 0;
+      const arten = [...neue.values()];
+      if (arten.includes("torte")) { bonus += 100; zeigeMeldung("Torte! +100"); }
+      if (arten.includes("cupcake")) { bonus += 60; zeigeMeldung("Cupcake! +60"); }
+      if (arten.includes("muffin")) { bonus += 40; zeigeMeldung("Muffin! +40"); }
+      if (explosionen) bonus += 50 * explosionen;
+      bonus += 30 * dosenAuf;
+      if (kombo > 1) zeigeMeldung("Kombo x" + kombo);
+      punkte += weg.size * 10 * kombo + bonus;
+
+      if (arten.length) { sage(arten.includes("torte") ? "torte" : arten.includes("cupcake") ? "cupcake" : "muffin"); ton.spezial(); }
+      else if (kombo === 2) sage("kombo");
+      else if (kombo === 1 && laengste >= 4) sage("super");
+      if (explosionen) ton.wumms();
+      ton.plopp(kombo);
+
+      // d) Kekse verschwinden lassen, Ziele zählen, Zuckerguss entfernen
+      const feldBox = feldEl.getBoundingClientRect();
+      for (const k of weg) {
+        const [z, s] = k.split(",").map(Number);
+        const st = raster[z][s];
+        if (st.typ !== "torte" && !st.dose) gesammelt[st.typ] = (gesammelt[st.typ] || 0) + 1;
+        st.el.classList.add("weg");
+        const g = glasur[z][s];
+        if (g && g.stufe > 1) { g.stufe--; g.el.classList.remove("dick"); }   // dicker Guss: erst eine Schicht ab
+        else if (g) { g.el.classList.add("weg"); glasurWeg++; glasur[z][s] = null; setTimeout(() => g.el.remove(), 300); }
+        streuselPuff(feldBox.left + (s + .5) * feldBox.width / N, feldBox.top + (z + .5) * feldBox.height / N, weg.size > 12 ? 2 : 5);
+      }
+      for (const [k, art] of neue) {
+        const [z, s] = k.split(",").map(Number);
+        const st = raster[z][s];
+        st.el.innerHTML = spezialHTML(art, st.typ);
+        st.spezial = art;
+        if (art === "torte") st.typ = "torte";
+        st.el.classList.add("spezial", art);
+      }
+      zeigeHUD();
+      await warte(230);
+      for (const k of weg) {
+        const [z, s] = k.split(",").map(Number);
+        raster[z][s].el.remove();
+        raster[z][s] = null;
+      }
+
+      // e) Nachrutschen: pro Spalte von unten nach oben auffüllen
+      for (let s = 0; s < N; s++) {
+        let zielZ = N - 1;
+        for (let z = N - 1; z >= 0; z--) {
+          if (raster[z][s]) {
+            const st = raster[z][s];
+            raster[z][s] = null;
+            raster[zielZ][s] = st;
+            setzeStein(st.el, zielZ, s);
+            zielZ--;
+          }
+        }
+        // Oben neue Kekse einfallen lassen
+        const fehlend = zielZ + 1;
+        for (let z = zielZ; z >= 0; z--) raster[z][s] = neuerStein(zufallsTyp(), z, s, z - fehlend);
+      }
+      await warte(330);
+      kombo++;
+      if (zielErreicht()) break;
+    }
+    // Keine Züge mehr möglich? Dann neu mischen
+    if (!zielErreicht() && !findeMoeglichenZug()) {
+      zeigeMeldung("Neu gemischt!");
+      await warte(500);
+      fuelleFeld();
+      await warte(400);
+    }
+  }
+
+  // ---------- 10. Anzeige ----------
+  function zeigeHUD() {
+    const k = KAPITEL[runde.kap];
+    document.getElementById("kapitel-zeile").textContent = `Kapitel ${runde.kap + 1}: ${k.titel} · Runde ${runde.nr} von ${GESAMT_RUNDEN}`;
+    document.getElementById("zuege").textContent = zuege;
+    document.getElementById("punkte").textContent = punkte;
+    const ziel = runde.ziel, zielEl = document.getElementById("ziel");
+    const anzeige = (bild, hab, n) => `<span class="${hab >= n ? "ok" : ""}">${bild}${hab >= n ? "✓" : Math.min(hab, n) + "/" + n}</span>`;
+    let html = "";
+    if (ziel.art === "sammeln")
+      html = Object.entries(ziel.typen).map(([typ, n]) => anzeige(symbolHTML(typ, "symbol mini"), gesammelt[typ] || 0, n)).join("");
+    else if (ziel.art === "punkte")
+      html = anzeige("", punkte, ziel.punkte);
+    if (ziel.glasur) html += anzeige(`<i class="glasur-mini${runde && runde.eis ? " eis" : ""}"></i>`, glasurWeg, ziel.glasur);
+    if (ziel.dosen) html += anzeige(doseHTML(1, "symbol mini"), dosenWeg, ziel.dosen);
+    zielEl.innerHTML = html;
+  }
+
+  function zeigeMeldung(text) {
+    const m = document.createElement("div");
+    m.className = "meldung";
+    m.textContent = text;
+    m.style.marginTop = (document.querySelectorAll(".meldung").length * 46) + "px";
+    feldEl.parentElement.appendChild(m);
+    setTimeout(() => m.remove(), 1100);
+  }
+
+  function sage(art) {
+    const b = document.getElementById("blase");
+    b.textContent = zufaelligAus(SPRUECHE[art]);
+    b.classList.remove("neu"); void b.offsetWidth; b.classList.add("neu");
+  }
+
+  function zielText(r) {
+    const z = r.ziel, teile = [];
+    if (z.art === "sammeln") teile.push("sammle " + Object.entries(z.typen).map(([typ, n]) => `${n} ${symbol(typ, r).mehrzahl}`).join(" und "));
+    if (z.art === "punkte") teile.push(`hol ${z.punkte} Punkte`);
+    if (z.glasur) teile.push(r.eis ? `knacke das Eis auf ${z.glasur} Feldern` : `entferne den rosa Zuckerguss von ${z.glasur} Feldern`);
+    if (z.dosen) teile.push(`öffne ${z.dosen} Keksdosen`);
+    let text = teile.length > 1 ? teile.slice(0, -1).join(", ") + " und " + teile[teile.length - 1] : teile[0];
+    text = text[0].toUpperCase() + text.slice(1);
+    return `Ziel: ${text} in ${r.zuege} Zügen`;
+  }
+
+  // Fenster öffnen: Geschichte, Sieg, Niederlage
+  // Bildergalerie: alle Kapitelbilder und das Bild vom großen Ende anschauen (Tea, 20.12.2026)
+  function zeigeGalerie() {
+    const g = document.getElementById("galerie"), gitter = document.getElementById("galerie-gitter");
+    const gross = document.getElementById("galerie-gross"), zurueck = document.getElementById("galerie-zurueck");
+    const liste = KAPITEL.map((k, i) => ({ bild: k.szene, text: `Kapitel ${i + 1}: ${k.titel}` }))
+      .concat([{ bild: ENDE.szene, text: "Das große Ende" }]);
+    const uebersicht = () => { gitter.hidden = false; gross.hidden = true; zurueck.hidden = true; };
+    gitter.innerHTML = "";
+    for (const e of liste) {
+      const b = document.createElement("button");
+      b.innerHTML = `<img src="${e.bild}" alt="" loading="lazy"><span>${e.text}</span>`;
+      b.onclick = () => {
+        document.getElementById("galerie-bild").src = e.bild;
+        document.getElementById("galerie-text").textContent = e.text;
+        gitter.hidden = true; gross.hidden = false; zurueck.hidden = false;
+      };
+      gitter.appendChild(b);
+    }
+    zurueck.onclick = uebersicht;
+    document.getElementById("galerie-zu").onclick = () => { g.hidden = true; };
+    uebersicht();
+    g.hidden = false;
+  }
+
+  function zeigeFenster({ titel, text, bilder = [], ziel = "", szene = "", hoch = false, steine = null, sterne = null, knopf, aktion, knopf2, aktion2 }) {
+    // steine = eine Runde: zeigt die Steine ihres Themas
+    const steineEl = document.getElementById("fenster-steine");
+    steineEl.hidden = !steine;
+    if (steine) steineEl.innerHTML = steine.sorten.map(id => symbolHTML(id, "symbol", steine)).join("");
+    const szeneEl = document.getElementById("fenster-szene");
+    szeneEl.classList.toggle("hoch", !!hoch);   // quadratische Bilder etwas höher zeigen, damit keine Köpfe abgeschnitten werden
+    szeneEl.hidden = !szene;
+    szeneEl.onerror = () => { szeneEl.hidden = true; };   // fehlendes Bild einfach ausblenden
+    if (szene) szeneEl.src = szene;
+    document.getElementById("fenster-titel").textContent = titel;
+    document.getElementById("fenster-text").textContent = text;
+    document.getElementById("fenster-bilder").innerHTML = bilder.map(id =>
+      `<img class="${bilder.length === 1 ? "gross" : ""}" src="${FIGUREN[id].bild}" alt="${FIGUREN[id].name}">`).join("");
+    const zielEl = document.getElementById("fenster-ziel");
+    zielEl.textContent = ziel;
+    zielEl.hidden = !ziel;
+    const sterneEl = document.getElementById("fenster-sterne");
+    sterneEl.hidden = sterne === null;
+    if (sterne !== null) sterneEl.innerHTML = [1, 2, 3].map(i => `<span class="${i <= sterne ? "an" : ""}">★</span>`).join("");
+    const k1 = document.getElementById("fenster-knopf"), k2 = document.getElementById("fenster-knopf2");
+    k1.textContent = knopf;
+    k1.onclick = () => { document.getElementById("overlay").hidden = true; aktion(); };
+    k2.hidden = !knopf2;
+    if (knopf2) { k2.textContent = knopf2; k2.onclick = () => { document.getElementById("overlay").hidden = true; aktion2(); }; }
+    document.getElementById("overlay").hidden = false;
+  }
+
+  // ---------- 11. Karte mit allen Runden ----------
+  let karteKapitel = 0;
+  function zeigeKarteScreen(kap = karteKapitel) {
+    karteKapitel = kap;
+    document.getElementById("spiel-screen").hidden = true;
+    document.getElementById("karte-screen").hidden = false;
+    const k = KAPITEL[kap];
+    // Fehlt das Szenenbild, erscheint stattdessen ein Sternenhimmel mit den Figuren
+    const nacht = `<div class="nacht"><img src="mick.webp" alt=""><img src="biskoti.webp" alt=""><img src="kiki.webp" alt=""></div>`;
+    const bild = k.szene ? `<img class="banner" src="${k.szene}" alt="">` : nacht;
+    document.getElementById("kapitel-kopf").innerHTML = bild +
+      `<div class="titel"><small>Kapitel ${kap + 1} von ${KAPITEL.length}</small><b>${k.titel}</b></div>` +
+      `<button class="pfeil links" id="kap-zurueck" aria-label="Kapitel zurück" ${kap === 0 ? "disabled" : ""}>‹</button>` +
+      `<button class="pfeil rechts" id="kap-vor" aria-label="Kapitel vor" ${kap === KAPITEL.length - 1 ? "disabled" : ""}>›</button>`;
+    const banner = document.querySelector("#kapitel-kopf .banner");
+    if (banner) banner.onerror = () => banner.outerHTML = nacht;
+    document.getElementById("kap-zurueck").onclick = () => zeigeKarteScreen(kap - 1);
+    document.getElementById("kap-vor").onclick = () => zeigeKarteScreen(kap + 1);
+
+    const gitter = document.getElementById("level-gitter");
+    gitter.innerHTML = "";
+    let kapSterne = 0;
+    for (let i = 1; i <= RUNDEN_PRO_KAPITEL; i++) {
+      const nr = kap * RUNDEN_PRO_KAPITEL + i;
+      const st = fortschritt.sterne[nr] || 0;
+      kapSterne += st;
+      const b = document.createElement("button");
+      const frei = nr <= fortschritt.frei;
+      b.className = "level" + (frei ? "" : " zu") + (nr === fortschritt.frei ? " aktuell" : "");
+      b.innerHTML = `${nr}<span class="st">${frei && st ? "★".repeat(st) + "☆".repeat(3 - st) : ""}</span>`;
+      b.setAttribute("aria-label", `Runde ${nr}${frei ? "" : " (noch gesperrt)"}`);
+      if (frei) b.onclick = () => waehleRunde(nr);
+      gitter.appendChild(b);
+    }
+    document.getElementById("kapitel-sterne").textContent = `★ ${kapSterne} / ${RUNDEN_PRO_KAPITEL * 3} Sterne`;
+    const alle = Object.values(fortschritt.sterne).reduce((a, b) => a + b, 0);
+    document.getElementById("gesamt").textContent = `Geschafft: ${Math.min(fortschritt.frei - 1, GESAMT_RUNDEN)} von ${GESAMT_RUNDEN} Runden · ★ ${alle} Sterne insgesamt`;
+    document.getElementById("geschichte-knopf").onclick = () => zeigeGeschichte(kap, () => {});
+    document.getElementById("galerie-knopf").onclick = zeigeGalerie;
+  }
+
+  function zeigeGeschichte(kap, danach) {
+    const k = KAPITEL[kap];
+    zeigeFenster({ titel: `Kapitel ${kap + 1}: ${k.titel}`, text: k.text, bilder: k.bilder, szene: k.szene, hoch: k.hoch,
+                   knopf: "Weiter", aktion: danach });
+  }
+
+  // Erste Runde eines Kapitels: erst die Geschichte zeigen
+  function waehleRunde(nr) {
+    const r = rundenDaten(nr);
+    const los = () => erklaereNeues(r, () => starteRunde(nr));
+    if ((nr - 1) % RUNDEN_PRO_KAPITEL === 0) {
+      const k = KAPITEL[r.kap];
+      zeigeFenster({ titel: `Kapitel ${r.kap + 1}: ${k.titel}`, text: k.text, bilder: k.bilder, szene: k.szene, hoch: k.hoch,
+                     steine: r, ziel: zielText(r), knopf: "Los geht's!", aktion: los });
+    } else if ((nr - 1) % RUNDEN_PRO_GAST === 0 && Object.keys(r.gaeste).length) {
+      // Neue Gäste: Biskoti zeigt, was sich jetzt zwischen die Kekse geschmuggelt hat
+      const namen = Object.keys(r.gaeste).map(id => symbol(id, r).mehrzahl);
+      zeigeFenster({ titel: "Neue Gäste bei den Keksen!", bilder: ["biskoti"], steine: r,
+                     text: `Biskotis Backprogramm hat sich wieder verhaspelt! Zwischen die Kekse haben sich ${namen.join(" und ")} geschmuggelt.`,
+                     ziel: zielText(r), knopf: "Los geht's!", aktion: los });
+    } else los();
+  }
+
+  // Taucht ein neues Hindernis zum ersten Mal auf, erklärt Biskoti es kurz (nur einmal)
+  const NEUES = [
+    { id: "eis", gibt: r => r.eis && r.ziel.glasur > 0, titel: "Neu: Eiskristalle!",
+      text: "Draußen ist es so kalt, dass auf ein paar Feldern Eiskristalle festgefroren sind. Bilde genau dort eine Reihe – dann knackt das Eis! Das dunkelblaue Eis ist besonders dick: Da musst du zweimal ran." },
+    { id: "glasur", gibt: r => !r.eis && r.ziel.glasur > 0, titel: "Neu: Zuckerguss!",
+      text: "Biskoti hat beim Backen gekleckert: Auf ein paar Feldern klebt rosa Zuckerguss. Bilde genau dort eine Reihe – dann knackt der Guss und ist weg!" },
+    { id: "dosen", gibt: r => r.ziel.dosen > 0, titel: "Neu: Keksdosen!",
+      text: "Biskoti hat Kekse in blaue Dosen gepackt. Du kannst die Dosen wie Kekse verschieben. Räum direkt daneben Kekse ab – dann springt der Deckel auf! Muffins, Cupcakes und Torten helfen auch." },
+    { id: "dosen2", gibt: r => r.dosen && r.dosen.flat().includes(2), titel: "Dosen mit Schleife!",
+      text: "Manche Keksdosen haben jetzt eine rosa Schleife. Beim ersten Treffer geht die Schleife ab, beim zweiten die Dose auf." },
+    { id: "dick", gibt: r => !r.eis && r.glasur && r.glasur.flat().includes(2), titel: "Dicker Zuckerguss!",
+      text: "Der dunkelrosa Zuckerguss ist besonders dick. Du musst zweimal auf diesem Feld Kekse abräumen, bis er ganz weg ist." },
+  ];
+  function erklaereNeues(r, weiter) {
+    fortschritt.gesehen = fortschritt.gesehen || {};
+    const neu = NEUES.find(n => n.gibt(r) && !fortschritt.gesehen[n.id]);
+    if (!neu) return weiter();
+    fortschritt.gesehen[neu.id] = true;
+    speichern();
+    zeigeFenster({ titel: neu.titel, text: neu.text, bilder: ["biskoti"], ziel: zielText(r),
+                   knopf: "Alles klar!", aktion: () => erklaereNeues(r, weiter) });
+  }
+
+  // ---------- 12. Runde starten, gewinnen, verlieren ----------
+  function starteRunde(nr) {
+    runde = rundenDaten(nr);
+    karteKapitel = runde.kap;
+    zuege = runde.zuege;
+    punkte = 0; gesammelt = {}; glasurWeg = 0; dosenWeg = 0; gewaehlt = null;
+    document.getElementById("karte-screen").hidden = true;
+    document.getElementById("spiel-screen").hidden = false;
+    const sprecher = FIGUREN[KAPITEL[runde.kap].sprecher];
+    document.getElementById("sprecher-bild").src = sprecher.bild;
+    document.getElementById("sprecher-bild").alt = sprecher.name;
+    feldEl.innerHTML = "";
+    raster = [];
+    legeGlasur();
+    fuelleFeld();
+    zeigeHUD();
+    sage("start");
+  }
+
+  function zielErreicht() {
+    const z = runde.ziel;
+    const haupt = z.art === "sammeln" ? Object.entries(z.typen).every(([typ, n]) => (gesammelt[typ] || 0) >= n)
+                : z.art === "punkte" ? punkte >= z.punkte : true;
+    return haupt && glasurWeg >= z.glasur && dosenWeg >= z.dosen;
+  }
+
+  // Sterne: 1 fürs Schaffen, mehr für übrige Züge
+  const sterneFuer = () => 1 + (zuege >= Math.ceil(runde.zuege * .2) ? 1 : 0) + (zuege >= Math.ceil(runde.zuege * .4) ? 1 : 0);
+
+  function pruefeEnde() {
+    if (zielErreicht()) {
+      const nr = runde.nr, sterne = sterneFuer();
+      fortschritt.sterne[nr] = Math.max(fortschritt.sterne[nr] || 0, sterne);
+      fortschritt.frei = Math.max(fortschritt.frei, Math.min(nr + 1, GESAMT_RUNDEN + 1));
+      speichern();
+      feiern(nr, runde.kap);
+      ton.sieg();
+      setTimeout(() => {
+        if (nr === GESAMT_RUNDEN) {
+          streuselRegen(400);
+          zeigeFenster({ titel: ENDE.titel, text: ENDE.text, bilder: ENDE.bilder, szene: ENDE.szene, hoch: ENDE.hoch, sterne,
+                         knopf: "Zur Karte", aktion: () => zeigeKarteScreen(KAPITEL.length - 1) });
+          return;
+        }
+        const kapitelFertig = nr % RUNDEN_PRO_KAPITEL === 0;
+        const fig = KAPITEL[runde.kap].sprecher;
+        zeigeFenster({
+          titel: kapitelFertig ? `Kapitel ${runde.kap + 1} geschafft!` : `Runde ${nr} geschafft!`,
+          text: kapitelFertig ? "Juhu! Ein ganzes Kapitel voller Streusel-Kekse. Gleich geht die Geschichte weiter …"
+                              : `${FIGUREN[fig].name} jubelt: „${zufaelligAus(SPRUECHE.super)}“  Du hast ${punkte} Punkte geholt.`,
+          bilder: [fig], sterne,
+          knopf: "Weiter", aktion: () => waehleRunde(nr + 1),
+          knopf2: "Zur Karte", aktion2: () => zeigeKarteScreen(runde.kap),
+        });
+      }, 900);
+    } else if (zuege <= 0) {
+      ton.schade();
+      setTimeout(() => zeigeFenster({ titel: "Oh nein!", text: "Die Züge sind aufgebraucht. Biskoti piept fröhlich: „Nochmal versuchen?“",
+        bilder: ["biskoti"], ziel: zielText(runde), knopf: "Nochmal versuchen", aktion: () => starteRunde(runde.nr),
+        knopf2: "Zur Karte", aktion2: () => zeigeKarteScreen(runde.kap) }), 600);
+    } else if (zuege === 3) sage("knapp");
+  }
+
+  // ---------- 13. Streusel-Regen (Konfetti aus Streuseln) ----------
+  const leinwand = document.getElementById("streusel");
+  const stift = leinwand.getContext("2d");
+  const FARBEN = ["#ff4d8d", "#ffc531", "#2fb344", "#3b82f6", "#a855f7", "#ff8c1a", "#ffffff", "#7fe0ff"];
+  const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let teile = [], laeuft = false;
+
+  function groesseAnpassen() {
+    const dpr = window.devicePixelRatio || 1;
+    leinwand.width = innerWidth * dpr; leinwand.height = innerHeight * dpr;
+    stift.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener("resize", groesseAnpassen);
+  groesseAnpassen();
+
+  function neuesTeil(x, y, vx, vy) {
+    return { x, y, vx, vy, w: Math.random() * 6.28, dw: (Math.random() - .5) * .3,
+             laenge: 8 + Math.random() * 7, farbe: zufaelligAus(FARBEN), rund: Math.random() < .2 };
+  }
+
+  // Großer Regen nach einer geschafften Runde: aus beiden unteren Ecken und von oben
+  function streuselRegen(menge = 220) {
+    if (ruhig) return;
+    const w = innerWidth, h = innerHeight;
+    for (let i = 0; i < menge; i++) {
+      const art = i % 3;
+      if (art === 0) teile.push(neuesTeil(-10, h * .85, 4 + Math.random() * 9, -(10 + Math.random() * 12)));
+      else if (art === 1) teile.push(neuesTeil(w + 10, h * .85, -(4 + Math.random() * 9), -(10 + Math.random() * 12)));
+      else teile.push(neuesTeil(Math.random() * w, -20 - Math.random() * h * .5, (Math.random() - .5) * 3, 2 + Math.random() * 3));
+    }
+    starteSchleife();
+  }
+
+  // Kleiner Puff an der Stelle eines verschwundenen Kekses
+  function streuselPuff(x, y, menge) {
+    if (ruhig) return;
+    for (let i = 0; i < menge; i++) {
+      const winkel = Math.random() * 6.28, tempo = 2 + Math.random() * 4;
+      teile.push(neuesTeil(x, y, Math.cos(winkel) * tempo, Math.sin(winkel) * tempo - 2));
+    }
+    starteSchleife();
+  }
+
+  // ---------- Abwechselnde Feiern nach einer geschafften Runde (Tea, 20.12.2026) ----------
+  // Nicht immer nur Konfetti: mal ein großes Feuerwerk aus Streuseln, mal Ballons, Herzen, Sterne oder Schnee.
+  const BALLONFARBEN = ["#b57cf0", "#7fe0c8", "#3fc1d0", "#ff7eb9", "#ffc531", "#ff8c1a"];
+  function steigendes(form, farben, menge, groesse) {
+    const w = innerWidth, h = innerHeight;
+    for (let i = 0; i < menge; i++)
+      teile.push({ form, steigt: true, x: Math.random() * w, y: h + 30 + Math.random() * h * .6,
+                   vx: 0, vy: -(1.6 + Math.random() * 1.8), w: 0, dw: 0, phase: Math.random() * 6.28,
+                   groesse: groesse * (.75 + Math.random() * .5), farbe: zufaelligAus(farben) });
+  }
+  function fallendes(form, farben, menge, groesse) {
+    const w = innerWidth, h = innerHeight;
+    for (let i = 0; i < menge; i++)
+      teile.push({ form, sanft: true, x: Math.random() * w, y: -20 - Math.random() * h * .7,
+                   vx: (Math.random() - .5) * .8, vy: 1.2 + Math.random() * 1.6, w: Math.random() * 6.28, dw: (Math.random() - .5) * .06,
+                   phase: Math.random() * 6.28, groesse: groesse * (.7 + Math.random() * .6), farbe: zufaelligAus(farben) });
+  }
+  const FEIERN = {
+    konfetti: () => streuselRegen(),
+    feuerwerk: () => { for (let k = 0; k < 5; k++) setTimeout(() => streuselPuff(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .4), 45), k * 280); },
+    ballons: () => { steigendes("ballon", BALLONFARBEN, 22, 22); starteSchleife(); },
+    herzen: () => { steigendes("herz", ["#ff4d8d", "#ff7eb9", "#b57cf0", "#ff9fcf"], 30, 14); starteSchleife(); },
+    sterne: () => { fallendes("stern", ["#ffc531", "#ffe066", "#ffffff", "#ffb703"], 45, 11); starteSchleife(); },
+    luftschlangen: () => { fallendes("schlange", ["#ff4d8d", "#ffc531", "#2fb344", "#3b82f6", "#a855f7", "#3fc1d0"], 28, 16); starteSchleife(); },
+    lametta: () => { fallendes("schlange", ["#ffd54a", "#e8c25a", "#dfe6ee", "#c9d3dd"], 34, 16); starteSchleife(); },
+    schnee: () => { fallendes("flocke", ["#ffffff", "#dff3ff", "#bfe6ff"], 60, 9); starteSchleife(); },
+  };
+  function feiern(nr, kap) {
+    if (ruhig) return;
+    const reihe = kap === KAPITEL.length - 1
+      ? ["konfetti", "schnee", "ballons", "lametta", "sterne", "feuerwerk"]     // Weihnachten: Schnee und Lametta
+      : ["konfetti", "ballons", "luftschlangen", "herzen", "feuerwerk", "sterne"];
+    FEIERN[reihe[nr % reihe.length]]();
+  }
+
+  function zeichneForm(t) {
+    const g = t.groesse;
+    stift.fillStyle = t.farbe;
+    if (t.form === "ballon") {
+      stift.strokeStyle = "rgba(90,70,140,.55)"; stift.lineWidth = 1.2;
+      stift.beginPath(); stift.moveTo(0, g * 1.15); stift.quadraticCurveTo(g * .4, g * 1.8, 0, g * 2.6); stift.stroke();
+      stift.beginPath(); stift.ellipse(0, 0, g * .85, g, 0, 0, 6.28); stift.fill();
+      stift.beginPath(); stift.moveTo(-g * .18, g * 1.15); stift.lineTo(g * .18, g * 1.15); stift.lineTo(0, g * .95); stift.fill();
+      stift.fillStyle = "rgba(255,255,255,.55)"; stift.beginPath(); stift.ellipse(-g * .35, -g * .4, g * .16, g * .28, -.5, 0, 6.28); stift.fill();
+    } else if (t.form === "herz") {
+      stift.beginPath(); stift.moveTo(0, g * .9);
+      stift.bezierCurveTo(-g * 1.3, 0, -g * .7, -g * 1.1, 0, -g * .35);
+      stift.bezierCurveTo(g * .7, -g * 1.1, g * 1.3, 0, 0, g * .9); stift.fill();
+    } else if (t.form === "stern") {
+      stift.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? g * .45 : g, a = i * Math.PI / 5 - Math.PI / 2; stift.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      stift.closePath(); stift.fill();
+    } else if (t.form === "schlange") {   // geringelte Luftschlange bzw. Lametta
+      stift.strokeStyle = t.farbe; stift.lineWidth = 3; stift.lineCap = "round";
+      stift.beginPath();
+      for (let i = 0; i <= 24; i++) { const y = -g * 1.6 + i * g * 3.2 / 24; const x = Math.sin(i * .9 + t.phase * 2) * g * .35; i ? stift.lineTo(x, y) : stift.moveTo(x, y); }
+      stift.stroke();
+    } else if (t.form === "flocke") {
+      stift.strokeStyle = t.farbe; stift.lineWidth = 1.8; stift.lineCap = "round";
+      for (let i = 0; i < 3; i++) { stift.rotate(Math.PI / 3); stift.beginPath(); stift.moveTo(-g, 0); stift.lineTo(g, 0); stift.stroke(); }
+    }
+  }
+
+  function starteSchleife() { if (!laeuft) { laeuft = true; requestAnimationFrame(schritt); } }
+
+  function schritt() {
+    stift.clearRect(0, 0, innerWidth, innerHeight);
+    for (const t of teile) {
+      if (t.form) {   // Ballons, Herzen, Sterne, Schnee: sanft schaukeln statt fallen wie Streusel
+        t.phase += .04; t.x += t.vx + Math.sin(t.phase) * .6; t.y += t.vy; t.w += t.dw;
+        stift.save(); stift.translate(t.x, t.y); stift.rotate(t.steigt ? Math.sin(t.phase) * .12 : t.w);
+        zeichneForm(t); stift.restore(); continue;
+      }
+      t.vy += .28; t.vx *= .99; t.vy = Math.min(t.vy, 7);   // Schwerkraft und Luftwiderstand
+      t.x += t.vx; t.y += t.vy; t.w += t.dw;
+      stift.save(); stift.translate(t.x, t.y); stift.rotate(t.w); stift.fillStyle = t.farbe;
+      stift.beginPath();
+      if (t.rund) stift.arc(0, 0, 3, 0, 6.28);
+      else if (stift.roundRect) stift.roundRect(-t.laenge / 2, -2, t.laenge, 4, 2);
+      else stift.rect(-t.laenge / 2, -2, t.laenge, 4);
+      stift.fill(); stift.restore();
+    }
+    teile = teile.filter(t => t.steigt ? t.y > -90 : t.y < innerHeight + 30);
+    if (teile.length) requestAnimationFrame(schritt);
+    else { laeuft = false; stift.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+
+  // ---------- 14. Eingabe: Anklicken oder Wischen ----------
+  let startPunkt = null;
+  function zelleAus(e) {
+    const r = feldEl.getBoundingClientRect();
+    const s = Math.floor((e.clientX - r.left) / (r.width / N));
+    const z = Math.floor((e.clientY - r.top) / (r.height / N));
+    return (z >= 0 && z < N && s >= 0 && s < N) ? [z, s] : null;
+  }
+  function markiere(zelle) {
+    document.querySelectorAll(".stein.gewaehlt").forEach(e => e.classList.remove("gewaehlt"));
+    gewaehlt = zelle;
+    if (zelle) raster[zelle[0]][zelle[1]].el.classList.add("gewaehlt");
+  }
+  const nachbarn = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+
+  feldEl.addEventListener("pointerdown", (e) => {
+    if (beschaeftigt || zuege <= 0 || zielErreicht()) return;
+    startPunkt = { x: e.clientX, y: e.clientY, zelle: zelleAus(e) };
+    try { feldEl.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  // Wischen: Der Tausch startet schon während der Bewegung, nicht erst beim Loslassen
+  feldEl.addEventListener("pointermove", (e) => {
+    if (!startPunkt || beschaeftigt || !startPunkt.zelle) return;
+    const dx = e.clientX - startPunkt.x, dy = e.clientY - startPunkt.y;
+    const schwelle = Math.max(12, feldEl.getBoundingClientRect().width / N * 0.3);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < schwelle) return;
+    const zelle = startPunkt.zelle;
+    startPunkt = null;
+    const ziel = Math.abs(dx) > Math.abs(dy) ? [zelle[0], zelle[1] + Math.sign(dx)] : [zelle[0] + Math.sign(dy), zelle[1]];
+    markiere(null);
+    if (ziel[0] >= 0 && ziel[0] < N && ziel[1] >= 0 && ziel[1] < N) tausche(zelle, ziel);
+  });
+  feldEl.addEventListener("pointercancel", () => { startPunkt = null; });
+  feldEl.addEventListener("pointerup", (e) => {
+    if (!startPunkt || beschaeftigt) return;
+    const { x, y, zelle } = startPunkt;
+    startPunkt = null;
+    if (!zelle) return;
+    const dx = e.clientX - x, dy = e.clientY - y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 20) {
+      // Gewischt: in Wischrichtung tauschen
+      const ziel = Math.abs(dx) > Math.abs(dy) ? [zelle[0], zelle[1] + Math.sign(dx)] : [zelle[0] + Math.sign(dy), zelle[1]];
+      markiere(null);
+      if (ziel[0] >= 0 && ziel[0] < N && ziel[1] >= 0 && ziel[1] < N) tausche(zelle, ziel);
+      return;
+    }
+    // Angeklickt
+    if (gewaehlt && nachbarn(gewaehlt, zelle)) { const a = gewaehlt; markiere(null); tausche(a, zelle); }
+    else if (gewaehlt && gewaehlt[0] === zelle[0] && gewaehlt[1] === zelle[1]) markiere(null);
+    else markiere(zelle);
+  });
+
+  document.getElementById("tipp").onclick = () => {
+    if (beschaeftigt) return;
+    const zug = findeMoeglichenZug();
+    if (!zug) return;
+    for (const [z, s] of zug) {
+      const el = raster[z][s].el;
+      el.classList.remove("tipp"); void el.offsetWidth; el.classList.add("tipp");
+      el.addEventListener("animationend", () => el.classList.remove("tipp"), { once: true });
+    }
+  };
+  document.getElementById("neustart").onclick = () => { if (!beschaeftigt) starteRunde(runde.nr); };
+  document.getElementById("zur-karte").onclick = () => { if (!beschaeftigt) zeigeKarteScreen(runde.kap); };
+
+  // ---------- 15. Musik und Geräusche (vom Browser selbst erzeugt, keine Dateien nötig) ----------
+  // Lo-Fi-Beat: entspannte Jazz-Akkorde, Bass, leises Schlagzeug und eine ruhige Melodie.
+  // Töne als Nummern: 48 = C3, 60 = C4, 72 = C5. Ein Takt hat 8 Achtel.
+  const AKKORDE = [                              // [Bass, Akkord-Töne] – ein Akkord pro Takt
+    [41, [53, 57, 60, 64]],   // Fmaj7
+    [40, [52, 55, 59, 62]],   // Em7
+    [38, [50, 53, 57, 60]],   // Dm7
+    [36, [48, 52, 55, 59]],   // Cmaj7
+    [41, [53, 57, 60, 64]],   // Fmaj7
+    [40, [52, 55, 59, 62]],   // Em7
+    [45, [55, 57, 60, 64]],   // Am7
+    [43, [53, 55, 60, 62]],   // G7sus
+  ];
+  const MELODIE = [                              // pro Takt: [Achtel, Ton, Länge in Achteln]
+    [[2, 76, 2], [4, 79, 1], [5, 81, 3]],
+    [[1, 79, 1], [2, 76, 2], [6, 74, 2]],
+    [[0, 77, 2], [3, 76, 1], [4, 74, 2], [6, 72, 2]],
+    [[0, 71, 4], [5, 72, 1], [6, 74, 2]],
+    [[2, 76, 2], [4, 79, 1], [5, 84, 3]],
+    [[1, 83, 1], [2, 79, 2], [5, 76, 1], [6, 79, 2]],
+    [[0, 81, 2], [3, 79, 1], [4, 76, 2], [6, 74, 1], [7, 72, 1]],
+    [[0, 74, 6]],
+  ];
+  const TEMPO = 82;                              // Schläge pro Minute – gemütlich
+  const freq = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  let audio = null, gesamtLaut = null, musikLaut = null, rauschen = null;
+  let musikAn = localStorage.getItem("biskoti-musik") !== "aus";
+  let schlag = 0, naechsteZeit = 0, taktgeber = null;
+
+  function audioBereit() {
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      gesamtLaut = audio.createGain(); gesamtLaut.gain.value = .5; gesamtLaut.connect(audio.destination);
+      // Ein Tiefpass-Filter macht die Musik weich und warm (typisch Lo-Fi)
+      const filter = audio.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 2200;
+      filter.connect(gesamtLaut);
+      musikLaut = audio.createGain(); musikLaut.gain.value = .35; musikLaut.connect(filter);
+      // Rauschen als Grundlage für Hi-Hat und Snare
+      rauschen = audio.createBuffer(1, audio.sampleRate * .5, audio.sampleRate);
+      const daten = rauschen.getChannelData(0);
+      for (let i = 0; i < daten.length; i++) daten[i] = Math.random() * 2 - 1;
+    }
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
+
+  // Schlagzeug-Klang aus Rauschen (Hi-Hat hell, Snare mittel)
+  function trommel(start, filterArt, hz, dauer, laut) {
+    const q = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    q.buffer = rauschen; f.type = filterArt; f.frequency.value = hz;
+    g.gain.setValueAtTime(laut, start); g.gain.exponentialRampToValueAtTime(.0001, start + dauer);
+    q.connect(f); f.connect(g); g.connect(musikLaut);
+    q.start(start); q.stop(start + dauer + .02);
+  }
+
+  // Weiches E-Piano: Grundton plus leiser Oberton
+  function epiano(note, start, dauer, laut) {
+    spiele(musikLaut, "sine", freq(note), start, dauer, laut);
+    spiele(musikLaut, "triangle", freq(note) * 1.003, start, dauer * .7, laut * .35);
+  }
+
+  // Ein einzelner Ton: Wellenform, Höhe, Startzeit, Länge, Lautstärke
+  function spiele(ziel, welle, hz, start, dauer, laut, gleitenAuf = 0) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = welle;
+    o.frequency.setValueAtTime(hz, start);
+    if (gleitenAuf) o.frequency.exponentialRampToValueAtTime(gleitenAuf, start + dauer);
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(laut, start + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, start + dauer);
+    o.connect(g); g.connect(ziel);
+    o.start(start); o.stop(start + dauer + .05);
+  }
+
+  // Plant die Musik immer ein kleines Stück im Voraus
+  function planeMusik() {
+    const achtel = 30 / TEMPO;
+    // War der Taktgeber kurz eingeschlafen, nicht alle verpassten Töne auf einmal nachspielen
+    if (naechsteZeit < audio.currentTime) naechsteZeit = audio.currentTime + .05;
+    while (naechsteZeit < audio.currentTime + .2) {
+      const takt = Math.floor(schlag / 8) % AKKORDE.length, a = schlag % 8;
+      const runde16 = Math.floor(schlag / 64) % 2;     // jede zweite Runde ohne Melodie: nur Beat
+      // "Swing": jede zweite Achtel kommt ein kleines bisschen später
+      const t = naechsteZeit + (a % 2 ? achtel * .16 : 0);
+      const [bass, akkord] = AKKORDE[takt];
+
+      if (a === 0) akkord.forEach(n => epiano(n, t, achtel * 7, .07));        // Akkord lang
+      if (a === 3) akkord.forEach(n => epiano(n + 12, t, achtel * 1.2, .03)); // kurzer Akkord-Tupfer
+      if (a === 0 || a === 5) spiele(musikLaut, "sine", freq(bass), t, achtel * (a === 0 ? 3 : 2), .32);
+      if (a === 0 || a === 5) spiele(musikLaut, "sine", 110, t, .3, .45, 42);  // Bassdrum
+      if (a === 2 || a === 6) trommel(t, "bandpass", 1800, .16, .18);         // Snare
+      trommel(t, "highpass", 7000, .05, a % 2 ? .05 : .08);                    // Hi-Hat
+
+      if (runde16 === 0) for (const [pos, note, laenge] of MELODIE[takt])
+        if (pos === a) epiano(note, t, achtel * laenge * 1.1, .12);
+
+      naechsteZeit += achtel;
+      schlag++;
+    }
+  }
+
+  function starteMusik() {
+    if (!musikAn || taktgeber || document.hidden) return;
+    audioBereit();
+    musikLaut.gain.setValueAtTime(.35, audio.currentTime);
+    naechsteZeit = audio.currentTime + .1;
+    taktgeber = setInterval(planeMusik, 40);
+  }
+  function stoppeMusik() {
+    clearInterval(taktgeber); taktgeber = null;
+    // Schon geplante Töne sofort stumm schalten, damit die Musik wirklich gleich aus ist
+    if (musikLaut) musikLaut.gain.setValueAtTime(0, audio.currentTime);
+  }
+
+  // Spiel verlassen (andere App, Startbildschirm, Handy gesperrt): alles leise.
+  // Beim Zurückkommen geht die Musik wieder an, wenn sie eingeschaltet war.
+  document.addEventListener("visibilitychange", () => {
+    if (!audio) return;
+    if (document.hidden) { stoppeMusik(); audio.suspend(); }
+    else { audio.resume(); starteMusik(); }
+  });
+  window.addEventListener("pagehide", () => { if (audio) { stoppeMusik(); audio.suspend(); } });
+
+  const ton = {
+    plopp(kombo) {   // je höher die Kombo, desto höher der Ton
+      if (!audio) return;
+      const t = audio.currentTime, hz = freq(72 + Math.min(kombo - 1, 6) * 2);
+      spiele(gesamtLaut, "sine", hz, t, .18, .35, hz * 1.8);
+    },
+    spezial() {      // Glitzer-Arpeggio
+      if (!audio) return;
+      const t = audio.currentTime;
+      [84, 88, 91, 96].forEach((n, i) => spiele(gesamtLaut, "triangle", freq(n), t + i * .06, .25, .18));
+    },
+    wumms() {        // tiefer, weicher Rums
+      if (!audio) return;
+      const t = audio.currentTime;
+      spiele(gesamtLaut, "sine", 180, t, .35, .5, 50);
+    },
+    sieg() {         // kleine Fanfare
+      if (!audio) return;
+      const t = audio.currentTime + .05;
+      [[72, 0], [76, .12], [79, .24], [84, .36], [79, .52], [84, .64]].forEach(([n, d]) =>
+        spiele(gesamtLaut, "triangle", freq(n), t + d, d > .5 ? .6 : .2, .3));
+    },
+    schade() {       // abfallende Töne
+      if (!audio) return;
+      const t = audio.currentTime;
+      [[72, 0], [70, .18], [67, .36]].forEach(([n, d]) => spiele(gesamtLaut, "triangle", freq(n), t + d, .3, .22));
+    },
+  };
+
+  // Browser erlauben Ton erst nach dem ersten Klick: dann geht's los
+  document.addEventListener("pointerdown", () => { audioBereit(); starteMusik(); });
+  const musikKnopf = document.getElementById("musik-knopf");
+  function zeigeMusikKnopf() {
+    musikKnopf.textContent = musikAn ? "♪ Musik: an" : "♪ Musik: aus";
+    musikKnopf.classList.toggle("aus", !musikAn);
+  }
+  musikKnopf.onclick = () => {
+    musikAn = !musikAn;
+    localStorage.setItem("biskoti-musik", musikAn ? "an" : "aus");
+    if (musikAn) starteMusik(); else stoppeMusik();
+    zeigeMusikKnopf();
+  };
+  zeigeMusikKnopf();
+
+  // ---------- Start: Karte beim aktuellen Kapitel öffnen ----------
+  const aktuellesKapitel = Math.min(Math.floor((fortschritt.frei - 1) / RUNDEN_PRO_KAPITEL), KAPITEL.length - 1);
+  zeigeKarteScreen(aktuellesKapitel);
+  if (fortschritt.frei === 1) zeigeGeschichte(0, () => {});
+
+  // ---------- Web-App: Offline-Speicher anmelden ----------
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>

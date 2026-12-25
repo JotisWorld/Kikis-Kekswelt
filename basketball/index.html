@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micks Basketball · Kikis Kekswelt</title>
+<!--
+  Basketball bei Mick (Start: im Zimmer Bilderrahmen antippen, Puzzle lösen, rosa Knopf).
+  Der Ball fliegt genau dorthin, wo man hintippt (Tea, 24.12.2026: kein schwingender Bogen, das war Frust).
+    Auf Ring oder Netz getippt = Treffer (zählt doppelt, 2 Kekse), auch wenn der Korb gerade fährt.
+    Auf das Brett getippt = der Ball tanzt auf dem Ring und fällt hinein.
+    Woandershin getippt = Papagei Rio schaukelt herbei, schnappt den Ball und lässt ihn in den Korb plumpsen.
+  Mit der Maus sieht man vorher den gepunkteten Bogen bis zum Mauszeiger, über dem Korb wird er golden.
+  JEDER Wurf wird also ein Korb: man kann nicht verlieren und nicht hängen bleiben.
+  Drei Runden (kleine Bälle oben links): Korb steht still, Korb fährt hin und her, Korb fliegt im Kreis (goldener Ball).
+  Zum Schluss der Riesenkorb: ein Tipp, und es regnet 3 Bonbons und 1 Lolli. Dann zurück ins Zimmer oder nochmal.
+  Zwei genaue Treffer hintereinander: der Ball zieht einen Feuerschweif. Keine Schrift im Spiel. Leertaste wirft auch.
+-->
+</head>
+<body>
+<script src="../spielkern.js"></script>
+<script>
+const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/basketball/zimmer.webp',
+  titel: { de: 'Micks Basketball', en: 'Mick’s Basketball', el: 'Το μπάσκετ του Μικ' },
+  spiel: { de: 'Basketball: Tippe auf den Korb, dann fliegt der Ball genau dorthin.', en: 'Basketball: tap the basket and the ball flies right there.', el: 'Μπάσκετ: πάτα το καλάθι και η μπάλα πετάει ακριβώς εκεί.' } });
+const { g, W, H } = K, rioBild = K.bild('../bilder/basketball/rio.webp'), biskotiBild = K.bild('../bilder/biskoti-steht.webp');
+const START = { x: 800, y: 790 }, FLUG = .72, ZIEL = [5, 6, 7];
+const RUHE_RIO = { x: 1395, y: 330 };
+let runde, punkte, geschafft, phase, warte, ball, korb, serie, letzterTipp, netz, wackeln, hops, rio, funken = [], phasenZeit;
+// phase: 'spiel', 'pause' (Runde geschafft), 'riese' (Riesenkorb), 'regen', 'fertig'
+function neu() { runde = 0; punkte = 0; geschafft = 0; phase = 'spiel'; warte = 0; ball = null; serie = 0; letzterTipp = K.zeit; netz = wackeln = hops = 0; phasenZeit = 0; korb = { w: 0, gr: 1 }; rio = { ...RUHE_RIO, art: 'sitzt', t: 0 }; }
+neu();
+// Wo ist der Korb (jetzt oder gleich)?
+function korbBei(t) {
+  const w = korb.w + t; if (phase === 'riese' || phase === 'regen' || phase === 'fertig') return { x: 800, y: 430 };
+  if (runde === 1) return { x: 800 + Math.sin(w * .8) * 300, y: 350 };
+  if (runde === 2) return { x: 800 + Math.sin(w * .9) * 330, y: 350 + Math.sin(w * 1.8) * 55 };
+  return { x: 800, y: 350 };
+}
+const bogen = (zx, zy, u) => ({ x: START.x + (zx - START.x) * u, y: START.y + (zy - START.y) * u - 4 * 270 * u * (1 - u), r: 88 - 42 * u });
+// Wohin wurde getippt? 'genau' (Ring oder Netz), 'rand' (Brett) oder 'wand' (woanders)
+function wohin(x, y) {
+  const p = korbBei(0), dx = Math.abs(x - p.x), dy = y - p.y;
+  if (dx < 105 && dy > -75 && dy < 150) return 'genau';
+  if (dx < 185 && dy > -230 && dy < 190 || y > 650) return 'rand';      // Brett, oder man tippt auf den Ball selbst
+  return 'wand';
+}
+let maus = null;      // Mauszeiger zum Zielen (am Handy gibt es keinen)
+
+function tipp(x, y, taste) {
+  if (phase === 'riese' && phasenZeit > .9 && !ball) { letzterTipp = K.zeit; ball = { art: 'flug', t: 0, zx: 800, zy: 430, riese: true, dreh: 0 }; K.klang(300, .25, 'triangle', .14, 700); return; }
+  if (phase !== 'spiel' || ball || warte > 0) return;
+  letzterTipp = K.zeit;
+  const p = korbBei(FLUG), wie = taste ? 'genau' : wohin(x, y), seite = x < korbBei(0).x ? -1 : 1;
+  const z = wie === 'genau' ? p : wie === 'rand' ? { x: p.x + seite * 70, y: p.y - 40 } : { x: Math.max(60, Math.min(1540, x)), y: Math.max(70, y) };   // fährt der Korb, fliegt der Ball mit
+  ball = { art: 'flug', t: 0, zx: z.x, zy: z.y, wie, seite, dreh: 0, feuer: serie >= 2 };
+  K.klang(260, .2, 'triangle', .13, 560);
+}
+const dong = () => { K.klang(190, .14, 'sine', .25, 110); K.rauschen(.06, 300, .3); };
+function treffer(genau) {
+  const p = korbBei(0); netz = 1; K.rauschen(.25, 2600, .25); hops = 1;
+  if (genau) { serie++; [784, 988, 1319].forEach((f, i) => K.klang(f, .22, 'triangle', .12, null, i * .07)); K.konfetti(p.x, p.y + 60, 45); K.raus(p.x - 20, p.y + 80, 'keks'); K.raus(p.x + 20, p.y + 80, 'keks'); }
+  else { serie = 0; K.klang(587, .2, 'triangle', .12); K.klang(784, .22, 'triangle', .1, null, .09); K.konfetti(p.x, p.y + 60, 14, .7); K.raus(p.x, p.y + 80, 'keks'); }
+  punkte = Math.min(ZIEL[runde], punkte + (genau ? 2 : 1));
+}
+function schritt(dt) {
+  phasenZeit += dt; warte = Math.max(0, warte - dt); netz = Math.max(0, netz - dt * 1.6); wackeln = Math.max(0, wackeln - dt * 2.5); hops = Math.max(0, hops - dt * 1.4);
+  if (!ball || ball.art === 'flug') korb.w += dt;     // solange der Ball am Korb ist, hält der Korb still
+  const riese = phase === 'riese' || phase === 'regen' || phase === 'fertig'; korb.gr += ((riese ? 1.9 : 1) - korb.gr) * Math.min(1, dt * 5);
+  if (ball) ballSchritt(dt);
+  rioSchritt(dt);
+  if (phase === 'pause' && phasenZeit > 1.7) { if (runde < 2) { runde++; punkte = 0; korb.w = 0; phase = 'spiel'; } else phase = 'riese'; phasenZeit = 0; letzterTipp = K.zeit; }
+  if (phase === 'riese' && phasenZeit > 8 && !ball) tipp();
+  if (phase === 'regen' && phasenZeit > 1.4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
+  for (let i = funken.length - 1; i >= 0; i--) { const f = funken[i]; f.t -= dt; f.y -= 50 * dt; if (f.t <= 0) funken.splice(i, 1); }
+}
+function ballSchritt(dt) {
+  const b = ball, p = korbBei(0); b.t += dt; b.dreh += dt * 7;
+  if (b.art === 'flug') {
+    const u = Math.min(1, b.t / FLUG); Object.assign(b, bogen(b.zx, b.zy, u)); if (b.riese) b.r = 100;
+    if (b.feuer) for (let i = 0; i < 2; i++) funken.push({ x: b.x + (Math.random() - .5) * b.r, y: b.y + (Math.random() - .3) * b.r, r: b.r * (.25 + Math.random() * .3), t: .45 });
+    if (u < 1) return;
+    const d = b.zx - p.x; b.t = 0;
+    if (b.wie === 'genau' || b.riese) { b.art = 'rein'; b.genau = true; b.x0 = b.x; b.y0 = b.y; }
+    else if (b.wie === 'rand') { b.art = 'rand'; b.x0 = p.x + b.seite * 74; dong(); wackeln = 1; }
+    else { b.art = 'wand'; b.x0 = b.x; b.y0 = b.y; b.vy = -160; b.vx = Math.sign(d) * -40; dong(); rio.art = 'holt'; rio.t = 0; rio.von = { x: rio.x, y: rio.y }; }
+  } else if (b.art === 'rand') {       // tanzt auf dem Ring: links, rechts, hinein
+    const u = b.t / .95, k = Math.min(1, u); b.x = b.x0 + (p.x - b.x0) * k + Math.sin(k * Math.PI * 2) * b.seite * -50 * (1 - k); b.y = p.y - 46 - Math.abs(Math.sin(k * Math.PI * 2.5)) * 85 * (1 - k * .6); b.r = 46;
+    if (!b.zwei && u > .4) { b.zwei = true; dong(); wackeln = .7; }
+    if (u >= 1) { b.art = 'rein'; b.t = 0; b.x0 = b.x; b.y0 = b.y; }
+  } else if (b.art === 'wand') {
+    if (rio.art === 'traegt') { b.x = rio.x; b.y = rio.y + 62; b.r = 46; }
+    else { b.vy += 700 * dt; b.x += b.vx * dt; b.y = Math.min(600, b.y + b.vy * dt); b.r = 46; }
+  } else if (b.art === 'rein') {
+    const u = Math.min(1, b.t / .34), gr = korb.gr; b.x = b.x0 + (p.x - b.x0) * Math.min(1, u * 2.5); b.y = b.y0 + (p.y + 125 * gr - b.y0) * u * u; if (!b.riese) b.r = 46;
+    if (u < 1) return;
+    if (b.riese) {
+      phase = 'regen'; phasenZeit = 0; netz = wackeln = 1; hops = 1; K.fanfare(); K.rauschen(.4, 2200, .4);
+      ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(720 + i * 55, 640, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 60, 60, 1.1);
+    } else treffer(b.genau);
+    b.art = 'boden'; b.t = 0; b.vy = 300; b.vx = (Math.random() < .5 ? -1 : 1) * 260;
+  } else {                             // fällt auf den Boden, hüpft weg; der nächste Ball liegt schon bereit
+    b.vy += 1900 * dt; b.y += b.vy * dt; b.x += b.vx * dt; if (b.y > 770) { b.y = 770; b.vy *= -.55; if (b.t < .7) dong(); }
+    if (b.t > .55) { ball = null; warte = .12; if (phase === 'spiel' && punkte >= ZIEL[runde]) { geschafft++; phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(800, 300, 160, 1.7); hops = 1; } }
+  }
+}
+function rioSchritt(dt) {
+  const r = rio, p = korbBei(0); r.t += dt;
+  const weich = (a, b, u) => a + (b - a) * (u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u));
+  if (r.art === 'holt') {
+    const u = r.t / .55; if (r.t < .05 && !r.ruf) { r.ruf = true; K.klang(1300, .12, 'square', .04, 800); K.klang(1500, .14, 'square', .04, 900, .15); }
+    r.x = weich(r.von.x, ball.x, u); r.y = weich(r.von.y, ball.y - 62, u); if (u >= 1) { r.art = 'traegt'; r.t = 0; r.von = { x: r.x, y: r.y }; }
+  } else if (r.art === 'traegt') {
+    const u = r.t / .6; r.x = weich(r.von.x, p.x, u); r.y = weich(r.von.y, p.y - 125, u); if (u >= 1) { ball.art = 'rein'; ball.t = 0; ball.x0 = p.x; ball.y0 = p.y - 63; r.art = 'zurueck'; r.t = 0; r.von = { x: r.x, y: r.y }; }
+  } else if (r.art === 'zurueck') { const u = r.t / .9; r.x = weich(r.von.x, RUHE_RIO.x, u); r.y = weich(r.von.y, RUHE_RIO.y, u); if (u >= 1) { r.art = 'sitzt'; r.ruf = false; } }
+}
+
+// ---------- Zeichnen ----------
+const BALL = [['#ffb066', '#ee7a22', '#a8480c', '#5a2408'], ['#9fd0ff', '#2f74d8', '#153f8a', '#ffffff'], ['#fff6b8', '#ffc928', '#b8860b', '#8a5a00']];
+function ballMalen(x, y, r, dreh, art) {
+  const f = BALL[art]; g.save(); g.translate(x, y);
+  const v = g.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r * 1.05); v.addColorStop(0, f[0]); v.addColorStop(.55, f[1]); v.addColorStop(1, f[2]);
+  g.fillStyle = v; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.rotate(dreh); g.strokeStyle = f[3]; g.lineWidth = r * .06; g.stroke();
+  g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(0, -r); g.lineTo(0, r); g.stroke(); g.beginPath(); g.arc(-r * 1.25, 0, r * .95, -.72, .72); g.stroke(); g.beginPath(); g.arc(r * 1.25, 0, r * .95, Math.PI - .72, Math.PI + .72); g.stroke(); g.restore();
+}
+function korbHinten(p) {
+  const s = korb.gr, gold = geschafft > runde || korb.gr > 1.2; g.save(); g.translate(p.x, p.y); g.scale(s, s); g.rotate(Math.sin(K.zeit * 40) * wackeln * .02);
+  g.fillStyle = 'rgba(60,30,10,.25)'; g.beginPath(); g.roundRect(-148, -192, 312, 208, 18); g.fill();
+  g.fillStyle = '#fff'; g.strokeStyle = gold ? '#ffc928' : '#2f74d8'; g.lineWidth = 12; g.beginPath(); g.roundRect(-155, -200, 310, 200, 16); g.fill(); g.stroke();
+  g.strokeStyle = '#e02c3a'; g.lineWidth = 8; g.strokeRect(-52, -112, 104, 78); g.fillStyle = '#e02c3a'; stern(0, -152, 20);
+  g.strokeStyle = '#a8480c'; g.lineWidth = 11; g.beginPath(); g.ellipse(0, 0, 78, 20, 0, Math.PI, 0); g.stroke(); g.restore();
+}
+function korbVorne(p) {
+  const s = korb.gr; g.save(); g.translate(p.x, p.y); g.scale(s, s); g.rotate(Math.sin(K.zeit * 40) * wackeln * .02);
+  const zieh = Math.sin(netz * Math.PI) * 26, br = 44 + Math.sin(netz * Math.PI) * 14; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4;
+  for (let i = 0; i <= 6; i++) { const a = -76 + i * 25.3, b = -br + i * br / 3, c = a + 25.3, e = b - br / 3; g.beginPath(); g.moveTo(a, 8); g.quadraticCurveTo(a * .8, 50, b, 100 + zieh); if (i < 6) { g.moveTo(a, 8); g.lineTo(a * .75 + 22, 48); g.lineTo(b, 100 + zieh); g.moveTo(c, 8); g.lineTo(a * .75 + 16, 48); } g.stroke(); }
+  g.strokeStyle = '#ee6a1a'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.ellipse(0, 0, 78, 20, 0, 0, Math.PI); g.stroke(); g.restore();
+}
+function stern(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath(); g.fill(); }
+function rioMalen() {
+  if (!rioBild.da()) return; const b = 165, h = b * rioBild.naturalHeight / rioBild.naturalWidth, r = rio;
+  const neig = r.art === 'sitzt' ? Math.sin(K.zeit * 1.6) * .05 : Math.sin(K.zeit * 9) * .07;
+  g.strokeStyle = '#c98a3c'; g.lineWidth = 6; g.beginPath(); g.moveTo(r.x - 58, r.y); g.lineTo(RUHE_RIO.x * .4 + r.x * .6 - 58, -20); g.moveTo(r.x + 52, r.y); g.lineTo(RUHE_RIO.x * .4 + r.x * .6 + 52, -20); g.stroke();
+  g.save(); g.translate(r.x, r.y); g.rotate(neig); g.drawImage(rioBild, -b * .37, -h * RIO_STANGE, b, h); g.restore();
+}
+const RIO_STANGE = .48;
+function anzeige() {
+  K.pille(24, 18, 60 + ZIEL[runde] * 54);
+  for (let i = 0; i < ZIEL[runde]; i++) { g.globalAlpha = i < punkte ? 1 : .25; ballMalen(80 + i * 54, 52, 21, 0, i < punkte ? runde : 0); } g.globalAlpha = 1;
+  K.pille(24, 98, 222);      // drei Runden
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < geschafft ? '#ffc928' : 'rgba(154,166,180,.45)'; stern(74 + i * 61, 134, 25); }
+}
+function malen() {
+  const p = korbBei(0); g.fillStyle = 'rgba(43,25,50,.13)'; g.fillRect(0, 0, W, H);
+  if (biskotiBild.da()) { const h = 250, b = h * biskotiBild.naturalWidth / biskotiBild.naturalHeight; g.drawImage(biskotiBild, 1165 - b / 2, 850 - h - Math.abs(Math.sin(hops * Math.PI * 2)) * 60, b, h); }
+  korbHinten(p);
+  const oben = ball && (ball.art === 'flug' || ball.art === 'rand' || ball.art === 'wand'), rein = ball && ball.art === 'rein';
+  const art = phase === 'riese' || phase === 'regen' || phase === 'fertig' ? 2 : runde;
+  if (rein) ballMalen(ball.x, ball.y, ball.r, ball.dreh, art);
+  korbVorne(p);
+  funken.forEach((f) => { g.globalAlpha = f.t * 1.6; g.fillStyle = f.t > .25 ? '#ffd23f' : '#ff6a1a'; g.beginPath(); g.arc(f.x, f.y, f.r * f.t * 2.2, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  if (oben) ballMalen(ball.x, ball.y, ball.r, ball.dreh, art);
+  if (ball && ball.art === 'boden') { g.globalAlpha = Math.max(0, 1 - ball.t * 1.6); ballMalen(ball.x, ball.y, ball.r, ball.dreh, art); g.globalAlpha = 1; }
+  rioMalen();
+  if (phase === 'spiel' || phase === 'pause') anzeige();
+  // der nächste Ball und sein Bogen
+  if ((phase === 'spiel' || phase === 'riese') && (!ball || ball.art === 'boden')) {
+    if (phase === 'spiel' && !ball && maus && maus.y < 650) {
+      const gold = wohin(maus.x, maus.y) === 'genau', p0 = korbBei(0), zx = gold ? p0.x : maus.x, zy = gold ? p0.y : maus.y;
+      for (let i = 2; i <= 17; i++) { const q = bogen(zx, zy, i / 17), r = gold ? 14 : 10; g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); g.fillStyle = gold ? '#ffc928' : '#2f74d8'; g.beginPath(); g.arc(q.x, q.y, r - 4, 0, 7); g.fill(); }
+      if (gold) { g.lineWidth = 9; g.strokeStyle = '#ffc928'; g.beginPath(); g.ellipse(p0.x, p0.y, 96, 34, 0, 0, 7); g.stroke(); }
+    }
+    g.fillStyle = 'rgba(60,30,10,.28)'; g.beginPath(); g.ellipse(START.x, 878, 78, 14, 0, 0, 7); g.fill();
+    ballMalen(START.x, START.y - Math.abs(Math.sin(K.zeit * 4)) * 14, 88, Math.sin(K.zeit) * .1, art);
+    if (phase === 'riese' && phasenZeit > 1.2 || phase === 'spiel' && !ball && K.zeit - letzterTipp > 3.5) { const z = korbBei(0); if (phase === 'riese') K.hand(START.x, START.y - 10); else K.hand(z.x, z.y); }
+  }
+}
+const flaeche = document.getElementById('leinwand');
+flaeche.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const r = flaeche.getBoundingClientRect(); maus = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; });
+flaeche.addEventListener('pointerleave', () => { maus = null; });
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

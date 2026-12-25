@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kikis Kekswelt</title>
+<!--
+  Ein Zimmer für jedes Haus der Kekswelt. Welches Haus, steht hinter dem # in der Adresse:
+  haus/#schoko, haus/#villa, haus/#flieder, haus/#cafe, haus/#lolli, haus/#erdbeer, haus/#keks, haus/#regenbogen
+  Kiki läuft frei über den Boden und um die Möbel herum.
+  Bilderrahmen kann man antippen: Kiki geht hin und das Bild wird groß.
+  Hinter jedem Rahmen soll später ein Spiel starten.
+  Die rosa Fußmatte unten führt zurück auf die Karte, vor das Haus.
+  Alle Angaben in Prozent des Bildes: [links, oben, rechts, unten].
+-->
+<style>
+  :root { --lila: #7049b8; --mint: #2bb3b1; --text: #2b2340; --keks: #c98a3d; --keks-hell: #f6dfb3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+
+  .rahmen-aussen { overflow-x: auto; padding: 0 14px 18px; -webkit-overflow-scrolling: touch; }
+  .zimmer { position: relative; width: 100%; min-width: 760px; max-width: 1250px; margin: 0 auto; aspect-ratio: 1600 / 901;
+            border-radius: 18px; overflow: hidden; container-type: inline-size; isolation: isolate; cursor: pointer;
+            box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); }
+  .zimmer > img.raum { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+
+  /* Bilderrahmen zum Antippen (unsichtbar über dem gemalten Rahmen) */
+  .bildrahmen { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 1; }
+  .bildrahmen:focus-visible { outline: none; }
+  /* Gelöstes Überraschungspuzzle: der Rahmen leuchtet golden */
+  /* Rahmen mit Überraschungspuzzle: ein goldener Stern blinkt an der Ecke, der Rahmen schimmert kurz */
+  .bildrahmen.raetsel { animation: schimmern 3.4s ease-in-out infinite; border-radius: .5cqw; }
+  .bildrahmen.raetsel::after { content: ""; position: absolute; right: -2.4cqw; top: -2.4cqw; width: 5.4cqw; aspect-ratio: 1; pointer-events: none;
+    clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+    background: radial-gradient(circle, #fff 0 14%, #ffe14d 32%, #ffb300 70%);
+    animation: sternchen 3.4s ease-in-out infinite; }
+  .bildrahmen.raetsel::before { content: ""; position: absolute; right: -3cqw; top: -3cqw; width: 6.4cqw; aspect-ratio: 1; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 240, 160, .95) 0, rgba(255, 200, 40, .45) 35%, transparent 68%); animation: sternchen 3.4s ease-in-out infinite; }
+  .bildrahmen.raetsel.geloest::after, .bildrahmen.raetsel.geloest::before { display: none; }
+  @keyframes schimmern { 0%, 40%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 80, 0); } 60%, 75% { box-shadow: 0 0 2.2cqw .8cqw rgba(255, 200, 40, .95), 0 0 0 .25cqw rgba(255, 230, 120, .9); } }
+  @keyframes sternchen { 0%, 35%, 100% { transform: scale(0) rotate(0); opacity: 0; } 55% { transform: scale(1.2) rotate(45deg); opacity: 1; } 80% { transform: scale(.9) rotate(90deg); opacity: 1; } }
+  .bildrahmen.geloest { animation: leuchten 2.4s ease-in-out infinite; border-radius: .5cqw; }
+  @keyframes leuchten { 0%, 100% { box-shadow: 0 0 .6cqw .2cqw rgba(255, 220, 80, .55); } 50% { box-shadow: 0 0 1.6cqw .6cqw rgba(255, 220, 80, .95); } }
+  /* Aufgehängte Bilder (wo im Zimmerbild keine Rahmen gemalt sind) */
+  .bildrahmen.gehaengt { background: linear-gradient(135deg, #fff695, #b45308 19%, #ffcd48 32%, #fff3ad 43%, #c36a13 58%, #ffcf51 70%, #994003);
+                         border: .16cqw solid #793009; border-radius: .42cqw; box-shadow: .17cqw .35cqw .34cqw #30120095, inset 0 0 0 .11cqw #ffe27a; }
+  .bildrahmen.gehaengt img { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: cover; border: .14cqw solid #78320c; }
+
+  /* Kiki */
+  .sitzt { position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 60; height: auto;
+           filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .25)); }
+  .vorne { position: absolute; pointer-events: none; }
+  .aquarium { position: absolute; pointer-events: none; }
+  .aquarium > img:first-child { width: 100%; height: 100%; display: block; }
+  .aqfisch { position: absolute; pointer-events: none; }
+  .aqblase { position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none; border: .1cqw solid rgba(255,255,255,.9); background: radial-gradient(circle at 35% 35%, #fff 0 20%, rgba(255,255,255,.25) 45%, transparent 70%); }
+  .trommel { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+  .auto { position: absolute; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
+  .note { position: absolute; width: 2%; pointer-events: none; z-index: 120; }
+  .note svg { width: 100%; display: block; filter: drop-shadow(0 0 2px #fff); }
+  .birne { position: absolute; width: 1.6%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; z-index: 3; mix-blend-mode: screen; }
+  .falter { position: absolute; width: 3.8%; aspect-ratio: 30 / 24; transform: translate(-50%, -50%); pointer-events: none; z-index: 80; }
+  .falter svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+  .falter .fl { transform-origin: 50% 50%; }
+  .fensterlolli { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
+  .fensterlolli img { width: 100%; height: 100%; display: block; }
+  .fensterknopf { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 2; border-radius: 1cqw; }
+  .kaefer { position: absolute; width: 2.8%; aspect-ratio: 1; pointer-events: none; z-index: 120; }
+  .kaefer svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .3)); }
+  .kaefer .deckfl { transform-origin: 12px 7px; } .kaefer .deckfr { transform-origin: 12px 7px; }
+  .fensterfunke { position: absolute; width: .9%; aspect-ratio: 1; pointer-events: none; z-index: 3; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+                  background: radial-gradient(circle, #fff 0 30%, #fff6b0 70%); }
+  .kiki { position: absolute; aspect-ratio: 234 / 420; transform: translate(-50%, -97%); pointer-events: none; will-change: left, top; }
+  .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px rgba(0, 0, 0, .4)); }
+  .kiki.links img { transform: scaleX(-1); }
+  .kiki::after { content: ""; position: absolute; left: 50%; bottom: -2%; width: 80%; height: 6%; transform: translateX(-50%);
+                 background: rgba(0, 0, 0, .25); border-radius: 50%; z-index: -1; }
+  .kiki.laeuft img { animation: huepfen .5s ease-in-out infinite alternate; }
+  .kiki.laeuft.links img { animation-name: huepfen-links; }
+  @keyframes huepfen { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-3%) rotate(2deg); } }
+  @keyframes huepfen-links { from { transform: scaleX(-1) translateY(0) rotate(-2deg); } to { transform: scaleX(-1) translateY(-3%) rotate(2deg); } }
+
+  /* Rosa Fußmatte = zurück auf die Karte. Der Pfeil erscheint beim Drüberfahren oder wenn Kiki draufsteht */
+  .matte { position: absolute; left: 50%; top: 95%; transform: translate(-50%, -50%); width: 17%; height: 6.5%; z-index: 99; padding: 0;
+           border: .25cqw solid #b5477a; border-radius: 1.2cqw; background: repeating-linear-gradient(90deg, #ff9cc7 0 1cqw, #ffb7d6 1cqw 2cqw);
+           cursor: pointer; box-shadow: 0 .3cqw .6cqw rgba(0, 0, 0, .3); }
+  .matte svg { position: absolute; left: 50%; bottom: 60%; width: 32%; transform: translateX(-50%); opacity: 0; transition: opacity .25s;
+               filter: drop-shadow(0 .3cqw .4cqw rgba(0, 0, 0, .35)); pointer-events: none; }
+  .matte:hover svg, .matte:focus-visible svg, .matte.drauf svg { opacity: 1; }
+  .matte:focus-visible { outline: none; }
+
+  /* Großes Bild, ohne Schrift */
+  .gross-hg { position: fixed; inset: 0; display: none; place-items: center; background: rgba(43, 35, 64, .6); z-index: 300; padding: 16px; }
+  .gross-hg.offen { display: grid; }
+  .gross { position: relative; width: min(460px, 92vw); padding: 16px; background: var(--keks-hell);
+           border: 6px solid var(--keks); border-radius: 22px; box-shadow: inset 0 0 0 3px #fff6e4, 0 14px 30px rgba(0, 0, 0, .3);
+           animation: aufklappen .4s ease-out; }
+  .gross .bild { width: 100%; border-radius: 10px; background-repeat: no-repeat; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+  .gross .zu { position: absolute; top: -18px; right: -18px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
+               background: var(--lila); color: #fff; font: 700 26px/1 "Segoe UI", sans-serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+  @keyframes aufklappen { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Karte und Zimmer passen immer ganz ins Fenster, auch neben dem Chat (Tea, 25.12.2026) */
+  @media (min-width: 480px) { .zimmer { min-width: 0; } }
+</style>
+<style>/* Kiki versteckt bis die richtige Kleidung geladen ist (kiki-schritte.js) */ .kiki img { visibility: hidden; }</style>
+</head>
+<body>
+
+<header>
+  <img src="../bilder/kiki-laeuft.webp" alt="">
+  <h1 id="titel">Kikis Kekswelt</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" data-aria="sprache">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf" id="karte" href="../">Zur Karte</a>
+  </div>
+</header>
+
+<div class="rahmen-aussen">
+  <div class="zimmer" id="zimmer">
+    <img class="raum" id="raum" alt="">
+    <button class="matte" id="matte" data-aria="karte"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 4 h12 v16 h9 L20 37 L5 20 h9 Z" fill="#ff8fc0" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
+    <div class="kiki" id="kiki"><img src="../bilder/kiki-laeuft.webp" alt="Kiki"></div>
+  </div>
+</div>
+
+<div class="gross-hg" id="grossHg">
+  <div class="gross" role="dialog" aria-modal="true" data-aria="bild">
+    <div class="bild" id="grossBild"></div>
+    <button class="zu" id="grossZu" data-aria="zu">×</button>
+  </div>
+</div>
+
+<script src="../puzzle.js?v=2"></script>
+<script>
+// ---------- Die Zimmer ----------
+// boden: wo Kiki laufen darf (o = hintere Bodenkante); kiki: Breite von Kiki hinten und vorne (Prozent)
+// moebel: da läuft Kiki außen herum; rahmen: Bilderrahmen zum Antippen
+const ZIMMER = {
+  schoko: {
+    name: { de: 'Bei Tea und Percy', en: 'At Tea and Percy’s', el: 'Στης Τέας και του Πέρσι' },
+    // Der Teetisch ist ganz herausgenommen (Teas Wunsch), damit Kiki frei bis zum Kamin laufen kann.
+    raumbild: 'schoko-ohne-tisch2',
+    boden: { o: 62, u: 97, l: 2, r: 98 }, kiki: [9.2, 12.8],
+    // Percys Korb (mit Streifen davor, damit Kiki nicht vor ihm schwebt), Schokobrunnen, Kaminsockel (Kiki steht davor auf dem Boden)
+    moebel: [[19, 58, 42, 76], [73.5, 87, 100, 100], [0, 56, 17.8, 69.6]],
+    // rot-weißes Pfefferminz-Bonbon über dem Kamin: dreht sich beim Antippen
+    drehbonbon: { mitte: [5.813, 20.426], breite: 4.625 },
+    // Percy steht in seinem grünen Korb; der vordere Korbrand liegt vor ihm (antippen: er wedelt, Herzchen);
+    // der Schokobrunnen steht auf seinem Tischchen vorne rechts, anstelle des Aquariums (antippen: wippt, Herzchen)
+    sitzt: [{ bild: '../bilder/percy.webp', x: 30.4, unten: 70.4, hoehe: 19, antippen: 'percy', z: 60 },
+            { bild: '../bilder/zimmer-haeuser/schokobrunnen.webp', x: 86, unten: 97.5, hoehe: 46, antippen: 'schokobrunnen', z: 97 }],
+    // Ballonstrauß (Tea hat früher Taufen und Hochzeiten mit Ballons dekoriert): steht anfangs vorne links in der Ecke.
+    // Antippen: Kiki holt ihn und trägt ihn; nochmal antippen: sie stellt ihn dort ab, wo sie gerade steht. Der Platz wird gemerkt.
+    ballons: { bild: '../bilder/zimmer-haeuser/ballons.svg', x: 7.5, unten: 97, spiel: '../ballon-zwille/' },
+    vorne: [{ bild: '../bilder/zimmer-haeuser/schoko-korb-vorne2.webp', l: 19.375, o: 61.154, b: 22.125, h: 10.1, z: 61 }],
+    rahmen: [[42.2, 17.2, 51, 32.5], [52.5, 18.1, 61.3, 31.6], [62.7, 18.1, 71.5, 31.6], [72.9, 18.1, 81.7, 31.6],
+             [52.5, 35.9, 58.3, 45.8], [59, 35.9, 64.8, 45.8], [65.7, 35.9, 71.5, 45.8], [72.2, 35.9, 78, 45.8], [78.9, 35.9, 84.7, 45.8], [85.5, 35.9, 91.3, 45.8]],
+  },
+  villa: {
+    name: { de: 'Bei Tante Joanna und Alfi', en: 'At Auntie Joanna and Alfi’s', el: 'Στης θείας Τζοάνας και του Άλφι' },
+    // Kiki läuft frei durchs ganze Zimmer: hinter dem Tisch bis ans Fenster, vor dem Sofa nur auf dem Boden (nicht schwebend, nicht in Tante Joanna)
+    boden: { o: 63, u: 97, l: 2, r: 98 }, kiki: [9.6, 12.8],
+    // Tisch, Vorhang, Sofa-Vorderkante mit Tante Joanna, Alfis Bett, Blumenvase rechts
+    moebel: [[0, 72.5, 32, 100], [0, 58, 4, 74], [18.5, 58, 50, 69.5], [47, 58, 58.5, 69.5], [93, 58, 100, 64]],
+    // Tisch mit Rosen, Torte und Teekanne liegt vor Kiki, wenn sie dahinter zum Fenster läuft
+    vorne: { bild: '../bilder/zimmer-haeuser/villa-tisch-vorne.webp', l: 0, o: 46.948, b: 28.938, h: 46.948, z: 72 },
+    // Tante Joanna sitzt auf dem Sofa (x = Mitte, unten = Füße auf dem Boden, hoehe in Prozent der Zimmerhöhe)
+    sitzt: [{ bild: '../bilder/avatare/joanna-sitzt.webp', x: 34, unten: 65, hoehe: 31 },
+            { bild: '../bilder/alfi.webp', x: 54.5, unten: 66, hoehe: 10 }],   // Alfi steht in seinem blauen Hundebett
+    // Schmetterling sitzt in den Rosen; läuft Kiki an den Tisch (oder tippt man die Rosen an), fliegt er los
+    falter: { sitz: [8, 53.5], flaeche: [1, 47, 14, 26], naehe: [0, 60, 38, 100], hin: [35, 79], farben: ['#3d6fe8', '#a78bfa'] },
+    rahmen: [[35.5, 17.8, 46.5, 37.7], [48.2, 16, 61.3, 30.6], [63.7, 16.5, 72, 31.6], [73.7, 16.5, 82, 31.6],
+             [51.6, 32.3, 58.8, 44.8], [59.8, 34.5, 67, 44.8], [68, 34.5, 75.2, 44.8], [76.2, 34.5, 83.4, 44.8], [84.3, 34.5, 91.5, 44.8],
+             [4.8, 32.9, 12.5, 45.3], [13.3, 32.9, 20.8, 45.3]],
+  },
+  flieder: {
+    name: { de: 'Im Shop', en: 'In the Shop', el: 'Στο μαγαζί' },
+    boden: { o: 60, u: 97, l: 2, r: 98 }, kiki: [9, 12.8],
+    moebel: [[0, 57, 20.5, 65], [20, 64, 40, 70.5], [72.5, 62, 100, 69], [1.5, 90, 10, 97.5], [9.5, 91, 21, 99]],
+    // Shop: links zwei kleine Regale (Sitzecke bleibt frei), rechts die großen (Kommode halb sichtbar), Statuen links vorne.
+    sitzt: [{ bild: '../bilder/shop/regal-blumen.webp', x: 25, unten: 69.5, hoehe: 20, z: 70 },
+            { bild: '../bilder/shop/regal-zwerge.webp', x: 35.5, unten: 69.5, hoehe: 20, z: 70 },
+            { bild: '../bilder/shop/regal-buesche.webp', x: 80, unten: 67, hoehe: 34, z: 67 },
+            { bild: '../bilder/shop/regal-pflanzen.webp', x: 93, unten: 67.5, hoehe: 40, z: 68 },
+            { bild: '../bilder/shop/statue-frau.webp', x: 5.5, unten: 95, hoehe: 36, antippen: 'statueFrau', z: 95, gross: '../bilder/shop/statue-frau.webp' },
+            { bild: '../bilder/shop/statue-poseidon.webp', x: 15, unten: 96.5, hoehe: 40, antippen: 'statuePoseidon', z: 97, gross: '../bilder/shop/statue-poseidon.webp' }],
+    // jede Sache im Regal einzeln antippbar (k = Bild in bilder/shop/einzeln/, l/o/b/h = Lage im Zimmer in Prozent)
+    waren: [{ k: 'hortensie', l: 21.96, o: 51.93, b: 2.05, h: 4.01, z: 71 },
+            { k: 'rose', l: 26.12, o: 51.93, b: 1.78, h: 4.01, z: 71 },
+            { k: 'lavendel', l: 22.12, o: 56.3, b: 1.72, h: 3.75, z: 71 },
+            { k: 'hortensie', l: 26.06, o: 56.3, b: 1.9, h: 3.75, z: 71 },
+            { k: 'rose', l: 22.16, o: 60.42, b: 1.61, h: 3.64, z: 71 },
+            { k: 'lavendel', l: 26.18, o: 60.46, b: 1.66, h: 3.6, z: 71 },
+            { k: 'zwerg-giesskanne', l: 32.54, o: 51.93, b: 1.88, h: 4.01, z: 71 },
+            { k: 'zwergin-blumentopf', l: 36.6, o: 51.93, b: 1.84, h: 4.01, z: 71 },
+            { k: 'zwerg-gemuese', l: 32.54, o: 56.3, b: 1.86, h: 3.75, z: 71 },
+            { k: 'zwerg-giesskanne', l: 36.64, o: 56.3, b: 1.76, h: 3.75, z: 71 },
+            { k: 'zwergin-blumentopf', l: 32.64, o: 60.42, b: 1.66, h: 3.64, z: 71 },
+            { k: 'zwerg-gemuese', l: 36.62, o: 60.42, b: 1.8, h: 3.64, z: 71 },
+            { k: 'rosenbusch', l: 76.09, o: 35.96, b: 2.65, h: 5.53, z: 68 },
+            { k: 'wandelroeschen', l: 81.12, o: 35.96, b: 2.9, h: 5.53, z: 68 },
+            { k: 'flieder', l: 76.2, o: 41.97, b: 2.46, h: 5.29, z: 68 },
+            { k: 'rosenbusch', l: 81.28, o: 41.97, b: 2.54, h: 5.29, z: 68 },
+            { k: 'wandelroeschen', l: 76.12, o: 47.79, b: 2.62, h: 4.95, z: 68 },
+            { k: 'flieder', l: 81.39, o: 47.74, b: 2.32, h: 5.0, z: 68 },
+            { k: 'hortensie', l: 76.18, o: 53.23, b: 2.51, h: 4.95, z: 68 },
+            { k: 'lavendel', l: 81.42, o: 53.23, b: 2.27, h: 4.95, z: 68 },
+            { k: 'rosenbusch', l: 76.45, o: 58.66, b: 1.94, h: 4.03, z: 68 },
+            { k: 'flieder', l: 81.61, o: 58.66, b: 1.88, h: 4.03, z: 68 },
+            { k: 'monstera', l: 88.79, o: 30.61, b: 3.0, h: 5.94, z: 69 },
+            { k: 'hortensie-topf', l: 94.26, o: 30.61, b: 2.79, h: 5.94, z: 69 },
+            { k: 'bogenhanf', l: 89.43, o: 37.02, b: 1.72, h: 5.61, z: 69 },
+            { k: 'monstera', l: 94.23, o: 37.02, b: 2.84, h: 5.61, z: 69 },
+            { k: 'hortensie-topf', l: 89.09, o: 43.09, b: 2.44, h: 5.23, z: 69 },
+            { k: 'bogenhanf', l: 94.87, o: 43.09, b: 1.59, h: 5.23, z: 69 },
+            { k: 'monstera', l: 89.01, o: 48.8, b: 2.6, h: 5.14, z: 69 },
+            { k: 'hortensie-topf', l: 94.45, o: 48.8, b: 2.41, h: 5.14, z: 69 },
+            { k: 'bogenhanf', l: 89.56, o: 54.4, b: 1.46, h: 4.76, z: 69 },
+            { k: 'monstera', l: 94.47, o: 54.4, b: 2.39, h: 4.76, z: 69 },
+            { k: 'hortensie-topf', l: 89.41, o: 59.63, b: 1.78, h: 3.82, z: 69 },
+            { k: 'bogenhanf', l: 95.08, o: 59.63, b: 1.17, h: 3.82, z: 69 }],
+    rahmen: [[37, 20.8, 46.6, 37.7], [48.1, 20.8, 57.6, 37.7], [59.1, 18.7, 69.7, 29], [71.1, 18.7, 79.5, 29], [81.1, 18.7, 90, 29],
+             [58.3, 31.6, 64.3, 42.8], [65.3, 32, 71.3, 42.8], [72.3, 34.8, 78.3, 42.8], [79.3, 34.1, 85.3, 42.8], [86.3, 33.4, 92.3, 42.8]],
+  },
+  cafe: {
+    name: { de: 'Im Café Krümelchen', en: 'At the Crumbs Café', el: 'Στο Καφέ Ψιχουλάκι' },
+    boden: { o: 36, u: 97, l: 2, r: 98 }, kiki: [6, 12.8],
+    // vor der Kuchentheke ist ein freier Gang, in der Mitte zwischen den Tischen auch
+    moebel: [[19, 39.5, 44, 55], [56, 39.5, 81, 55], [14, 53, 44, 73], [56, 53, 86, 73], [7, 71, 44, 100], [56, 71, 93, 100], [0, 39.5, 13, 100], [94, 39.5, 100, 100], [81, 39.5, 94, 55], [86, 53, 94, 73], [13, 39.5, 19, 71]],
+    rahmen: [[77.1, 9.8, 87.4, 22.7], [89.1, 8, 96.8, 22.7], [76.8, 24.5, 83.3, 32.9], [84, 25.4, 90.5, 32.9], [91.4, 26.6, 97.9, 33.4]],
+  },
+  lolli: {
+    name: { de: 'Bei Joti', en: 'At Joti’s', el: 'Στου Τζότι' },
+    boden: { o: 61, u: 97, l: 2, r: 98 }, kiki: [8.7, 12.8],   // hinten nicht bis an die Wand (sonst schwebt sie bei Gitarre und Schrank)
+    // Schuhe, Zeitschrift und Kopfhörer am Boden: Kiki geht davor vorbei, nie darüber
+    moebel: [[23, 47, 37, 58], [56, 39, 100, 64], [64, 67, 100, 97], [0, 50, 24, 76], [33, 40, 50, 55], [41, 50, 100, 73]],
+    rahmen: [],
+    // Jotis Wand hat keine gemalten Rahmen: hier hängen echte Bilder (scharf, aus Teas Puzzle-Datei)
+    gehaengt: [[59.5, 19.5, 67.5, 33.7, 'familie'], [69, 19.5, 79, 33.7, 'laptop'], [80.5, 19.5, 88.5, 33.7, 'mick']],
+  },
+  erdbeer: {
+    name: { de: 'Mick und sein Papagei Rio', en: 'Mick and his parrot Rio', el: 'Ο Μικ και ο παπαγάλος του, ο Ρίο' },
+    // Kiki läuft frei durchs Zimmer, auch hinter dem Tisch; nicht auf Schuhe, Spielsachen und Bücher am Boden
+    boden: { o: 54, u: 97, l: 2, r: 98 }, kiki: [9, 12.8],
+    // Sofa, Schlagzeug, Fensterbank, Bücherregal, Tisch (mit Platz für Kikis Füße), Schuhe, Controller, Comic/Auto/Bücher
+    moebel: [[14, 36, 48, 60.5], [55.5, 34, 75, 57.5], [78, 44, 100, 67], [0, 40, 13, 61], [0, 66.5, 35.5, 100],
+             [9, 52, 19, 61.5], [22.5, 57.5, 30.5, 64.3], [30, 55, 51.5, 63.6], [73, 44, 78, 57],
+             [80, 66, 100, 100]],   // Blumenständer; hinter dem Papagei bleibt Kiki nicht hängen
+    vorne: { bild: '../bilder/zimmer-haeuser/erdbeer-tisch-vorne.webp', l: 0, o: 61.931, b: 33, h: 30.966, z: 68 },
+    // Schlagzeug: Kiki trommelt, die große Trommel wummert, Noten fliegen
+    schlagzeug: { flaeche: [55, 33, 20, 24], hin: [64, 61.5], trommel: [63.75, 49.6, 2.95] },
+    // Spielzeugauto: fährt eine Runde durchs Zimmer
+    auto: { bild: [42.188, 57.381, 5.688, 5.438], flicken: [41.812, 56.937, 6.438, 6.326] },
+    // Lichterkette über der Pinnwand: blinkt bunt
+    // Rio, der Papagei (neuer Avatar), auf seiner Stange vorne rechts (antippen: er wippt und plappert mit Herzchen)
+    sitzt: [{ bild: '../bilder/papagei-steht.webp', x: 90, unten: 96, hoehe: 38, papagei: true }],
+    lichterkette: { flaeche: [29, 13, 27.5, 8], von: [29.8, 16.4], bis: [55.6, 16.4], durchhang: 1.6, anzahl: 16 },
+    rahmen: [],
+    gehaengt: [[34.8, 18.5, 41.2, 30, 'mick'], [42, 18.5, 48.4, 30, 'skatepark'], [49.2, 18.5, 55.6, 30, 'weihnachtskekse']],   // drei Rahmen für drei Spiele
+  },
+  keks: {
+    name: { de: 'Bei Savas und Nala', en: 'At Savas and Nala’s', el: 'Στου Σάββα και της Νάλας' },
+    boden: { o: 64, u: 97, l: 2, r: 98 }, kiki: [9.8, 12.8],
+    // Tisch, Vorhang, Sofa-Vorderkante (da würde Kiki schweben) und Savas' Beine
+    moebel: [[88, 54, 100, 67], [0, 71, 28.5, 100], [0, 60, 5, 72], [17.5, 60, 47, 68.5], [35, 60, 46, 72]],
+    // Tisch mit Vase und Teekanne liegt vor Kiki, wenn sie dahinter zum Fenster läuft
+    vorne: { bild: '../bilder/zimmer-haeuser/keks-tisch-vorne.webp', l: 0, o: 51.942, b: 25, h: 40.955, z: 71 },
+    // Savas sitzt auf dem blauen Sofa, Nala liegt in ihrem Körbchen rechts
+    sitzt: [{ bild: '../bilder/savas-sitzt.webp', x: 40, unten: 68.5, hoehe: 32 },
+            { bild: '../bilder/nala.webp', x: 93.8, unten: 63.5, hoehe: 12 }],
+    // die roten Lollis draußen vor dem Fenster drehen sich beim Antippen ([x, y, Radius] in Prozent)
+    fensterLollis: [[16.19, 32.5, 1.56], [19.09, 28.5, 1.63], [20.5, 34, 1.41]], fensterStelle: [16.5, 66.5],
+    // Zitronenbaum rechts antippen: Savas Zitronen startet ([links, oben, Breite, Höhe] in Prozent)
+    spielStelle: { flaeche: [89, 27, 11, 22], spiel: '../obstbaum/', aria: 'zitronenbaum' },
+    // Blumenstrauß in der Vase am Tisch: antippen, dann krabbelt ein Marienkäfer hoch und fliegt davon
+    vase: { flaeche: [2, 52, 13, 13], von: [8.5, 61], nach: [9.2, 54.5] },
+    rahmen: [[34.7, 17.2, 46.3, 37.8], [48.1, 17.4, 58.9, 31.4], [60.4, 15.1, 70.3, 32.3], [71.9, 17.9, 81.5, 29.7],
+             [47.7, 34.6, 53.7, 45.8], [54.6, 35.2, 60.6, 45.8], [61.4, 37.3, 67.4, 45.8], [68.4, 37, 74.4, 45.8], [75.3, 34.8, 81.3, 45.8], [82.2, 34.8, 88.2, 45.8]],
+  },
+  regenbogen: {
+    name: { de: 'Im Gästehaus', en: 'In the Guest House', el: 'Στον Ξενώνα' },
+    boden: { o: 70, u: 97, l: 2, r: 98 }, kiki: [10, 12.8],
+    moebel: [[45, 44, 90.5, 66]],
+    rahmen: [[42.1, 17.2, 51.1, 32.9], [52.3, 18.1, 61.3, 31.6], [62.6, 18.1, 71.6, 31.6], [72.9, 18.1, 81.9, 31.6],
+             [47.5, 35.5, 53.3, 45.8], [54.5, 35.5, 60.3, 45.8], [61.4, 35.5, 67.2, 45.8], [68.4, 35.5, 74.2, 45.8], [75.4, 35.5, 81.2, 45.8], [82.4, 35.5, 88.2, 45.8]],
+  },
+};
+// Überraschungsbilder: welche scharfen Familienbilder in welchem Haus als Puzzle auftauchen können
+const PUZZLEBILDER = {
+  schoko: ['tea-percy', 'winterabend', 'laptop', 'eislaufen', 'familie', 'weihnachtskekse', 'gruppe', 'kuscheln', 'mick', 'erdbeerfest'],
+  villa: ['portrait', 'kuscheln', 'tante-joanna', 'erdbeerfest', 'gruppe', 'savas-nala', 'weihnachtskekse', 'eislaufen', 'laptop', 'winterabend', 'mond'],
+  flieder: ['jojo', 'tennis', 'eislaufen', 'naehen', 'erdbeerfest', 'fahrrad', 'gruppe', 'winterabend', 'laptop'],
+  cafe: ['erdbeerfest', 'savas-nala', 'weihnachtskekse', 'gruppe', 'laptop'],
+  lolli: ['familie', 'laptop', 'mick'],
+  erdbeer: ['mick', 'laptop', 'weihnachtskekse', 'tea-percy', 'familie'],
+  keks: ['savas-nala', 'erdbeerfest', 'kuscheln', 'winterabend', 'tante-joanna', 'gruppe', 'eislaufen', 'laptop', 'mond'],
+  regenbogen: ['erdbeerfest', 'fahrrad', 'winterabend', 'tennis', 'savas-nala', 'gruppe', 'naehen', 'jojo', 'eislaufen'],
+};
+const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const SEITE = 1600 / 901; // Breite durch Höhe des Bildes
+
+const hausId = ZIMMER[location.hash.slice(1)] ? location.hash.slice(1) : 'schoko';
+const Z = ZIMMER[hausId];
+// Diese Zimmer gibt es auch leer (ohne gemalte Rahmen, aus Teas Puzzle-Datei):
+// dort hängen an denselben Stellen echte Rahmen mit den scharfen Originalbildern
+const LEERES_ZIMMER = ['schoko', 'villa', 'flieder', 'cafe', 'keks', 'regenbogen'].includes(hausId);
+if (LEERES_ZIMMER) {
+  const ALLE = ['familie', 'gruppe', 'laptop', 'winterabend', 'erdbeerfest', 'savas-nala', 'kuscheln', 'tante-joanna', 'portrait', 'mond',
+                'weihnachtskekse', 'eislaufen', 'tea-percy', 'mick', 'fahrrad', 'jojo', 'tennis', 'naehen'];
+  const reihe = [...PUZZLEBILDER[hausId], ...ALLE.filter((b) => !PUZZLEBILDER[hausId].includes(b))];
+  Z.rahmen = Z.rahmen.map((r, i) => [r[0], r[1], r[2], r[3], reihe[i % reihe.length]]);
+}
+(Z.gehaengt || []).forEach((g) => Z.rahmen.push(g));
+
+// ---------- Sprache ----------
+const KARTE = { de: 'Zur Karte', en: 'To the map', el: 'Στον χάρτη' };
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+function texteSetzen() {
+  // Unsichtbare Beschriftungen (für Vorlese-Programme) auch in der gewählten Sprache
+  const BESCHRIFTUNG = {
+    de: { 'monstera': 'Monstera im Topf', 'hortensie-topf': 'Hortensie im Topf', 'bogenhanf': 'Bogenhanf im Topf', 'zwerg-giesskanne': 'Gartenzwerg mit Gießkanne', 'zwergin-blumentopf': 'Gartenzwergin mit Blumentopf', 'zwerg-gemuese': 'Gartenzwerg mit Gemüsekorb', 'hortensie': 'Hortensie', 'rose': 'Rose', 'lavendel': 'Lavendel', 'rosenbusch': 'Rosenbusch', 'wandelroeschen': 'Wandelröschen', 'flieder': 'Flieder', regalPflanzen: 'Regal mit Topfpflanzen', regalZwerge: 'Regal mit Gartenzwergen', regalBlumen: 'Regal mit Blumen', regalBuesche: 'Regal mit Blütenbüschen', statueFrau: 'Statue einer Frau mit Zweig', statuePoseidon: 'Statue des Poseidon', schokobrunnen: 'Schokobrunnen mit Obstspießen', ballons: 'Ballonstrauß', aquarium: 'Aquarium mit Kampffischen', percy: 'Percy im Körbchen', drehbonbon: 'Bonbon über dem Kamin', papagei: 'Rio, der Papagei', schlagzeug: 'Schlagzeug', auto: 'Spielzeugauto', lichterkette: 'Lichterkette', blumen: 'Blumenstrauß mit Schmetterling', vase: 'Blumenstrauß', fensterLollis: 'Lollis vor dem Fenster', sprache: 'Sprache', karte: 'Zur Karte', garten: 'In den Garten', bild: 'Bild', zu: 'Schließen', bonbons: 'Bonbonglas', schokorad: 'Schokorad', zitronenbaum: 'Zitronenbaum: Savas Zitronen', welt: 'Kikis Kekswelt' },
+    en: { 'monstera': 'Potted monstera', 'hortensie-topf': 'Potted hydrangea', 'bogenhanf': 'Potted snake plant', 'zwerg-giesskanne': 'Garden gnome with watering can', 'zwergin-blumentopf': 'Gnome girl with flower pot', 'zwerg-gemuese': 'Garden gnome with vegetable basket', 'hortensie': 'Hydrangea', 'rose': 'Rose', 'lavendel': 'Lavender', 'rosenbusch': 'Rose bush', 'wandelroeschen': 'Lantana', 'flieder': 'Lilac', regalPflanzen: 'Shelf with potted plants', regalZwerge: 'Shelf with garden gnomes', regalBlumen: 'Shelf with flowers', regalBuesche: 'Shelf with flowering shrubs', statueFrau: 'Statue of a woman with a branch', statuePoseidon: 'Statue of Poseidon', schokobrunnen: 'Chocolate fountain with fruit skewers', ballons: 'Bunch of balloons', aquarium: 'Aquarium with betta fish', percy: 'Percy in his basket', drehbonbon: 'Sweet above the fireplace', papagei: 'Rio the parrot', schlagzeug: 'Drum kit', auto: 'Toy car', lichterkette: 'Fairy lights', blumen: 'Flowers with a butterfly', vase: 'Bunch of flowers', fensterLollis: 'Lollipops outside the window', sprache: 'Language', karte: 'To the map', garten: 'To the garden', bild: 'Picture', zu: 'Close', bonbons: 'Candy jar', schokorad: 'Chocolate wheel', zitronenbaum: 'Lemon tree: Savas\' fruit tree game', welt: "Kiki's Cookie World" },
+    el: { 'monstera': 'Μονστέρα σε γλάστρα', 'hortensie-topf': 'Ορτανσία σε γλάστρα', 'bogenhanf': 'Σανσεβιέρια σε γλάστρα', 'zwerg-giesskanne': 'Νάνος κήπου με ποτιστήρι', 'zwergin-blumentopf': 'Νάνα κήπου με γλάστρα', 'zwerg-gemuese': 'Νάνος κήπου με καλάθι λαχανικά', 'hortensie': 'Ορτανσία', 'rose': 'Τριαντάφυλλο', 'lavendel': 'Λεβάντα', 'rosenbusch': 'Τριανταφυλλιά', 'wandelroeschen': 'Λαντάνα', 'flieder': 'Πασχαλιά', regalPflanzen: 'Ράφι με φυτά σε γλάστρες', regalZwerge: 'Ράφι με νάνους κήπου', regalBlumen: 'Ράφι με λουλούδια', regalBuesche: 'Ράφι με ανθισμένους θάμνους', statueFrau: 'Άγαλμα γυναίκας με κλαδί', statuePoseidon: 'Άγαλμα του Ποσειδώνα', schokobrunnen: 'Σιντριβάνι σοκολάτας με φρουτοσούβλακα', ballons: 'Μπουκέτο από μπαλόνια', aquarium: 'Ενυδρείο με ψάρια μονομάχους', percy: 'Ο Πέρσι στο καλάθι του', drehbonbon: 'Καραμέλα πάνω από το τζάκι', papagei: 'Ο παπαγάλος Ρίο', schlagzeug: 'Ντραμς', auto: 'Αυτοκινητάκι', lichterkette: 'Φωτάκια', blumen: 'Λουλούδια με πεταλούδα', vase: 'Ανθοδέσμη', fensterLollis: 'Γλειφιτζούρια έξω από το παράθυρο', sprache: 'Γλώσσα', karte: 'Στον χάρτη', garten: 'Στον κήπο', bild: 'Εικόνα', zu: 'Κλείσιμο', bonbons: 'Βάζο με καραμέλες', schokorad: 'Σοκολατένια ρόδα', zitronenbaum: 'Λεμονιά: το παιχνίδι με τη φρουτοπιά του Σάββα', welt: 'Ο κόσμος των μπισκότων της Κίκι' },
+  }[sprache];
+  document.querySelectorAll('[data-aria]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG[e.dataset.aria]));
+  document.querySelectorAll('[data-aria-nr]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG.bild + ' ' + e.dataset.ariaNr));
+  document.documentElement.lang = sprache;
+  document.title = Z.name[sprache] + ' · ' + BESCHRIFTUNG.welt;
+  document.getElementById('titel').textContent = Z.name[sprache];
+  document.getElementById('karte').textContent = KARTE[sprache];
+  document.getElementById('raum').alt = Z.name[sprache];
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+}
+document.querySelector('.sprache').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]');
+  if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+
+// ---------- Aufbau ----------
+const zimmer = document.getElementById('zimmer');
+const kiki = document.getElementById('kiki');
+const matte = document.getElementById('matte');
+document.getElementById('raum').src = `../bilder/zimmer-haeuser/${Z.raumbild || hausId}${LEERES_ZIMMER ? '-leer' : ''}.webp`;
+// Häuser mit eigenem Garten: die Fußmatte führt in den Garten (Kiki steht dann vor der Haustür)
+// Rote Lollis vor dem Fenster: antippen, dann drehen sie sich und glitzern
+if (Z.fensterLollis) {
+  const koepfe = Z.fensterLollis.map(([x, y, r], i) => {
+    const el = document.createElement('div');
+    el.className = 'fensterlolli';
+    Object.assign(el.style, { left: x + '%', top: y + '%', width: (r * 2) + '%' });
+    el.innerHTML = `<img src="../bilder/zimmer-haeuser/${hausId}-lolli-${i + 1}.webp" alt="">`;
+    el.firstElementChild.onerror = () => el.remove();
+    zimmer.insertBefore(el, kiki);
+    return el;
+  });
+  const xs = Z.fensterLollis.map((l) => l[0]), ys = Z.fensterLollis.map((l) => l[1]);
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = 'fensterLollis';
+  Object.assign(knopf.style, { left: (Math.min(...xs) - 2.5) + '%', top: (Math.min(...ys) - 3.5) + '%',
+                               width: (Math.max(...xs) - Math.min(...xs) + 5) + '%', height: (Math.max(...ys) - Math.min(...ys) + 7) + '%' });
+  knopf.addEventListener('click', () => {
+    if (koepfe.some((el) => el.getAnimations().length) || laeuft) return;
+    // Kiki läuft erst ans Fenster (zwischen Tisch und Savas), dann drehen sich die Lollis
+    if (Z.fensterStelle) gehen(Z.fensterStelle, lollisDrehen); else lollisDrehen();
+  });
+  function lollisDrehen() {
+    koepfe.forEach((el, i) => el.animate([{ transform: 'translate(-50%, -50%) rotate(0)' }, { transform: `translate(-50%, -50%) rotate(${i % 2 ? -720 : 720}deg)` }],
+                                         { duration: 2400, delay: i * 120, easing: 'ease-in-out' }));
+    for (let n = 0; n < 8; n++) {
+      const [x, y] = Z.fensterLollis[n % 3];
+      const f = document.createElement('div'); f.className = 'fensterfunke';
+      f.style.left = (x + (Math.random() - .5) * 4) + '%'; f.style.top = (y + (Math.random() - .5) * 6) + '%';
+      zimmer.appendChild(f);
+      const v = Math.random() * 2000;
+      f.animate([{ transform: 'translate(-50%, -50%) scale(0) rotate(0)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.2) rotate(45deg)', opacity: 1, offset: .5 },
+                 { transform: 'translate(-50%, -50%) scale(0) rotate(90deg)', opacity: 0 }], { duration: 700, delay: v, fill: 'both' });
+      setTimeout(() => f.remove(), v + 750);
+    }
+  }
+  zimmer.insertBefore(knopf, kiki);
+}
+
+// Marienkäfer im Blumenstrauß
+if (Z.vase) {
+  const V = Z.vase;
+  const KAEFER = '<svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="4" fill="#222"/><circle cx="10.4" cy="4.6" r=".9" fill="#fff"/><circle cx="13.6" cy="4.6" r=".9" fill="#fff"/>'
+    + '<g class="deckfl"><path d="M12 6 A8.5 8.8 0 0 0 12 22.8 Z" fill="#e5383b" stroke="#222" stroke-width="1"/><circle cx="8" cy="11" r="1.8" fill="#222"/><circle cx="7.5" cy="17" r="1.6" fill="#222"/></g>'
+    + '<g class="deckfr"><path d="M12 6 A8.5 8.8 0 0 1 12 22.8 Z" fill="#e5383b" stroke="#222" stroke-width="1"/><circle cx="16" cy="11" r="1.8" fill="#222"/><circle cx="16.5" cy="17" r="1.6" fill="#222"/></g>'
+    + '<ellipse cx="9" cy="9" rx="2" ry="1" fill="#fff" opacity=".45"/></svg>';
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = 'vase';
+  const [l, o, w, h] = V.flaeche;
+  Object.assign(knopf.style, { left: l + '%', top: o + '%', width: w + '%', height: h + '%' });
+  let unterwegs = false;
+  knopf.addEventListener('click', () => {
+    if (unterwegs) return;
+    unterwegs = true;
+    const k = document.createElement('div');
+    k.className = 'kaefer'; k.innerHTML = KAEFER;
+    zimmer.appendChild(k);
+    const [x0, y0] = V.von, [x1, y1] = V.nach;
+    // hochkrabbeln (etwas hin und her), kurz sitzen, Flügel auf, davonfliegen
+    k.animate([{ left: x0 + '%', top: y0 + '%', transform: 'translate(-50%, -50%) rotate(0) scale(.4)', opacity: 0 },
+               { left: x0 + '%', top: (y0 - .5) + '%', transform: 'translate(-50%, -50%) rotate(-10deg) scale(1)', opacity: 1, offset: .08 },
+               { left: (x0 + 1.2) + '%', top: (y0 - 2.5) + '%', transform: 'translate(-50%, -50%) rotate(20deg)', offset: .25 },
+               { left: (x0 - .3) + '%', top: (y0 - 4.5) + '%', transform: 'translate(-50%, -50%) rotate(-15deg)', offset: .42 },
+               { left: x1 + '%', top: y1 + '%', transform: 'translate(-50%, -50%) rotate(0)', offset: .55 },
+               { left: x1 + '%', top: y1 + '%', transform: 'translate(-50%, -50%) rotate(0) scale(1.1)', offset: .68 },
+               { left: (x1 + 14) + '%', top: (y1 - 30) + '%', transform: 'translate(-50%, -50%) rotate(30deg) scale(.8)', opacity: 0 }],
+              { duration: 7000, easing: "ease-in-out", fill: "forwards" });
+    // Flügel klappen auf, bevor er losfliegt
+    setTimeout(() => {
+      k.querySelector('.deckfl').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-35deg)' }], { duration: 300, fill: 'forwards' });
+      k.querySelector('.deckfr').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(35deg)' }], { duration: 300, fill: 'forwards' });
+    }, 7000 * .64);
+    setTimeout(() => { k.remove(); unterwegs = false; }, 7050);
+  });
+  zimmer.insertBefore(knopf, kiki);
+}
+
+// Dinge, die vor Kiki liegen, wenn sie dahinter steht (ausgeschnitten aus dem Zimmerbild)
+[].concat(Z.vorne || []).forEach((V) => {
+  const v = document.createElement('img');
+  v.className = 'vorne'; v.src = V.bild; v.alt = '';
+  Object.assign(v.style, { left: V.l + '%', top: V.o + '%', width: V.b + '%', height: V.h + '%', zIndex: V.z });
+  zimmer.appendChild(v);
+});
+
+const angekommen = [];   // wird aufgerufen, wenn Kiki irgendwo stehen bleibt
+// Schmetterling in den Blumen: fliegt los, wenn Kiki an den Tisch kommt
+if (Z.falter) {
+  const F = Z.falter, [f1, f2] = F.farben;
+  const s = document.createElement('div');
+  s.className = 'falter';
+  s.innerHTML = `<svg viewBox="0 0 30 24"><g class="fl"><path d="M15 12 C9 0 0 2 2 9 C3 13 9 13 15 12Z" fill="${f1}" stroke="#fff" stroke-width=".8"/>`
+    + `<path d="M15 12 C10 14 3 16 5 21 C7 24 12 19 15 12Z" fill="${f2}" stroke="#fff" stroke-width=".8"/>`
+    + `<path d="M15 12 C21 0 30 2 28 9 C27 13 21 13 15 12Z" fill="${f1}" stroke="#fff" stroke-width=".8"/>`
+    + `<path d="M15 12 C20 14 27 16 25 21 C23 24 18 19 15 12Z" fill="${f2}" stroke="#fff" stroke-width=".8"/></g>`
+    + '<ellipse cx="15" cy="12" rx="1.2" ry="5" fill="#4a2c6b"/><path d="M14.5 7.5 Q12 3 11 3 M15.5 7.5 Q18 3 19 3" stroke="#4a2c6b" stroke-width=".8" fill="none"/></svg>';
+  const [sx, sy] = F.sitz;
+  Object.assign(s.style, { left: sx + '%', top: sy + '%' });
+  zimmer.appendChild(s);
+  const fluegel = s.querySelector('.fl');
+  // in Ruhe: Flügel langsam auf und zu
+  let ruhe = fluegel.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(.55)' }, { transform: 'scaleX(1)' }], { duration: 2200, iterations: Infinity });
+  let fliegt = false;
+  function losfliegen() {
+    if (fliegt) return;
+    fliegt = true;
+    ruhe.cancel();
+    const flattern = fluegel.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(.2)' }, { transform: 'scaleX(1)' }], { duration: 240, iterations: Infinity });
+    // hoch in die Luft, eine Runde durchs Zimmer, dann zurück in die Rosen
+    const bahn = [[sx, sy], [sx + 3, sy - 10], [sx + 10, sy - 22], [sx + 20, sy - 30], [sx + 30, sy - 24], [sx + 26, sy - 12], [sx + 16, sy - 16], [sx + 6, sy - 8], [sx, sy]];
+    s.animate(bahn.map(([x, y], k) => ({ left: x + '%', top: y + '%', transform: `translate(-50%, -50%) rotate(${k === 0 || k === bahn.length - 1 ? 0 : (k % 2 ? 14 : -14)}deg) scale(${k === 0 || k === bahn.length - 1 ? 1 : 1.25})` })),
+              { duration: 7000, easing: 'ease-in-out' });
+    setTimeout(() => {
+      flattern.cancel();
+      ruhe = fluegel.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(.55)' }, { transform: 'scaleX(1)' }], { duration: 2200, iterations: Infinity });
+      fliegt = false;
+    }, 7000);
+  }
+  const [nl, no, nr, nu] = F.naehe;
+  angekommen.push(() => { if (pos.x > nl && pos.x < nr && pos.y > no && pos.y < nu) losfliegen(); });
+  // Rosen antippen: Kiki geht an den Tisch, dann fliegt er los
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = 'blumen';
+  const [l, o, w, h] = F.flaeche;
+  Object.assign(knopf.style, { left: l + '%', top: o + '%', width: w + '%', height: h + '%', zIndex: 73 });
+  knopf.addEventListener('click', (e) => { e.stopPropagation(); if (!laeuft) gehen(F.hin); });
+  zimmer.appendChild(knopf);
+}
+
+// Unsichtbare Tippfläche (ohne Schrift, Beschriftung DE/EN/EL über data-aria)
+function tippflaeche(name, [l, o, w, h], z, klick) {
+  const k = document.createElement('button');
+  k.className = 'fensterknopf'; k.dataset.aria = name;
+  Object.assign(k.style, { left: l + '%', top: o + '%', width: w + '%', height: h + '%', zIndex: z });
+  k.addEventListener('click', (e) => { e.stopPropagation(); klick(); });
+  zimmer.appendChild(k);
+  return k;
+}
+function sternchen(x, y, farbe) {
+  const f = document.createElement('div'); f.className = 'fensterfunke';
+  Object.assign(f.style, { left: x + '%', top: y + '%' });
+  if (farbe) f.style.background = `radial-gradient(circle, #fff 0 25%, ${farbe} 70%)`;
+  zimmer.appendChild(f);
+  f.animate([{ transform: 'translate(-50%, -50%) scale(0) rotate(0)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.3) rotate(45deg)', opacity: 1, offset: .5 },
+             { transform: 'translate(-50%, -50%) scale(0) rotate(90deg)', opacity: 0 }], { duration: 700, fill: 'both' });
+  setTimeout(() => f.remove(), 750);
+}
+
+// Schlagzeug: Kiki geht hin, die große Trommel wummert, bunte Noten fliegen hoch
+if (Z.schlagzeug) {
+  const S = Z.schlagzeug, [tx, ty, tr] = S.trommel;
+  const tr1 = document.createElement('img');
+  tr1.className = 'trommel'; tr1.src = `../bilder/zimmer-haeuser/${hausId}-trommel.webp`; tr1.alt = '';
+  Object.assign(tr1.style, { left: tx + '%', top: ty + '%', width: (tr * 2) + '%' });
+  tr1.onerror = () => tr1.remove();
+  zimmer.appendChild(tr1);
+  const NOTE = (f) => `<svg viewBox="0 0 20 24"><path d="M7 3 L17 1 V16" stroke="${f}" stroke-width="2.4" fill="none"/><ellipse cx="13.5" cy="17" rx="4" ry="3" fill="${f}"/><path d="M7 3 V19" stroke="${f}" stroke-width="2.4"/><ellipse cx="3.8" cy="19.5" rx="4" ry="3" fill="${f}"/></svg>`;
+  let spielt = false;
+  function trommeln() {
+    if (spielt) return;
+    spielt = true;
+    kiki.classList.remove('links');
+    for (let n = 0; n < 6; n++) setTimeout(() => {
+      tr1.animate([{ transform: 'translate(-50%, -50%) scale(1)' }, { transform: 'translate(-50%, -50%) scale(1.07)' }, { transform: 'translate(-50%, -50%) scale(1)' }], { duration: 220 });
+      kiki.animate([{ transform: 'translate(-50%, -97%) translateY(0)' }, { transform: 'translate(-50%, -97%) translateY(-2%)' }, { transform: 'translate(-50%, -97%) translateY(0)' }], { duration: 220 });
+      const f = ['#ff4d6d', '#7b2cbf', '#2a9df4', '#ffb703', '#2ec4b6'][n % 5];
+      const no = document.createElement('div'); no.className = 'note'; no.innerHTML = NOTE(f);
+      const sx = tx + (n % 2 ? 4 : -4);
+      no.style.left = sx + '%'; no.style.top = (ty - 6) + '%';
+      zimmer.appendChild(no);
+      no.animate([{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: .2 },
+                  { transform: `translate(${n % 2 ? 60 : -160}%, -420%) scale(1) rotate(${n % 2 ? 20 : -20}deg)`, opacity: 0 }], { duration: 1800, easing: 'ease-out', fill: 'both' });
+      setTimeout(() => no.remove(), 1850);
+      // Becken glitzern
+      sternchen(n % 2 ? 68.5 : 59.5, n % 2 ? 35 : 37.5, '#ffe066');
+    }, n * 320);
+    setTimeout(() => { spielt = false; }, 6 * 320 + 400);
+  }
+  tippflaeche('schlagzeug', S.flaeche, 3, () => { if (!laeuft) gehen(S.hin, trommeln); });
+}
+
+// Spielzeugauto: fährt eine Runde durchs Zimmer und parkt wieder
+if (Z.auto) {
+  const [al, ao, ab, ah] = Z.auto.bild, [fl, fo, fb, fh] = Z.auto.flicken;
+  const flicken = document.createElement('img');
+  flicken.className = 'vorne'; flicken.src = `../bilder/zimmer-haeuser/${hausId}-auto-flicken.webp`; flicken.alt = '';
+  Object.assign(flicken.style, { left: fl + '%', top: fo + '%', width: fb + '%', height: fh + '%', zIndex: 1, opacity: 0 });
+  zimmer.appendChild(flicken);
+  const auto = document.createElement('img');
+  auto.className = 'auto'; auto.src = `../bilder/zimmer-haeuser/${hausId}-auto.webp`; auto.alt = '';
+  const ax = al + ab / 2, ay = ao + ah / 2;
+  Object.assign(auto.style, { left: ax + '%', top: ay + '%', width: ab + '%', zIndex: Math.round(ao + ah) });
+  zimmer.appendChild(auto);
+  let faehrt = false;
+  tippflaeche('auto', [al - 1, ao - 1.5, ab + 2, ah + 3], 64, () => {
+    if (faehrt) return;
+    faehrt = true;
+    flicken.style.opacity = 1;
+    // Runde: nach rechts, nach vorne, nach links (umgedreht), zurück
+    const B = [[ax, ay, 1], [ax + 14, ay + 4, 1], [ax + 26, ay + 14, 1], [ax + 22, ay + 26, -1], [ax + 6, ay + 28, -1], [ax - 2, ay + 18, -1], [ax + 2, ay + 6, 1], [ax, ay, 1]];
+    auto.animate(B.map(([x, y, d]) => ({ left: x + '%', top: y + '%', transform: `translate(-50%, -50%) scaleX(${d}) scale(${1 + (y - ay) / 60})` })),
+                 { duration: 5200, easing: 'ease-in-out' });
+    for (let n = 0; n < 8; n++) setTimeout(() => {
+      const r = auto.getBoundingClientRect(), z = zimmer.getBoundingClientRect();
+      sternchen((r.left + r.width / 2 - z.left) / z.width * 100, (r.bottom - z.top) / z.height * 100, '#ffd6e0');
+    }, 300 + n * 600);
+    setTimeout(() => { flicken.style.opacity = 0; faehrt = false; }, 5250);
+  });
+}
+
+// Lichterkette: die Lämpchen blinken bunt
+if (Z.lichterkette) {
+  const L = Z.lichterkette, punkte = [];
+  for (let n = 0; n < L.anzahl; n++) {
+    const f = n / (L.anzahl - 1);
+    punkte.push([L.von[0] + (L.bis[0] - L.von[0]) * f, L.von[1] + (L.bis[1] - L.von[1]) * f + Math.sin(f * Math.PI) * L.durchhang]);
+  }
+  let blinkt = false;
+  tippflaeche('lichterkette', L.flaeche, 3, () => {
+    if (blinkt) return;
+    blinkt = true;
+    const FARBEN = ['#ff4d6d', '#ffd23f', '#2ec4b6', '#7b2cbf', '#2a9df4', '#ff8fc0'];
+    for (let runde = 0; runde < 3; runde++) punkte.forEach(([x, y], n) => setTimeout(() => {
+      const g = document.createElement('div'); g.className = 'birne';
+      Object.assign(g.style, { left: x + '%', top: y + '%', background: `radial-gradient(circle, #fff 0 20%, ${FARBEN[(n + runde) % FARBEN.length]} 45%, transparent 72%)` });
+      zimmer.appendChild(g);
+      g.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.2)', offset: .4 }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.8)' }], { duration: 900, fill: 'both' });
+      setTimeout(() => g.remove(), 950);
+    }, runde * 1100 + n * 60));
+    setTimeout(() => { blinkt = false; }, 3 * 1100 + 1000);
+  });
+}
+
+// Aquarium: Fische schweben, Luftblasen steigen (alles ohne Schrift)
+if (Z.aquarium) {
+  const A = Z.aquarium;
+  const box = document.createElement('div'); box.className = 'aquarium';
+  const hoeheProzent = A.breite / A.verhaeltnis * (zimmer.clientWidth / zimmer.clientHeight || 16 / 9);
+  Object.assign(box.style, { left: (A.x - A.breite / 2) + '%', width: A.breite + '%', bottom: (100 - A.unten) + '%', aspectRatio: String(A.verhaeltnis), zIndex: Math.round(A.unten) });
+  box.innerHTML = `<img src="${A.bild}" alt="">`;
+  const fische = A.fische.map(([bild, l, o, b, h, richtung], k) => {
+    const f = document.createElement('img'); f.src = bild; f.alt = ''; f.className = 'aqfisch';
+    Object.assign(f.style, { left: l + '%', top: o + '%', width: b + '%', height: h + '%' });
+    box.appendChild(f);
+    f.animate([{ transform: 'translate(0, 0) rotate(0)' }, { transform: `translate(${richtung * 3}%, -4%) rotate(${richtung * 2}deg)` },
+               { transform: `translate(${-richtung * 2}%, 3%) rotate(${-richtung * 1.5}deg)` }, { transform: 'translate(0, 0) rotate(0)' }],
+              { duration: 5200 + k * 900, iterations: Infinity, easing: 'ease-in-out' });
+    return f;
+  });
+  zimmer.appendChild(box);
+  // Luftblasen steigen immer wieder auf
+  function blase() {
+    const [wl, wo, wb, wh] = A.wasser[Math.floor(Math.random() * A.wasser.length)];
+    const b = document.createElement('div'); b.className = 'aqblase';
+    const x = wl + Math.random() * wb, gr = .8 + Math.random() * 1.4;
+    Object.assign(b.style, { left: x + '%', top: (wo + wh) + '%', width: gr + '%' });
+    box.appendChild(b);
+    b.animate([{ transform: 'translate(-50%, 0)', opacity: 0 }, { opacity: .9, offset: .15 }, { transform: `translate(${(Math.random() - .5) * 200}%, -${wh * 9}%)`, opacity: 0 }],
+              { duration: 2600 + Math.random() * 1500, easing: 'ease-in' });
+    setTimeout(() => b.remove(), 4200);
+  }
+  setInterval(blase, 450);
+  tippflaeche('aquarium', [A.x - A.breite / 2, A.unten - hoeheProzent, A.breite, hoeheProzent], Math.round(A.unten) + 1, () => {
+    if (fische[0].dataset.schwimmt) return;
+    fische.forEach((f, k) => {
+      f.dataset.schwimmt = 1;
+      const r = A.fische[k][5];
+      f.animate([{ transform: 'translate(0, 0)' }, { transform: `translate(${r * 10}%, -2%) scaleX(${-1})`, offset: .4 }, { transform: `translate(${r * 10}%, -2%) scaleX(${-1})`, offset: .6 }, { transform: 'translate(0, 0)' }],
+                { duration: 2600, easing: 'ease-in-out', composite: 'add' });
+      setTimeout(() => { delete f.dataset.schwimmt; }, 2650);
+    });
+    for (let n = 0; n < 5; n++) setTimeout(() => {
+      const h = document.createElement('div'); h.className = 'note';
+      h.innerHTML = '<svg viewBox="0 0 20 18"><path d="M10 17 C-6 7 3 -3 10 4 C17 -3 26 7 10 17Z" fill="' + ['#ff4d6d', '#2a9df4', '#ff8fc0', '#7b2cbf', '#ffd23f'][n] + '" stroke="#fff" stroke-width="1"/></svg>';
+      h.style.left = (A.x - 3 + n * 1.5) + '%'; h.style.top = (A.unten - hoeheProzent * .7) + '%';
+      zimmer.appendChild(h);
+      h.animate([{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'translate(-50%, -420%) scale(1.1)', opacity: 0 }], { duration: 1600, fill: 'both' });
+      setTimeout(() => h.remove(), 1650);
+    }, 900 + n * 200);
+    for (let n = 0; n < 8; n++) setTimeout(blase, n * 80);
+  });
+}
+
+// Bonbon an der Wand dreht sich beim Antippen
+if (Z.drehbonbon) {
+  const [bx, by] = Z.drehbonbon.mitte, bb = Z.drehbonbon.breite;
+  const bon = document.createElement('img');
+  bon.className = 'trommel'; bon.src = `../bilder/zimmer-haeuser/${hausId}-bonbon.webp`; bon.alt = '';
+  Object.assign(bon.style, { left: bx + '%', top: by + '%', width: bb + '%' });
+  zimmer.appendChild(bon);
+  tippflaeche('drehbonbon', [bx - bb / 2 - .5, by - bb * 0.89 - .5, bb + 1, bb * 1.78 + 1], 3, () => {
+    if (bon.getAnimations().length) return;
+    bon.animate([{ transform: 'translate(-50%, -50%) rotate(0)' }, { transform: 'translate(-50%, -50%) rotate(1080deg)' }], { duration: 2200, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+    for (let n = 0; n < 6; n++) setTimeout(() => {
+      const w = n * 60 * Math.PI / 180;
+      sternchen(bx + Math.cos(w) * bb * .75, by + Math.sin(w) * bb * 1.33, n % 2 ? '#ff4d6d' : '#ffffff');
+    }, 200 + n * 250);
+  });
+}
+
+// Wer im Zimmer sitzt (nur Bild, ohne Schrift)
+(Z.sitzt || []).forEach((f) => {
+  const b = document.createElement('img');
+  b.className = 'sitzt'; b.src = f.bild; b.alt = '';
+  b.style.left = f.x + '%'; b.style.bottom = (100 - f.unten) + '%'; b.style.height = f.hoehe + '%'; b.style.width = 'auto';
+  zimmer.insertBefore(b, kiki);
+  if (f.z) b.style.zIndex = f.z;
+  if (f.papagei || f.antippen) {
+    // antippen = wippen, Herzchen (Papagei vorne im Bild liegt vor Kiki)
+    b.style.zIndex = f.z || 99; b.style.transformOrigin = '50% 100%';
+    const knopf = document.createElement('button');
+    knopf.className = 'fensterknopf'; knopf.dataset.aria = f.antippen || 'papagei';
+    Object.assign(knopf.style, { left: (f.x - 6) + '%', top: (f.unten - f.hoehe) + '%', width: '12%', height: (f.hoehe * .55) + '%', zIndex: 100 });
+    knopf.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (f.gross) { sacheZeigen(f.gross); return; } // Shop: gleich groß zeigen, ohne Herzchen
+      if (b.getAnimations().length) return;
+      b.animate([{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-4deg)' }, { transform: 'translateX(-50%) rotate(3deg)' },
+                 { transform: 'translateX(-50%) rotate(-2deg)' }, { transform: 'translateX(-50%) rotate(0)' }], { duration: 1200, easing: 'ease-in-out' });
+      for (let n = 0; n < 4; n++) setTimeout(() => {
+        const h = document.createElement('div'); h.className = 'note';
+        h.innerHTML = '<svg viewBox="0 0 20 18"><path d="M10 17 C-6 7 3 -3 10 4 C17 -3 26 7 10 17Z" fill="' + ['#ff4d6d', '#ffd23f', '#2a9df4', '#2ec4b6'][n] + '" stroke="#fff" stroke-width="1"/></svg>';
+        h.style.left = (f.x - 4 + n * 1.5) + '%'; h.style.top = (f.unten - f.hoehe + 6) + '%';
+        zimmer.appendChild(h);
+        h.animate([{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'translate(-80%, -380%) scale(1.1)', opacity: 0 }], { duration: 1500, fill: 'both' });
+        setTimeout(() => h.remove(), 1550);
+      }, n * 250);
+    });
+    zimmer.appendChild(knopf);
+  }
+});
+// ---------- Stelle im Zimmer, die ein Spiel startet (z. B. Savas' Zitronenbaum) ----------
+if (Z.spielStelle) {
+  const [l, o, b, h] = Z.spielStelle.flaeche;
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = Z.spielStelle.aria;
+  Object.assign(knopf.style, { left: l + '%', top: o + '%', width: b + '%', height: h + '%', zIndex: 100 });
+  knopf.addEventListener('click', (e) => {
+    e.stopPropagation();
+    knopf.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 400 });
+    setTimeout(() => { location.href = Z.spielStelle.spiel; }, 420);
+  });
+  zimmer.appendChild(knopf);
+}
+// ---------- Ballonstrauß: mit dem Finger oder der Maus festhalten und woanders hinstellen ----------
+if (Z.ballons) {
+  const SPEICHER = 'kekswelt-ballons-' + hausId;
+  let platz = { x: Z.ballons.x, unten: Z.ballons.unten };
+  try { const g = JSON.parse(localStorage.getItem(SPEICHER)); if (g && g.x >= 0 && g.x <= 100 && g.unten >= Z.boden.o && g.unten <= 100) platz = g; } catch (e) { /* nichts gemerkt */ }
+  const strauss = document.createElement('img');
+  strauss.className = 'sitzt'; strauss.src = Z.ballons.bild; strauss.alt = '';
+  strauss.style.width = 'auto'; strauss.style.transformOrigin = '50% 100%';
+  zimmer.insertBefore(strauss, kiki);
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = 'ballons';
+  knopf.style.touchAction = 'none'; knopf.style.cursor = 'grab';
+  zimmer.appendChild(knopf);
+  // So groß wie Kiki an dieser Stelle im Zimmer (hinten kleiner), der Strauß ist etwas höher als sie
+  const kikiHoehe = (y) => {
+    const [hinten, vorne] = Z.kiki;
+    return (hinten + (vorne - hinten) * (y - Z.boden.o) / (97 - Z.boden.o)) * (420 / 234) * SEITE;
+  };
+  function zeichnen() {
+    const h = kikiHoehe(platz.unten) * 1.27;
+    // z wie Kiki: steht der Strauß weiter vorne, ist er vor ihr, sonst hinter ihr
+    Object.assign(strauss.style, { left: platz.x + '%', bottom: (100 - platz.unten) + '%', height: h + '%', zIndex: Math.round(platz.unten) });
+    Object.assign(knopf.style, { left: (platz.x - h * .24 / SEITE) + '%', top: (platz.unten - h) + '%', width: (h * .48 / SEITE) + '%', height: h + '%', zIndex: 100 });
+  }
+  zeichnen();
+  function wippen() {
+    strauss.animate([{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-5deg)' }, { transform: 'translateX(-50%) rotate(4deg)' },
+                     { transform: 'translateX(-50%) rotate(-2deg)' }, { transform: 'translateX(-50%) rotate(0)' }], { duration: 1300, easing: 'ease-in-out' });
+  }
+  let ziehen = null;   // { dx, dy, bewegt }
+  const stelle = (e) => {
+    const r = zimmer.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100];
+  };
+  knopf.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    knopf.setPointerCapture(e.pointerId);
+    const [x, y] = stelle(e);
+    ziehen = { dx: platz.x - x, dy: platz.unten - y, bewegt: false };
+    knopf.style.cursor = 'grabbing';
+  });
+  knopf.addEventListener('pointermove', (e) => {
+    if (!ziehen) return;
+    const [x, y] = stelle(e);
+    const nx = x + ziehen.dx, ny = y + ziehen.dy;
+    if (Math.abs(nx - platz.x) + Math.abs(ny - platz.unten) > .3) ziehen.bewegt = true;
+    // nur auf dem Boden: nicht an die Wand, nicht aus dem Bild
+    platz = { x: Math.max(3, Math.min(97, nx)), unten: Math.max(Z.boden.o + 2, Math.min(99, ny)) };
+    zeichnen();
+  });
+  const loslassen = () => {
+    if (!ziehen) return;
+    if (ziehen.bewegt) {
+      // nicht mitten in ein Möbel stellen: dann an die nächste freie Stelle
+      const [fx, fy] = freierPunkt(platz.x, platz.unten);
+      platz = { x: fx, unten: fy };
+      localStorage.setItem(SPEICHER, JSON.stringify(platz));
+      zeichnen();
+    }
+    wippen();
+    // kurz angetippt (nicht gezogen): das Ballonspiel mit der Zwille startet
+    const getippt = !ziehen.bewegt && Z.ballons.spiel;
+    ziehen = null; knopf.style.cursor = 'grab';
+    if (getippt) setTimeout(() => { location.href = Z.ballons.spiel; }, 450);
+  };
+  knopf.addEventListener('pointerup', loslassen);
+  knopf.addEventListener('pointercancel', loslassen);
+  knopf.addEventListener('click', (e) => e.stopPropagation());   // Kiki läuft dabei nicht los
+}
+
+// Shop: jede Sache einzeln antippen und groß ansehen
+(Z.waren || []).forEach((w) => {
+  const knopf = document.createElement('button');
+  knopf.className = 'fensterknopf'; knopf.dataset.aria = w.k;
+  Object.assign(knopf.style, { left: (w.l - .4) + '%', top: (w.o - .5) + '%', width: (w.b + .8) + '%', height: (w.h + .7) + '%', zIndex: 100 });
+  knopf.addEventListener('click', (e) => { e.stopPropagation(); sacheZeigen('../bilder/shop/einzeln/' + w.k + '.webp'); });
+  zimmer.appendChild(knopf);
+});
+const GARTEN = { villa: '../villa-garten/#tuer', lolli: '../lolli-garten/#tuer', keks: '../keks-garten/#tuer', erdbeer: '../mick-garten/#tuer', schoko: '../tea-garten/#tuer', regenbogen: '../regenbogen-garten/#tuer', flieder: '../flieder-garten/#tuer', cafe: '../cafe-garten/#tuer' };
+const RAUS = GARTEN[hausId] || '../#' + hausId;
+document.getElementById('karte').href = '../#' + hausId;
+
+Z.rahmen.forEach((r, i) => {
+  const [l, o, re, u] = r;
+  const b = document.createElement('button');
+  b.className = 'bildrahmen'; b.dataset.ariaNr = i + 1;
+  if (r[4]) { b.classList.add('gehaengt'); const im = document.createElement('img'); im.src = `../bilder/puzzle/${r[4]}.webp`; im.alt = ''; b.append(im); }
+  Object.assign(b.style, { left: l + '%', top: o + '%', width: (re - l) + '%', height: (u - o) + '%' });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    gehen(freierPunkt((l + re) / 2, Z.boden.o + 3), () => setTimeout(() => rahmenGetippt(i), 250));
+  });
+  zimmer.insertBefore(b, kiki);
+});
+
+// Bei jedem Besuch verstecken sich hinter 2 zufälligen Rahmen Überraschungspuzzles (bei Mick hinter 3, er hat mehr Spiele)
+const ueberraschung = new Map(); // Rahmen-Nummer -> Bildname
+{
+  const nummern = mischen(Z.rahmen.map((_, i) => i)).slice(0, Math.min(hausId === 'erdbeer' ? 3 : 2, Z.rahmen.length));
+  const bilder = mischen(PUZZLEBILDER[hausId]);
+  nummern.forEach((n, k) => ueberraschung.set(n, Z.rahmen[n][4] || bilder[k % bilder.length]));
+  // Rahmen ohne Puzzle reagieren nicht (sie werden nie unscharf vergrößert)
+  document.querySelectorAll('.bildrahmen').forEach((b, i) => {
+    if (!ueberraschung.has(i)) { b.style.pointerEvents = 'none'; b.tabIndex = -1; }
+    else { b.classList.add('raetsel'); b.style.animationDelay = (i % 3) * 1.1 + 's'; }   // man sieht, welches Bild ein Puzzle ist
+  });
+}
+// Hinter den Puzzle-Rahmen wartet ein Spiel: nach dem gelösten Puzzle startet es mit dem rosa Knopf
+const SPIELE = '../spiele/';
+const HAUS_SPIELE = {
+  schoko: ['../ballon-zwille/', SPIELE + 'solitaer/', SPIELE + 'figuren-quiz/', SPIELE + 'puzzle/'],
+  villa: ['../tortenturm/', SPIELE + 'solitaer-savas/'],
+  keks: ['../obstbaum/', '../kanone/'],
+  erdbeer: ['../boxen/', '../basketball/', '../wasserbomben/'],
+};
+const rahmenSpiel = new Map();
+{
+  const spiele = mischen([...(HAUS_SPIELE[hausId] || [])]);
+  [...ueberraschung.keys()].forEach((n, k) => { if (spiele.length) rahmenSpiel.set(n, spiele[k % spiele.length]); });
+}
+const geloest = new Set();
+function rahmenGetippt(i) {
+  if (!ueberraschung.has(i)) return;
+  const knopf = document.querySelectorAll('.bildrahmen')[i];
+  KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(i)}.webp`, () => { geloest.add(i); knopf.classList.add('geloest'); }, geloest.has(i), rahmenSpiel.get(i) || '');
+}
+
+// ---------- Möbel: Kiki läuft außen herum ----------
+const RAND = 1.2;
+const imMoebel = (x, y) => Z.moebel.some(([l, o, r, u]) => x > l && x < r && y > o && y < u);
+function durchMoebel(a, b) {
+  for (let k = 1; k < 40; k++) {
+    const f = k / 40;
+    if (imMoebel(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)) return true;
+  }
+  return false;
+}
+// liegt ein Punkt in einem Möbel oder außerhalb des Bodens, nimm den nächsten freien Punkt
+function freierPunkt(x, y) {
+  const B = Z.boden;
+  x = Math.min(B.r, Math.max(B.l, x)); y = Math.min(B.u, Math.max(B.o, y));
+  if (!imMoebel(x, y)) return [x, y];
+  let best = null, bestD = Infinity;
+  for (let dy = 0; dy <= 40; dy += 1) for (let dx = -40; dx <= 40; dx += 1) {
+    const px = x + dx, py = y + dy * 1;
+    for (const qy of [py, y - dy]) {
+      if (px < B.l || px > B.r || qy < B.o || qy > B.u || imMoebel(px, qy)) continue;
+      const d = Math.hypot(dx, (qy - y) / SEITE * 1.4);
+      if (d < bestD) { bestD = d; best = [px, qy]; }
+    }
+  }
+  return best || [50, 90];
+}
+const ECKEN = [];
+Z.moebel.forEach(([l, o, r, u]) => {
+  [[l - RAND, o - RAND * 1.6], [r + RAND, o - RAND * 1.6], [l - RAND, u + RAND * 1.6], [r + RAND, u + RAND * 1.6]].forEach(([x, y]) => {
+    y = Math.max(y, Z.boden.o);   // Ecken direkt an der Wand auch nutzen (sonst kommt Kiki nicht bis an die Wand)
+    if (x >= Z.boden.l && x <= Z.boden.r && y >= Z.boden.o && y <= Z.boden.u && !imMoebel(x, y)) ECKEN.push([x, y]);
+  });
+});
+const strecke = (a, b) => Math.hypot(b[0] - a[0], (b[1] - a[1]) / SEITE);
+function wegSuchen(von, nach) {
+  const punkte = [von, nach, ...ECKEN];
+  const dist = punkte.map((_, k) => (k === 0 ? 0 : Infinity)), vorher = [], fertig = new Set();
+  while (fertig.size < punkte.length) {
+    let u = -1;
+    dist.forEach((d, k) => { if (!fertig.has(k) && (u < 0 || d < dist[u])) u = k; });
+    if (dist[u] === Infinity) break;
+    fertig.add(u);
+    if (u === 1) break;
+    punkte.forEach((p, v) => {
+      if (fertig.has(v) || durchMoebel(punkte[u], p)) return;
+      const d = dist[u] + strecke(punkte[u], p);
+      if (d < dist[v]) { dist[v] = d; vorher[v] = u; }
+    });
+  }
+  if (dist[1] === Infinity) return []; // kein Weg ohne Möbel: lieber stehen bleiben
+  const weg = [];
+  for (let k = 1; k !== 0; k = vorher[k]) weg.unshift(punkte[k]);
+  return weg;
+}
+
+// ---------- Kiki bewegen ----------
+let pos = { x: 50, y: 97 };
+let laeuft = false;
+function setzeKiki() {
+  const [hinten, vorne] = Z.kiki;
+  const breite = hinten + (vorne - hinten) * (pos.y - Z.boden.o) / (97 - Z.boden.o);
+  kiki.style.width = breite + '%';
+  kiki.style.left = pos.x + '%'; kiki.style.top = pos.y + '%';
+  kiki.style.zIndex = Math.round(pos.y);
+}
+setzeKiki();
+
+function gehen(ziel, fertig) {
+  if (laeuft) return;
+  const weg = wegSuchen([pos.x, pos.y], ziel);
+  laeuft = true;
+  kiki.classList.add('laeuft');
+  const tempo = 15;
+  let i = 0;
+  function naechster() {
+    if (i >= weg.length) { laeuft = false; kiki.classList.remove('laeuft'); if (fertig) fertig(); angekommen.forEach((f) => f()); return; }
+    const start = { x: pos.x, y: pos.y }, [zx, zy] = weg[i];
+    if (zx < start.x - 0.1) kiki.classList.add('links'); else if (zx > start.x + 0.1) kiki.classList.remove('links');
+    const dauer = strecke([start.x, start.y], [zx, zy]) / tempo * 1000;
+    let t0 = null;
+    function schritt(t) {
+      if (t0 === null) t0 = t;
+      const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
+      pos.x = start.x + (zx - start.x) * f; pos.y = start.y + (zy - start.y) * f;
+      setzeKiki();
+      if (f < 1) requestAnimationFrame(schritt); else { i++; naechster(); }
+    }
+    requestAnimationFrame(schritt);
+  }
+  naechster();
+}
+
+// Auf den Boden tippen: Kiki läuft hin
+zimmer.addEventListener('click', (e) => {
+  const r = zimmer.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+  // auch ein Tipp an die Wand: Kiki geht bis vor die Wand
+  gehen(freierPunkt(x, y));
+});
+
+// Fußmatte: zurück auf die Karte, Kiki steht dann vor diesem Haus
+matte.addEventListener('click', (e) => {
+  e.stopPropagation();
+  gehen([50, 93], () => { matte.classList.add('drauf'); setTimeout(() => { location.href = RAUS; }, 700); });
+});
+
+// ---------- Bild groß zeigen (ohne Schrift) ----------
+const grossHg = document.getElementById('grossHg');
+function bildZeigen([l, o, r, u, scharf]) {
+  const w = r - l, h = u - o, b = document.getElementById('grossBild');
+  if (scharf) {
+    const img = new Image();
+    img.onload = () => Object.assign(b.style, { backgroundImage: `url(${img.src})`, backgroundSize: '100% 100%', backgroundPosition: '0 0',
+                                                aspectRatio: `${img.naturalWidth} / ${img.naturalHeight}` });
+    img.src = `../bilder/puzzle/${scharf}.webp`;
+    grossHg.classList.add('offen'); document.getElementById('grossZu').focus();
+    return;
+  }
+  Object.assign(b.style, {
+    backgroundImage: `url(../bilder/zimmer-haeuser/${hausId}.webp)`,
+    backgroundSize: `${100 / w * 100}% ${100 / h * 100}%`,
+    backgroundPosition: `${l / (100 - w) * 100}% ${o / (100 - h) * 100}%`,
+    aspectRatio: `${w * 1600} / ${h * 901}`,
+  });
+  grossHg.classList.add('offen');
+  document.getElementById('grossZu').focus();
+}
+// Sachen aus dem Shop groß zeigen (z. B. die Gartenzwerge)
+function sacheZeigen(src) {
+  const b = document.getElementById('grossBild'), img = new Image();
+  img.onload = () => {
+    Object.assign(b.style, { backgroundImage: `url(${img.src})`, backgroundSize: 'contain', backgroundPosition: 'center',
+                             aspectRatio: `${img.naturalWidth} / ${img.naturalHeight}`, boxShadow: 'none' });
+    const v = img.naturalWidth / img.naturalHeight; // passt immer ganz auf den Bildschirm
+    b.parentElement.style.width = `min(${v > 1 ? 900 : 460}px, 92vw, calc(78vh * ${v.toFixed(3)} + 44px))`;
+    grossHg.classList.add('offen'); document.getElementById('grossZu').focus();
+  };
+  img.src = src;
+}
+function grossZu() { grossHg.classList.remove('offen'); const b = document.getElementById('grossBild'); b.style.boxShadow = ''; b.parentElement.style.width = ''; }
+document.getElementById('grossZu').addEventListener('click', grossZu);
+grossHg.addEventListener('click', (e) => { if (e.target === grossHg) grossZu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') grossZu(); });
+
+// Wird oben in der Adresse ein anderes Haus eingetragen, das neue Zimmer laden
+window.addEventListener('hashchange', () => location.reload());
+
+texteSetzen();
+// Kiki kommt durch die Tür herein
+setTimeout(() => gehen(freierPunkt(50, 84)), 300);
+</script>
+<script src="../spielfenster.js"></script>
+<script src="../kiki-schritte.js?v=3"></script>
+</body>
+</html>

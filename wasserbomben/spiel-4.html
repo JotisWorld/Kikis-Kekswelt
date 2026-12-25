@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Das Traumbild · Kikis Kekswelt</title>
+<!--
+  Wasserbomben, Spiel 4: Das Traumbild (Tea, 25.12.2026). Der Spieler wirft selbst, mit der eigenen Hand (werfen.js).
+  Im Garten steht eine große, weiße Leinwand. Die Bomben sind voller Farbe: Jeder Wurf macht einen dicken Klecks, die Farbe zieht ein,
+  und darunter kommt ein Stück vom versteckten Bild zum Vorschein. JEDER Wurf hilft: Wo schon Bild ist (oder daneben), fließt die Farbe
+  zur nächsten weißen Stelle. Wer oben anfängt, wird belohnt: Von oben läuft die Farbe weit herunter und legt das Bild mit frei. Jede sechste Bombe ist golden und macht einen riesigen Regenbogen-Klecks.
+  Alle Bilder von Tea liegen in bilder/wasserbomben/traumbild/: Jedes Spiel zieht vier andere. Neue Bilder: unten in ALLE eintragen.
+  Ist ein Bild fertig, wird es lebendig (Schnee oder Blütenblätter) und schenkt einen Keks. Zum Schluss hängen alle Bilder nebeneinander: 3 Bonbons und 1 Lolli.
+  Keine Schrift im Spiel, man kann nicht verlieren, nichts malt von allein. Leertaste wirft auf die nächste weiße Stelle, Pfeiltasten wechseln das Bild.
+-->
+<style>
+  .pfeil { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: clamp(34px, 5vw, 66px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: #ff8a3c; padding: 0; cursor: pointer; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+  .pfeil svg { width: 60%; pointer-events: none; } .pfeil:disabled { opacity: .35; cursor: default; } .pfeil[hidden] { display: none; }
+  #bildZurueck { left: 1.2%; } #bildVor { right: 1.2%; }
+  .pfeil.ruft { animation: ruft .8s ease-in-out infinite alternate; } @keyframes ruft { to { transform: translateY(-50%) scale(1.25); } }
+</style>
+</head>
+<body>
+<script src="../spielkern.js"></script>
+<script src="werfen.js"></script>
+<script>
+const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
+  titel: { de: 'Das Traumbild', en: 'The Dream Picture', el: 'Η ονειρεμένη εικόνα' },
+  spiel: { de: 'Traumbild: Wirf Farbbomben auf die weiße Leinwand, dann erscheint das versteckte Bild.', en: 'Dream picture: throw paint balloons at the white canvas to reveal the hidden picture.', el: 'Ονειρεμένη εικόνα: πέτα μπαλόνια με χρώμα στον λευκό καμβά για να φανεί η κρυμμένη εικόνα.' } });
+const { g, W, H } = K;
+// Alle Bilder von Tea in einem großen Topf: Jedes Spiel zieht vier andere, möglichst aus vier verschiedenen Themen (Tea, 25.12.2026).
+// Schon gesehene Bilder kommen erst wieder dran, wenn alle einmal da waren. Neues Bild: Datei in bilder/wasserbomben/traumbild/ legen und hier eintragen.
+// Form: quer (5:4), quadrat, hoch (4:5)
+const ALLE = [
+  ['winter', 'quer', 'schnee', ['schnee', 'kakao', 'winter']], ['garten', 'quer', 'blueten', ['garten']],
+  ['keksspur', 'hoch', 'blueten', ['teller', 'spur', 'papagei', 'weg', 'goldkeks']], ['schatzkarte', 'hoch', 'blueten', ['karte', 'rolle', 'fisch', 'muehle']],
+  ['spuren', 'hoch', 'blueten', ['schal', 'geschenk', 'rose']], ['insel', 'quadrat', 'blueten', ['delfine', 'postkarte', 'mosaik', 'bucht']],
+  ['hafen', 'quadrat', 'blueten', ['leuchtturm', 'olivenbank', 'herz', 'fenster']], ['abend', 'quadrat', 'blueten', ['abend', 'umarmung', 'malen', 'delfinabend']],
+].flatMap(([thema, form, wetter, namen]) => namen.map((name) => ({ name, thema, form, wetter })));
+const FORM = { quer: { x: 195, y: 158, w: 810, h: 648 }, quadrat: { x: 276, y: 158, w: 648, h: 648 }, hoch: { x: 343, y: 158, w: 513, h: 648 } };
+let BILDER, L, SP, ZE, gesehen = [];
+try { gesehen = JSON.parse(localStorage.getItem('kekswelt-traumbild-gesehen')) || []; } catch (e) { /* dann von vorne */ }
+function naechsteBilder() {
+  const zuletzt = gesehen.slice(-4), wahl = [];
+  const nimm = (neuesThema) => mische(ALLE.filter((q) => !gesehen.includes(q.name))).forEach((q) => { if (wahl.length < 4 && !wahl.includes(q) && (!neuesThema || !wahl.some((w) => w.thema === q.thema))) wahl.push(q); });
+  nimm(true); nimm(false);
+  if (wahl.length < 4) { gesehen = [...zuletzt, ...wahl.map((q) => q.name)]; nimm(true); nimm(false); gesehen = []; }   // alle einmal gesehen: neu mischen, aber nie dieselben wie eben
+  gesehen.push(...wahl.map((q) => q.name)); localStorage.setItem('kekswelt-traumbild-gesehen', JSON.stringify(gesehen));
+  BILDER = wahl.map((q) => ({ ...q, b: K.bild(`../bilder/wasserbomben/traumbild/${q.name}.webp`) }));
+}
+function leinwandForm(i) { L = FORM[BILDER[folge[i]].form]; SP = L.w / FELD; ZE = L.h / FELD; }
+const FELD = 27, REGENBOGEN = ['#ff5c6c', '#ff9f3f', '#ffe14a', '#6fd06a', '#4fa8ff', '#9a6bf0'];
+let folge, leinen, nr, phase, phasenZeit, kleckse, fliesst, wetter, fertig, gab, letzterTipp, wackel, antippen, von;
+// phase: 'kommt' (Leinwand rutscht herein), 'spiel', 'lebt' (fertiges Bild), 'geht', 'galerie', 'fertig'
+
+// ---------- Leinwand: weiße Schicht über dem Bild, jeder Klecks nimmt ein Stück weg ----------
+function leinwandNeu() {
+  const c = document.createElement('canvas'); c.width = L.w; c.height = L.h; const s = c.getContext('2d'); s.fillStyle = '#fffdf6'; s.fillRect(0, 0, L.w, L.h);
+  s.strokeStyle = 'rgba(180,160,130,.13)'; s.lineWidth = 1; s.beginPath(); for (let x = 4; x < L.w; x += 8) { s.moveTo(x, 0); s.lineTo(x, L.h); } for (let y = 4; y < L.h; y += 8) { s.moveTo(0, y); s.lineTo(L.w, y); } s.stroke();
+  return { c, s, offen: new Uint8Array(SP * ZE), zahl: 0, rest: 1 };
+}
+const weiss = (l, i) => !l.offen[i], feldMitte = (i) => ({ x: (i % SP + .5) * FELD, y: (Math.floor(i / SP) + .5) * FELD });
+function naechstesWeiss(l, x, y) { let b = null, bd = 1e9; for (let i = 0; i < l.offen.length; i++) if (weiss(l, i)) { const m = feldMitte(i), d = (m.x - x) ** 2 + (m.y - y) ** 2; if (d < bd) { bd = d; b = m; } } return b && { ...b, d: Math.sqrt(bd) }; }
+function kleckForm(r) { const n = 18, a = Math.random() * 6, b = Math.random() * 6; return Array.from({ length: n }, (_, k) => { const w = k / n * 6.2832, l = r * (1 + .1 * Math.sin(w * 3 + a) + .09 * Math.sin(w * 5 + b) + .05 * Math.sin(w * 8 + a)); return [Math.cos(w) * l, Math.sin(w) * l]; }); }
+function kleckPfad(c, k, gr = 1) { const p = k.form, n = p.length; c.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = p[i % n], [x2, y2] = p[(i + 1) % n]; i ? c.quadraticCurveTo(k.x + x * gr, k.y + y * gr, k.x + (x + x2) / 2 * gr, k.y + (y + y2) / 2 * gr) : c.moveTo(k.x + (x + x2) / 2 * gr, k.y + (y + y2) / 2 * gr); } c.closePath(); k.spritzer.forEach((q) => { c.moveTo(k.x + (q.x + q.r) * gr, k.y + q.y * gr); c.arc(k.x + q.x * gr, k.y + q.y * gr, q.r * gr, 0, 7); }); }
+function kleckse1(x, y, r, farbe, regen, laeuft) {   // x, y auf der Leinwand
+  const l = leinen[nr], k = { x, y, r, farbe, regen, t: 0, form: kleckForm(r), spritzer: Array.from({ length: 9 }, () => { const w = Math.random() * 6.3, d = r * (1.12 + Math.random() * .28); return { x: Math.cos(w) * d, y: Math.sin(w) * d, r: r * (.04 + Math.random() * .08) }; }), nasen: Array.from({ length: 3 }, (_, i) => ({ x: (i - 1) * r * .5 + (Math.random() - .5) * 20, l: r * (.4 + Math.random() * .6), b: r * (.07 + Math.random() * .05) })),
+    // Wer schlau ist und oben anfängt, wird belohnt (Tea, 25.12.2026): Die Farbe läuft nach unten und legt dabei das Bild frei. Je höher der Klecks, desto weiter läuft sie; im unteren Drittel läuft nichts, dort bleibt es bei der kleinen Fläche.
+    bahnen: laeuft && y < L.h * .64 ? Array.from({ length: 5 }, (_, i) => ({ x: x + (i - 2) * r * .4, b: r * .215, von: y, bis: Math.min(L.h, y + r * .8 + (L.h - y - r * .8) * (.12 + .78 * (1 - y / L.h) + (Math.random() - .5) * .24)), kopf: y })) : [] };
+  if (k.bahnen.length) { k.nasen = []; K.klang(760, 1.1, 'sine', .07, 230, .12); }
+  kleckse.push(k); l.s.globalCompositeOperation = 'destination-out'; kleckPfad(l.s, k); l.s.fill(); l.s.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < l.offen.length; i++) if (weiss(l, i)) { const m = feldMitte(i); if (Math.hypot(m.x - x, m.y - y) < r * .92) { l.offen[i] = 1; l.zahl++; } }
+}
+function laufen(k) {   // Farbe läuft die Leinwand herunter
+  const l = leinen[nr], u = Math.max(0, Math.min(1, (k.t - .12) / 1.35)), weg = 1 - (1 - u) ** 1.7; l.s.globalCompositeOperation = 'destination-out';
+  k.bahnen.forEach((q) => { const neu = q.von + (q.bis - q.von) * weg; if (neu <= q.kopf) return; l.s.beginPath(); l.s.roundRect(q.x - q.b, q.von, q.b * 2, neu - q.von, [0, 0, q.b, q.b]); l.s.fill(); q.kopf = neu;
+    for (let i = 0; i < l.offen.length; i++) if (weiss(l, i)) { const m = feldMitte(i); if (Math.abs(m.x - q.x) <= q.b && m.y > q.von && m.y < neu - 4) { l.offen[i] = 1; l.zahl++; } } });
+  l.s.globalCompositeOperation = 'source-over';
+}
+function mische(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function bildHolen(i, seite = 1) { nr = i; leinwandForm(i); leinen[i] = leinen[i] || leinwandNeu(); phase = 'kommt'; phasenZeit = 0; kleckse = []; fliesst = []; wetter = []; wackel = 0; von = seite; letzterTipp = K.zeit; knoepfe(); K.klang(330, .3, 'triangle', .09, 660); }
+function neu() { naechsteBilder(); folge = mische(BILDER.map((_, i) => i)); leinen = []; fertig = BILDER.map(() => false); antippen = BILDER.map(() => 0); gab = false; B.neu(); bildHolen(0); }
+
+const B = Werfen(K, { landen(b) {
+  const gold = b.gold; B.platsch(gold ? 1.4 : 1); for (let i = 0; i < (gold ? 6 : 1); i++) B.spritzen(b.zx, b.zy, gold ? 12 : 30, gold ? REGENBOGEN[i] : b.farbe, gold ? 1.4 : 1, true); wackel = 1;
+  if (!['spiel', 'kommt'].includes(phase) || fertig[nr]) return;
+  const l = leinen[nr], x = b.zx - L.x, y = b.zy - L.y, r = gold ? 205 : 122, ziel = naechstesWeiss(l, x, y); if (!ziel) return;
+  const drauf = x > -40 && y > -40 && x < L.w + 40 && y < L.h + 40;
+  if (drauf && ziel.d < r * .6) kleckse1(Math.max(20, Math.min(L.w - 20, x)), Math.max(20, Math.min(L.h - 20, y)), r, b.farbe, gold, true);
+  else { if (drauf) kleckse.push({ x, y, r: 50, farbe: b.farbe, regen: false, t: .5, form: kleckForm(50), spritzer: [], nasen: [], bahnen: [] }); fliesst.push({ x, y, zx: ziel.x, zy: ziel.y, t: 0, farbe: b.farbe, r: gold ? 170 : 100, regen: gold }); }   // daneben: die Farbe fließt zur nächsten weißen Stelle
+} });
+const darf = () => ['kommt', 'spiel'].includes(phase);
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit;
+  if (phase === 'galerie' || phase === 'fertig') { const i = GALERIE.findIndex(([gx, gy, gw]) => Math.abs(x - gx) < gw / 2 + 15 && Math.abs(y - gy) < gw * .4 + 15); if (i >= 0 && i < BILDER.length) { antippen[i] = 1; wetterMachen(BILDER[folge[i]].wetter, 14, GALERIE[i][0], GALERIE[i][1]); } K.konfetti(x, y, 16); K.klang([523, 587, 659, 784, 880][Math.floor(Math.random() * 5)], .25, 'triangle', .11); return; }
+  if (taste) { const z = leinen[nr] && naechstesWeiss(leinen[nr], L.w / 2, L.h / 2); x = L.x + (z ? z.x : L.w / 2); y = L.y + (z ? z.y : L.h / 2); }
+  B.tipp(x, y);
+}
+
+// ---------- Knöpfe „zurück“ und „vor“ (voriges und nächstes Bild) ----------
+const TEXT = { de: ['Voriges Bild', 'Nächstes Bild'], en: ['Previous picture', 'Next picture'], el: ['Προηγούμενη εικόνα', 'Επόμενη εικόνα'] };
+const [knopfZurueck, knopfVor] = [['bildZurueck', 'M15 5 L8 12 L15 19'], ['bildVor', 'M9 5 L16 12 L9 19']].map(([id, weg]) => {
+  const k = document.createElement('button'); k.id = id; k.className = 'pfeil'; k.innerHTML = `<svg viewBox="0 0 24 24"><path d="${weg}" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; document.getElementById('buehne').appendChild(k); return k;
+});
+function knopfSprache() { const t = TEXT[localStorage.getItem('kekswelt-sprache')] || TEXT.de; knopfZurueck.setAttribute('aria-label', t[0]); knopfVor.setAttribute('aria-label', t[1]); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knopfSprache, 0)); knopfSprache();
+function knoepfe() { knopfZurueck.hidden = knopfVor.hidden = !darf(); knopfZurueck.disabled = nr === 0; knopfVor.disabled = nr === BILDER.length - 1; [knopfZurueck, knopfVor].forEach((k) => k.classList.remove('ruft')); }
+function blaettern(d) { if (!darf() || !BILDER[nr + d]) return; B.leeren(); bildHolen(nr + d, d); }
+knopfZurueck.addEventListener('click', () => blaettern(-1)); knopfVor.addEventListener('click', () => blaettern(1));
+addEventListener('keydown', (e) => { if (e.code === 'ArrowLeft') blaettern(-1); if (e.code === 'ArrowRight') blaettern(1); });
+
+function wetterMachen(art, n, x, y) { for (let i = 0; i < n && wetter.length < 160; i++) wetter.push({ art, x: x === undefined ? L.x - 60 + Math.random() * (L.w + 120) : x + (Math.random() - .5) * 260, y: y === undefined ? L.y - 40 + Math.random() * 60 : y + (Math.random() - .5) * 160, v: 60 + Math.random() * 90, r: 5 + Math.random() * 9, ph: Math.random() * 6, t: 5, f: ['#ffb3d6', '#ff8fc0', '#fff', '#ffd9ea'][i % 4] }); }
+function schritt(dt) {
+  phasenZeit += dt; B.schritt(dt); wackel = Math.max(0, wackel - dt * 2.5); antippen = antippen.map((a) => Math.max(0, a - dt * 1.4));
+  for (let i = kleckse.length - 1; i >= 0; i--) { const k = kleckse[i]; k.t += dt; if (k.bahnen.length) laufen(k); if (k.t > (k.bahnen.length ? 2.3 : 1.7)) kleckse.splice(i, 1); }
+  for (let i = fliesst.length - 1; i >= 0; i--) { const q = fliesst[i]; q.t += dt * 1.9; if (q.t >= 1) { fliesst.splice(i, 1); const z = naechstesWeiss(leinen[nr], q.zx, q.zy); if (z && !fertig[nr]) { kleckse1(z.x, z.y, q.r, q.farbe, q.regen); K.klang(480, .16, 'sine', .1, 900); } } }
+  for (let i = wetter.length - 1; i >= 0; i--) { const q = wetter[i]; q.y += q.v * dt; q.x += Math.sin(K.zeit * 1.8 + q.ph) * 45 * dt; q.t -= dt; if (q.t <= 0 || q.y > H) wetter.splice(i, 1); }
+  if (phase === 'kommt' && phasenZeit > .7) { phase = 'spiel'; phasenZeit = 0; }
+  const l = leinen[nr]; if (fertig[nr]) l.rest = Math.max(0, l.rest - dt * 1.3);
+  if (phase === 'spiel' && !fertig[nr] && l.zahl > l.offen.length * .93) {   // fast alles sichtbar: der letzte Rest löst sich in Glitzer auf
+    fertig[nr] = true; phase = 'lebt'; phasenZeit = 0; B.leeren(); fliesst = []; knoepfe(); K.fanfare(); K.raus(600, 420, 'keks'); K.konfetti(400, 260, 80, 1.4); K.konfetti(850, 260, 80, 1.4);
+  }
+  if (phase === 'lebt' && Math.random() < dt * 26) wetterMachen(BILDER[folge[nr]].wetter, 1);
+  if (phase === 'spiel' && fertig[nr] && phasenZeit > 1.2) (nr < BILDER.length - 1 ? knopfVor : knopfZurueck).classList.add('ruft');
+  if (phase === 'lebt' && phasenZeit > 4) { phase = 'geht'; phasenZeit = 0; }
+  if (phase === 'geht' && phasenZeit > .6) { const n = [nr + 1, ...BILDER.keys()].find((i) => fertig[i] === false); if (n !== undefined) bildHolen(n); else { phase = 'galerie'; phasenZeit = 0; wetter = []; K.fanfare(); } }
+  if (phase === 'galerie' || phase === 'fertig') {
+    if (phasenZeit > 1.4 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(720 + i * 55, 300, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); }
+    if (phase === 'galerie' && phasenZeit > 4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
+  }
+}
+
+// ---------- Zeichnen ----------
+function rahmen(x, y, w, h, d) {   // goldener Holzrahmen
+  g.save(); g.shadowColor = 'rgba(40,20,0,.45)'; g.shadowBlur = d; g.shadowOffsetY = d * .35; g.fillStyle = '#b97828'; g.beginPath(); g.roundRect(x - d, y - d, w + 2 * d, h + 2 * d, d * .5); g.fill(); g.restore();
+  g.strokeStyle = '#ffd98a'; g.lineWidth = d * .28; g.beginPath(); g.roundRect(x - d * .72, y - d * .72, w + d * 1.44, h + d * 1.44, d * .35); g.stroke(); g.strokeStyle = '#8a5316'; g.lineWidth = d * .14; g.strokeRect(x - d * .1, y - d * .1, w + d * .2, h + d * .2);
+}
+function regenFarbe(k) { const v = g.createRadialGradient(k.x, k.y, 5, k.x, k.y, k.r * 1.1); REGENBOGEN.forEach((f, i) => { v.addColorStop(i / 6, f); v.addColorStop((i + .85) / 6, f); }); return v; }
+function staffelei(dx) { g.strokeStyle = '#8a5a2c'; g.lineWidth = 22; g.lineCap = 'round'; [[L.x + 110, 800, L.x + 50, 888], [L.x + L.w - 110, 800, L.x + L.w - 50, 888], [600, 800, 600, 872]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a + dx, b); g.lineTo(c + dx, d); g.stroke(); }); g.fillStyle = 'rgba(20,60,15,.22)'; g.beginPath(); g.ellipse(600 + dx, 886, L.w / 2, 15, 0, 0, 7); g.fill(); }
+function leinwandMalen() {
+  const l = leinen[nr], b = BILDER[folge[nr]].b; let dx = 0; if (phase === 'kommt') dx = von * (1 - Math.min(1, phasenZeit / .7)) ** 2 * 1500; if (phase === 'geht') dx = -((phasenZeit / .6) ** 2) * 1500;
+  staffelei(dx); g.save(); g.translate(dx + L.x + L.w / 2, L.y + L.h / 2); g.rotate(Math.sin(K.zeit * 34) * wackel * .008); if (phase === 'lebt') { const s = 1 + Math.sin(Math.min(1, phasenZeit / .5) * Math.PI) * .035; g.scale(s, s); } g.translate(-L.w / 2, -L.h / 2);
+  rahmen(0, 0, L.w, L.h, 24); g.save(); g.beginPath(); g.rect(0, 0, L.w, L.h); g.clip();
+  if (b.da()) { const z = phase === 'lebt' ? 1 + Math.min(1, phasenZeit / 4) * .05 : 1; g.drawImage(b, -(z - 1) * L.w / 2, -(z - 1) * L.h / 2, L.w * z, L.h * z); } else { g.fillStyle = '#e8dff5'; g.fillRect(0, 0, L.w, L.h); }
+  if (l.rest > 0) { g.globalAlpha = l.rest; g.drawImage(l.c, 0, 0); g.globalAlpha = 1; }
+  kleckse.forEach((k) => {   // frische Farbe: erst dick und deckend, dann zieht sie ein
+    const gr = Math.min(1, .35 + k.t * 6), a = k.t < .55 ? 1 : Math.max(0, 1 - (k.t - .55) / 1.1); g.globalAlpha = a; g.fillStyle = k.regen ? regenFarbe(k) : k.farbe; kleckPfad(g, k, gr); g.fill();
+    if (k.bahnen.length) { g.globalAlpha = k.t < 1.45 ? 1 : Math.max(0, 1 - (k.t - 1.45) / .8); k.bahnen.forEach((q, i) => { const f = k.regen ? REGENBOGEN[i] : k.farbe, lang = Math.min(q.kopf - q.von, 210), v = g.createLinearGradient(0, q.kopf - lang, 0, q.kopf); v.addColorStop(0, f + '00'); v.addColorStop(.6, f); v.addColorStop(1, f); g.fillStyle = v; g.beginPath(); g.roundRect(q.x - q.b, q.kopf - lang, q.b * 2, lang, [0, 0, q.b, q.b]); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; if (lang > 50) { g.beginPath(); g.ellipse(q.x - q.b * .35, q.kopf - q.b * 1.1, q.b * .16, q.b * .5, 0, 0, 7); g.fill(); } }); g.globalAlpha = a; g.fillStyle = k.regen ? regenFarbe(k) : k.farbe; }
+    k.nasen.forEach((n) => { const len = k.r * .6 + n.l * Math.min(1, k.t * 1.6); g.beginPath(); g.roundRect(k.x + n.x - n.b, k.y, n.b * 2, len, n.b); g.fill(); });
+    g.globalAlpha = a * .4; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(k.x - k.r * .4, k.y - k.r * .42, k.r * .24, k.r * .11, -.6, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  g.restore();
+  fliesst.forEach((q) => { for (let i = 0; i < 9; i++) { const u = Math.max(0, q.t - i * .035); g.fillStyle = q.regen ? REGENBOGEN[i % 6] : q.farbe; g.beginPath(); g.arc(q.x + (q.zx - q.x) * u + Math.sin(u * 11) * 16, q.y + (q.zy - q.y) * u, 21 - i * 1.8, 0, 7); g.fill(); } });
+  if (phase === 'lebt' || phase === 'spiel' && fertig[nr]) { g.fillStyle = '#fff6c2'; for (let i = 0; i < 16; i++) { const p = (i / 16 + K.zeit * .03) % 1 * 2 * (L.w + L.h), r = 12 + Math.sin(K.zeit * 6 + i * 1.7) * 8; const [x, y] = p < L.w ? [p, -10] : p < L.w + L.h ? [L.w + 10, p - L.w] : p < 2 * L.w + L.h ? [2 * L.w + L.h - p, L.h + 10] : [-10, 2 * (L.w + L.h) - p]; if (r > 5) B.stern(x, y, r); } }
+  g.restore();
+}
+function wetterMalen() { wetter.forEach((q) => { g.globalAlpha = Math.min(1, q.t) * .92; if (q.art === 'schnee') { g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, q.r * .8, 0, 7); g.fill(); } else { g.save(); g.translate(q.x, q.y); g.rotate(K.zeit * 1.5 + q.ph); g.fillStyle = q.f; g.beginPath(); g.ellipse(0, 0, q.r * 1.3, q.r * .75, 0, 0, 7); g.fill(); g.restore(); } }); g.globalAlpha = 1; }
+const GALERIE = [[540, 272, 470], [1060, 272, 470], [310, 680, 415], [1290, 680, 415]];
+function galerieMalen() {
+  g.fillStyle = 'rgba(60,30,90,.35)'; g.fillRect(0, 0, W, H);
+  folge.forEach((b, i) => { const [x, y, breit] = GALERIE[i], h = breit * .8, w = h * FORM[BILDER[b].form].w / FORM[BILDER[b].form].h, u = Math.max(0, Math.min(1, phasenZeit * 1.6 - i * .35)), e = 1 - (1 - u) ** 3; if (!u) return; g.save(); g.translate(x, y - (1 - e) * 700); g.rotate(Math.sin(K.zeit * 1.3 + i * 2) * .018 + Math.sin(K.zeit * 22) * antippen[i] * .05); const s = 1 + Math.sin(antippen[i] * Math.PI) * .13; g.scale(s, s); rahmen(-w / 2, -h / 2, w, h, 15); if (BILDER[b].b.da()) g.drawImage(BILDER[b].b, -w / 2, -h / 2, w, h); g.restore(); });
+}
+function malen() {
+  if (phase === 'galerie' || phase === 'fertig') { galerieMalen(); wetterMalen(); return; }
+  leinwandMalen(); wetterMalen(); B.eimerMalen(); B.wasserMalen(); B.handMalen(); B.glasMalen();
+  K.pille(24, 18, 60 + BILDER.length * 92); folge.forEach((b, i) => { const x = 54 + i * 92; g.fillStyle = i === nr ? '#7049b8' : 'rgba(150,130,110,.45)'; g.beginPath(); g.roundRect(x - 4, 24, 76, 56, 8); g.fill(); g.fillStyle = '#fffdf6'; g.fillRect(x, 28, 68, 48); if (fertig[i] && BILDER[b].b.da()) { const q = BILDER[b].b, sh = q.naturalWidth * 48 / 68; g.drawImage(q, 0, (q.naturalHeight - sh) * .3, q.naturalWidth, sh, x, 28, 68, 48); } else { const c = leinen[i] ? leinen[i].zahl / leinen[i].offen.length : 0; g.fillStyle = REGENBOGEN[(i * 2 + 5) % 6]; g.globalAlpha = .75; g.fillRect(x, 28 + 48 * (1 - c), 68, 48 * c); g.globalAlpha = 1; } });
+  if (phase === 'spiel' && !fertig[nr] && K.zeit - letzterTipp > 3) { const z = naechstesWeiss(leinen[nr], L.w / 2, L.h / 2); if (z) K.hand(L.x + z.x, L.y + z.y); }
+}
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="spiele.js"></script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

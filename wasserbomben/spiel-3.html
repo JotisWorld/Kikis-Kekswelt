@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biskotis Waschtag · Kikis Kekswelt</title>
+<!--
+  Wasserbomben, Spiel 3: Biskotis Waschtag (Tea, 25.12.2026). Der Spieler wirft selbst, mit der eigenen Hand (werfen.js).
+  Drei GROSSE Gartenzwerge und Biskoti kommen nacheinander angehüpft, voll mit Schlamm, Schokolade und Farbe.
+  Jede Wasserbombe wäscht den Fleck ab, den sie trifft; dabei kichert die Figur. JEDER Wurf hilft: daneben geworfenes Wasser
+  läuft zum nächsten Fleck (halb so viel). Jede sechste Bombe ist eine Seifenbombe und wäscht drei Flecken auf einmal.
+  Ist eine Figur sauber, schüttelt sie sich (Tropfen am Bildschirm) und schenkt einen Keks. Biskoti dreht sich und ist auf der anderen Seite auch schmutzig.
+  Zum Schluss tanzen alle vier im Seifenschaum: Seifenblasen antippen, 3 Bonbons und 1 Lolli.
+  Keine Schrift im Spiel, man kann nicht verlieren, nichts wäscht von allein. Leertaste wirft auf den nächsten Fleck, Pfeiltasten wechseln die Figur.
+-->
+<style>
+  .pfeil { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: clamp(34px, 5vw, 66px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: #ff8a3c; padding: 0; cursor: pointer; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+  .pfeil svg { width: 60%; pointer-events: none; } .pfeil:disabled { opacity: .35; cursor: default; } .pfeil[hidden] { display: none; }
+  #figurZurueck { left: 1.2%; } #figurVor { right: 1.2%; }
+  .pfeil.ruft { animation: ruft .8s ease-in-out infinite alternate; } @keyframes ruft { to { transform: translateY(-50%) scale(1.25); } }
+</style>
+</head>
+<body>
+<script src="../spielkern.js"></script>
+<script src="werfen.js"></script>
+<script>
+const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
+  titel: { de: 'Biskotis Waschtag', en: 'Biskoti’s Wash Day', el: 'Το μπάνιο του Μπισκότι' },
+  spiel: { de: 'Waschtag: Tippe auf die Flecken, dann werden alle sauber.', en: 'Wash day: tap the muddy spots to wash everyone clean.', el: 'Ώρα για μπάνιο: πάτα τους λεκέδες για να καθαρίσουν όλοι.' } });
+const { g, W, H } = K;
+// Flecken: [x, y (0 bis 1 im Bild), Größe, Farbe, wie viele Bomben]
+const SCHLAMM = '#80522c', SCHOKO = '#4b2a18';
+const FIGUREN = [
+  { bild: K.bild('../bilder/shop/einzeln/zwerg-giesskanne.webp'), h: 640, seiten: [[[.42, .14, .13, SCHLAMM, 2], [.6, .37, .12, SCHOKO, 1], [.15, .8, .12, '#ff5fae', 1], [.5, .66, .13, SCHLAMM, 1], [.8, .9, .1, SCHLAMM, 1], [.4, .92, .09, SCHOKO, 1], [.86, .43, .09, '#2f8ee0', 1]]] },
+  { bild: K.bild('../bilder/shop/einzeln/zwergin-blumentopf.webp'), h: 640, seiten: [[[.42, .13, .13, SCHOKO, 2], [.62, .33, .1, SCHLAMM, 1], [.14, .56, .12, '#3fb54a', 1], [.88, .56, .12, '#ff9a1f', 1], [.24, .8, .13, SCHLAMM, 1], [.8, .77, .13, SCHLAMM, 1], [.5, .72, .1, SCHOKO, 1]]] },
+  { bild: K.bild('../bilder/shop/einzeln/zwerg-gemuese.webp'), h: 640, seiten: [[[.4, .12, .14, SCHLAMM, 2], [.54, .38, .12, '#9a6bf0', 1], [.25, .86, .13, SCHLAMM, 1], [.76, .68, .13, SCHOKO, 1], [.82, .92, .1, SCHLAMM, 1], [.86, .27, .09, SCHLAMM, 1], [.45, .62, .1, '#ff5fae', 1]]] },
+  { bild: K.bild('../bilder/biskoti-steht.webp'), h: 660, biskoti: true, seiten: [
+    [[.4, .13, .11, SCHLAMM, 2], [.66, .29, .09, SCHOKO, 1], [.16, .74, .12, SCHLAMM, 1], [.84, .76, .12, '#ff9a1f', 1], [.48, .58, .1, SCHOKO, 1], [.33, .93, .08, SCHLAMM, 1], [.66, .92, .08, SCHLAMM, 1]],
+    [[.58, .14, .11, SCHOKO, 2], [.3, .28, .09, '#ff5fae', 1], [.84, .7, .12, SCHLAMM, 1], [.18, .8, .11, '#3fb54a', 1], [.5, .47, .1, SCHLAMM, 1], [.42, .74, .09, SCHOKO, 1], [.65, .93, .08, SCHLAMM, 1]]] }];
+const PLATZ = { x: 600, y: 868 };
+let stand, nr, phase, phasenZeit, wackel, laeufe, blasen, letzterTipp, sauber, gab, matsch;
+// phase: 'kommt' (hüpft herein), 'spiel', 'dreht' (Biskoti zeigt die andere Seite), 'sauber' (schüttelt sich), 'geht', 'fest' (alle tanzen), 'fertig'
+const flecken = () => stand[nr].flecken, schmutzig = () => flecken().filter((f) => f.rest > 0);
+function fleckenMachen(liste) { return liste.map(([u, v, r, farbe, mal], i) => ({ u, v, r, farbe, mal, rest: mal, zeigt: 1, form: Array.from({ length: 14 }, (_, k) => .96 + .1 * Math.sin(k * 1.3464 + i * 1.7) + .08 * Math.sin(k * 2.244 + u * 9)), saat: i * 3 + u * 10 })); }
+function figurHolen(i, von = -1) {
+  nr = i; stand[i] = stand[i] || { seite: 0, flecken: fleckenMachen(FIGUREN[i].seiten[0]), alt: true }; phase = 'kommt'; phasenZeit = 0; wackel = 0; laeufe = []; matsch = 0; letzterTipp = K.zeit; stand[i].von = von; stand[i].alt = true; knoepfe();
+  [392, 494, 587].forEach((f, k) => K.klang(f, .14, 'triangle', .09, f * 1.3, k * .24));
+}
+function neu() { stand = []; sauber = [false, false, false, false]; blasen = []; gab = false; B.neu(); figurHolen(0); }
+
+// ---------- Werfen ----------
+const B = Werfen(K, { sonder: 'seife', landen(b) {
+  const s = b.gold; B.platsch(s ? 1.4 : 1); B.spritzen(b.zx, b.zy, s ? 60 : 32, null, s ? 1.5 : 1); for (let i = 0; i < (s ? 26 : 5); i++) blase(b.zx + (Math.random() - .5) * 160, b.zy + (Math.random() - .5) * 120);
+  if (phase === 'fest' || phase === 'fertig') return;
+  const f = FIGUREN[nr], m = masse(); if (Math.abs(b.zx - m.x) < m.w * .55 && b.zy > m.y - m.h - 30) { wackel = 1; kichern(); }
+  if (!['spiel', 'kommt'].includes(phase)) return;
+  const nahe = schmutzig().map((q) => { const p = ort(q); return { q, d: Math.hypot(b.zx - p.x, b.zy - p.y) }; }).sort((a, c) => a.d - c.d); if (!nahe.length) return;
+  if (s) nahe.slice(0, 3).forEach((n) => waschen(n.q, 1));
+  else if (nahe[0].d < nahe[0].q.r * m.h + 45) waschen(nahe[0].q, 1);
+  else laeufe.push({ x: b.zx, y: b.zy, q: nahe[0].q, t: 0 });   // daneben: das Wasser läuft zum nächsten Fleck
+} });
+function masse() { const f = FIGUREN[nr]; return { x: PLATZ.x, y: PLATZ.y, h: f.h, w: f.h * (f.bild.da() ? f.bild.naturalWidth / f.bild.naturalHeight : .8) }; }
+function ort(q) { const m = masse(), sp = stand[nr].seite ? -1 : 1; return { x: m.x + (q.u - .5) * m.w * sp, y: m.y - m.h + q.v * m.h }; }
+const kichern = () => { const t = 700 + Math.random() * 300; [1, 1.2, 1.05, 1.3].forEach((k, i) => K.klang(t * k, .08, 'triangle', .06, t * k * 1.15, .05 + i * .09)); };
+function waschen(q, menge) {
+  if (q.rest <= 0) return; q.rest = Math.max(0, q.rest - menge); const p = ort(q); B.spritzen(p.x, p.y, 16, q.farbe, .8); matsch = Math.min(1, matsch + .14); stand[nr].alt = true;
+  K.klang(500, .14, 'sine', .1, 1000); if (q.rest <= 0) { [1047, 1319].forEach((f, i) => K.klang(f, .18, 'triangle', .09, null, .06 + i * .07)); glitzer.push({ x: p.x, y: p.y, t: 0, r: q.r * 640 }); }
+}
+const glitzer = [];
+function blase(x, y, gross = 1) { if (blasen.length < 90) blasen.push({ x, y, r: (10 + Math.random() * 24) * gross, v: 40 + Math.random() * 70, ph: Math.random() * 6, t: 3 + Math.random() * 3 }); }
+function platzen(i) { const q = blasen[i]; blasen.splice(i, 1); B.spritzen(q.x, q.y, 6, '#ffd3ec', .4); K.klang(900 + Math.random() * 700, .09, 'sine', .09, 1900); }
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit;
+  if (phase === 'fest' || phase === 'fertig') { let n = 0; for (let i = blasen.length - 1; i >= 0; i--) if (Math.hypot(blasen[i].x - x, blasen[i].y - y) < blasen[i].r + 45) { platzen(i); n++; } if (!n) { K.konfetti(x, y, 14); B.spritzen(x, y, 14, '#ffd3ec', .7); K.klang(660 + Math.random() * 500, .12, 'triangle', .09); } for (let i = 0; i < 4; i++) blase(x + (Math.random() - .5) * 200, y + 80, 1.3); return; }
+  if (taste) { const q = schmutzig()[0]; if (q) ({ x, y } = ort(q)); else { x = PLATZ.x; y = 500; } } B.tipp(x, y);
+}
+
+// ---------- Knöpfe „zurück“ und „vor“ (vorige und nächste Figur) ----------
+const TEXT = { de: ['Vorige Figur', 'Nächste Figur'], en: ['Previous friend', 'Next friend'], el: ['Προηγούμενος φίλος', 'Επόμενος φίλος'] };
+const [knopfZurueck, knopfVor] = [['figurZurueck', 'M15 5 L8 12 L15 19'], ['figurVor', 'M9 5 L16 12 L9 19']].map(([id, weg]) => {
+  const k = document.createElement('button'); k.id = id; k.className = 'pfeil'; k.innerHTML = `<svg viewBox="0 0 24 24"><path d="${weg}" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; document.getElementById('buehne').appendChild(k); return k;
+});
+function knopfSprache() { const t = TEXT[localStorage.getItem('kekswelt-sprache')] || TEXT.de; knopfZurueck.setAttribute('aria-label', t[0]); knopfVor.setAttribute('aria-label', t[1]); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knopfSprache, 0)); knopfSprache();
+const darf = () => ['kommt', 'spiel'].includes(phase);
+function knoepfe() { knopfZurueck.hidden = knopfVor.hidden = !darf(); knopfZurueck.disabled = nr === 0; knopfVor.disabled = nr === 3; [knopfZurueck, knopfVor].forEach((k) => k.classList.remove('ruft')); }
+function blaettern(d) { if (!darf() || !FIGUREN[nr + d]) return; B.leeren(); figurHolen(nr + d, -d); }
+knopfZurueck.addEventListener('click', () => blaettern(-1)); knopfVor.addEventListener('click', () => blaettern(1));
+addEventListener('keydown', (e) => { if (e.code === 'ArrowLeft') blaettern(-1); if (e.code === 'ArrowRight') blaettern(1); });
+
+function schritt(dt) {
+  phasenZeit += dt; B.schritt(dt); wackel = Math.max(0, wackel - dt * 1.5);
+  for (let i = laeufe.length - 1; i >= 0; i--) { const q = laeufe[i]; q.t += dt * 1.7; if (q.t >= 1) { laeufe.splice(i, 1); waschen(q.q.rest > 0 ? q.q : schmutzig()[0] || q.q, .5); } }
+  for (let i = blasen.length - 1; i >= 0; i--) { const q = blasen[i]; q.y -= q.v * dt; q.x += Math.sin(K.zeit * 2 + q.ph) * 30 * dt; q.t -= dt; if (q.t <= 0 || q.y < -40) blasen.splice(i, 1); }
+  for (let i = glitzer.length - 1; i >= 0; i--) if ((glitzer[i].t += dt * 1.3) > 1) glitzer.splice(i, 1);
+  if (stand[nr]) flecken().forEach((q) => { const z = q.rest / q.mal; if (Math.abs(q.zeigt - z) > .004) { q.zeigt += (z - q.zeigt) * Math.min(1, dt * 6); stand[nr].alt = true; } });
+  if (phase === 'kommt' && phasenZeit > .95) { phase = 'spiel'; phasenZeit = 0; }
+  if (phase === 'spiel' && !sauber[nr] && !schmutzig().length && phasenZeit > .3) {
+    B.leeren();
+    if (FIGUREN[nr].seiten[stand[nr].seite + 1]) { phase = 'dreht'; phasenZeit = 0; knoepfe(); K.klang(400, .5, 'triangle', .12, 1200); }
+    else { sauber[nr] = true; phase = 'sauber'; phasenZeit = 0; knoepfe(); K.fanfare(); K.raus(PLATZ.x, 330, 'keks'); K.konfetti(PLATZ.x, 400, 80, 1.4); }
+  }
+  if (phase === 'spiel' && sauber[nr] && phasenZeit > 1.5) (nr < 3 ? knopfVor : knopfZurueck).classList.add('ruft');   // hier ist schon alles sauber: der Pfeil winkt
+  if (phase === 'dreht') { if (phasenZeit > .45 && !stand[nr].gedreht) { stand[nr].gedreht = true; stand[nr].seite = 1; stand[nr].flecken = fleckenMachen(FIGUREN[nr].seiten[1]); stand[nr].alt = true; } if (phasenZeit > .9) { phase = 'spiel'; phasenZeit = 0; letzterTipp = K.zeit; knoepfe(); } }
+  if (phase === 'sauber') {
+    if (phasenZeit > .7 && phasenZeit < 1.5) { const m = masse(); if (Math.random() < dt * 60) B.spritzen(m.x + (Math.random() - .5) * m.w, m.y - m.h * Math.random(), 4, null, 1.3); if (Math.random() < dt * 22) { B.nassesGlas(800, 380, 1, 1300); K.rauschen(.08, 1500, .2); } }   // schüttelt sich trocken
+    if (phasenZeit > 2.3) { phase = 'geht'; phasenZeit = 0; }
+  }
+  if (phase === 'geht' && phasenZeit > .7) { const n = [nr + 1, 0, 1, 2, 3].find((i) => sauber[i] === false); if (n !== undefined) figurHolen(n); else { phase = 'fest'; phasenZeit = 0; K.fanfare(); } }
+  if (phase === 'fest' || phase === 'fertig') {
+    if (Math.random() < dt * 9) blase(Math.random() * W, 860, 1.5); if (Math.floor(phasenZeit / .45) !== Math.floor((phasenZeit - dt) / .45) && phasenZeit < 14) K.klang([392, 494, 587, 494, 440, 523, 659, 523][Math.floor(phasenZeit / .45) % 8], .2, 'triangle', .07);
+    if (phasenZeit > .9 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(720 + i * 55, 300, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); }
+    if (phase === 'fest' && phasenZeit > 4.5 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); }
+  }
+}
+
+// ---------- Zeichnen ----------
+const schicht = document.createElement('canvas'), s = schicht.getContext('2d');
+function schmutzMalen(f, st) {   // Flecken nur dort, wo die Figur ist
+  const b = f.bild, w = Math.round(f.h * b.naturalWidth / b.naturalHeight), h = f.h; if (schicht.width !== w || schicht.height !== h) { schicht.width = w; schicht.height = h; } s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, w, h);
+  st.flecken.forEach((q) => { if (q.zeigt < .02) return; const r = q.r * h * (.62 + .38 * q.zeigt); s.globalAlpha = Math.min(1, q.zeigt * 1.3) * .94; s.save(); s.translate(q.u * w, q.v * h);
+    const klecks = (gr, dx, dy) => { s.beginPath(); const n = q.form.length, p = (k) => { const a = k / n * 6.2832, l = r * gr * q.form[(k + n) % n]; return [dx + Math.cos(a) * l, dy + Math.sin(a) * l]; }; for (let k = 0; k <= n; k++) { const [x, y] = p(k), [x2, y2] = p(k + 1); k ? s.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2) : s.moveTo((x + x2) / 2, (y + y2) / 2); } s.fill(); };
+    s.fillStyle = q.farbe; klecks(1, 0, 0); for (let i = 0; i < 6; i++) { const a = q.saat + i * 1.05, d = r * (1.15 + (i % 3) * .14); s.beginPath(); s.arc(Math.cos(a) * d, Math.sin(a) * d, r * (.09 + (i % 3) * .05), 0, 7); s.fill(); }
+    [[-.35, .85, .16], [.3, .95, .13]].forEach(([x, l, b2]) => { s.beginPath(); s.roundRect(x * r - b2 * r, 0, b2 * 2 * r, (l + .35) * r, b2 * r); s.fill(); });
+    s.fillStyle = 'rgba(0,0,0,.16)'; klecks(.6, r * .1, r * .14); s.fillStyle = 'rgba(255,255,255,.3)'; s.beginPath(); s.ellipse(-r * .36, -r * .4, r * .22, r * .11, -.6, 0, 7); s.fill(); s.restore(); });
+  s.globalAlpha = 1; s.globalCompositeOperation = 'destination-in'; s.drawImage(b, 0, 0, w, h); s.globalCompositeOperation = 'source-over'; st.alt = false;
+}
+function figurMalen() {
+  const f = FIGUREN[nr], st = stand[nr]; if (!f.bild.da()) return; const m = masse(); let x = m.x, hoch = 0, sx = st.seite ? -1 : 1, dreh = Math.sin(K.zeit * 1.8) * .012, sy = 1;
+  if (phase === 'kommt') { const u = Math.min(1, phasenZeit / .95), e = 1 - (1 - u) ** 2; x = m.x + (st.von < 0 ? -1 : 1) * (1 - e) * 1100; hoch = Math.abs(Math.sin(u * Math.PI * 3)) * 80 * (1 - u * .5); }
+  if (phase === 'geht') { const u = phasenZeit / .7; x = m.x - u * u * 1150; hoch = Math.abs(Math.sin(u * Math.PI * 3)) * 80; sx = 1; }
+  if (phase === 'dreht') { const u = Math.min(1, phasenZeit / .9); sx = Math.cos(u * Math.PI); hoch = Math.sin(u * Math.PI) * 60; }
+  if (phase === 'sauber') { const t = phasenZeit; if (t < .7) hoch = Math.sin(t / .7 * Math.PI) * 90; else if (t < 1.5) dreh = Math.sin(t * 55) * .06; else hoch = Math.abs(Math.sin((t - 1.5) * 8)) * 45; }
+  dreh += Math.sin(K.zeit * 30) * wackel * .05; sy = 1 + Math.sin(K.zeit * 26) * wackel * .025;
+  B.schatten(x, m.y - 6, m.w * .46 * (1 - hoch / 400), .26); if (st.alt) schmutzMalen(f, st);
+  g.save(); g.translate(x, m.y - hoch); g.rotate(dreh); g.scale(sx, sy); g.drawImage(f.bild, -m.w / 2, -m.h, m.w, m.h); if (st.flecken.some((q) => q.zeigt > .02)) g.drawImage(schicht, -m.w / 2, -m.h, m.w, m.h); g.restore();
+  if (phase === 'sauber' || sauber[nr]) { g.fillStyle = '#fff6c2'; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 11 + Math.sin(K.zeit * 6 + i * 1.7) * 9; if (r > 4) B.stern(x + Math.cos(a) * m.w * (.25 + (i % 3) * .13), m.y - hoch - m.h * (.15 + (i * .37 % .8)), r); } }
+}
+function blasenMalen() { blasen.forEach((q) => { g.globalAlpha = Math.min(1, q.t); const v = g.createRadialGradient(q.x - q.r * .3, q.y - q.r * .3, 1, q.x, q.y, q.r); v.addColorStop(0, 'rgba(255,255,255,.75)'); v.addColorStop(.6, 'rgba(215,240,255,.22)'); v.addColorStop(1, 'rgba(255,170,225,.6)'); g.fillStyle = v; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.stroke(); }); g.globalAlpha = 1; }
+function schaum(y, a) { for (let lage = 0; lage < 2; lage++) for (let i = 0; i < 23; i++) { const r = 62 + (i * 37 + lage * 19) % 34, x = i * 74 - 10 + lage * 36, yy = y + lage * 42 + Math.sin(K.zeit * 1.5 + i * 1.3 + lage) * 7; g.fillStyle = lage ? '#ffffff' : '#e3f3ff'; g.globalAlpha = a; g.beginPath(); g.arc(x, yy, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,190,230,.25)'; g.beginPath(); g.arc(x + r * .25, yy + r * .2, r * .5, 0, 7); g.fill(); } g.globalAlpha = 1; }
+function festMalen() {
+  const a = Math.min(1, phasenZeit * 1.5);
+  [[0, 215, 500], [1, 590, 490], [3, 975, 560], [2, 1365, 490]].forEach(([i, x, h], k) => { const b = FIGUREN[i].bild; if (!b.da()) return; const w = h * b.naturalWidth / b.naturalHeight, t = K.zeit * 7 + k * 1.57; g.save(); g.translate(x + Math.sin(t / 2) * 22, 840 - Math.abs(Math.sin(t)) * 40 + (1 - a) * 700); g.rotate(Math.sin(t / 2) * .09); g.scale(i === 3 && Math.sin(t / 4) < 0 ? -1 : 1, 1); g.drawImage(b, -w / 2, -h, w, h); g.restore(); });
+  schaum(860 + (1 - a) * 200, .96);
+}
+function malen() {
+  const fest = phase === 'fest' || phase === 'fertig';
+  if (fest) { festMalen(); blasenMalen(); B.wasserMalen(); return; }
+  g.fillStyle = `rgba(126,96,70,${.5 * matsch})`; g.beginPath(); g.ellipse(PLATZ.x, PLATZ.y + 2, 330 * (.6 + matsch * .4), 30, 0, 0, 7); g.fill(); g.fillStyle = `rgba(150,215,250,${.5 * matsch})`; g.beginPath(); g.ellipse(PLATZ.x + 40, PLATZ.y + 4, 230 * (.6 + matsch * .4), 18, 0, 0, 7); g.fill();
+  figurMalen();
+  laeufe.forEach((q) => { const z = ort(q.q); for (let i = 0; i < 8; i++) { const u = Math.max(0, q.t - i * .04); g.fillStyle = i ? 'rgba(120,205,255,.8)' : '#dff4ff'; g.beginPath(); g.arc(q.x + (z.x - q.x) * u + Math.sin(u * 12) * 14, q.y + (z.y - q.y) * u, 17 - i * 1.7, 0, 7); g.fill(); } });
+  glitzer.forEach((q) => { g.globalAlpha = 1 - q.t; g.fillStyle = '#fff8cf'; for (let i = 0; i < 6; i++) { const a = i * 1.05 + q.t; B.stern(q.x + Math.cos(a) * q.r * (.4 + q.t), q.y + Math.sin(a) * q.r * (.4 + q.t), 17 * (1 - q.t * .5)); } }); g.globalAlpha = 1;
+  blasenMalen(); B.eimerMalen(); B.wasserMalen(); B.handMalen(); B.glasMalen();
+  K.pille(24, 18, 372); FIGUREN.forEach((f, i) => { if (!f.bild.da()) return; const h = 56, w = h * f.bild.naturalWidth / f.bild.naturalHeight, x = 72 + i * 90; if (i === nr) { g.fillStyle = 'rgba(112,73,184,.2)'; g.beginPath(); g.roundRect(x - 40, 22, 80, 60, 26); g.fill(); } g.globalAlpha = sauber[i] || i === nr ? 1 : .4; g.drawImage(f.bild, x - w / 2, 24, w, h); g.globalAlpha = 1; if (sauber[i]) { g.fillStyle = '#ffc928'; g.strokeStyle = '#fff'; B.stern(x + 26, 68, 15); } });
+  if (phase === 'spiel' && !sauber[nr] && K.zeit - letzterTipp > 3 && schmutzig().length) { const p = ort(schmutzig()[0]); K.hand(p.x, p.y); }
+}
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="spiele.js"></script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

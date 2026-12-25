@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micks Boxstudio · Kikis Kekswelt</title>
+<!--
+  Spiel bei Mick (Start: nur im Zimmer, Bilderrahmen antippen, Puzzle lösen, dann der rosa Knopf).
+  Man schaut mit Micks Augen auf den Boxsack: unten sind seine zwei Boxhandschuhe.
+  Der Boxsack ist ein Überraschungssack: Biskoti hat Süßes darin versteckt, Mick boxt es heraus. Je mehr Treffer, desto mehr
+  Löcher bekommt der Sack. Mit dem letzten Kick platzt er, es regnet Süßes, und was man auffängt, darf man behalten. Drei Säcke:
+    1 Kekssack (blau)    – einfach boxen und kicken, dazu fliegende Kekse
+    2 Bonbonsack (rosa)  – mit Schloss: drei Felder leuchten nacheinander auf, in derselben Reihenfolge nachmachen (2, 3, 4)
+    3 Goldener Sack      – im Takt: tippen, wenn der goldene Ring genau auf dem Ziel liegt; darin steckt der Lolli
+  Danach Medaille, zurück ins Zimmer oder nochmal. Jeder Schlag zählt, egal wohin: Man kann nicht verlieren und nicht hängen bleiben, und wer nicht weiterweiß, dem zeigt eine Hand das richtige Feld.
+  Bonbons und Lollis sind die Währung der Kekswelt (localStorage 'kekswelt-bonbons' und 'kekswelt-lollis').
+  Keine Schrift im Spiel. Tastatur: Leertaste trifft das nächste Ziel.
+-->
+<style>
+  :root { --lila: #7049b8; --mint: #2bb3b1; --text: #2b2340; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 30%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+  .aussen { padding: 4px 14px 18px; }
+  .buehne { position: relative; width: 100%; max-width: min(1250px, max(420px, calc((100vh - 100px) * 16 / 9))); margin: 0 auto; aspect-ratio: 16 / 9;
+            border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .hinten { position: absolute; inset: 0; background: url(../bilder/boxen/zimmer.webp) center / cover; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .stufen { position: absolute; left: 1.2%; bottom: 2%; display: flex; gap: .6vw; z-index: 2; }
+  .rund { width: clamp(38px, 5vw, 66px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .78);
+          cursor: pointer; padding: 0; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
+  .stufen .rund[aria-pressed="true"] { background: #ff6fb8; transform: scale(1.1); }
+  .rund svg { width: 78%; height: 78%; pointer-events: none; }
+  .ton { position: absolute; right: 1.2%; bottom: 2%; z-index: 2; }
+  .ton[aria-pressed="false"] .wellen { display: none; }
+  .ton[aria-pressed="true"] .aus { display: none; }
+  .heim { left: 41% !important; background: radial-gradient(circle at 35% 30%, #6fe0dc, #1f9a98) !important; } #nochmal { left: 59%; }
+  .nochmal { position: absolute; left: 50%; top: 77%; transform: translate(-50%, -50%); width: 12%; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; z-index: 3;
+             background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); cursor: pointer; display: none; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  .nochmal.da { display: grid; } .nochmal svg { width: 60%; }
+  /* Handy quer: schmale Kopfzeile, das Spiel füllt die ganze Höhe */
+  @media (max-height: 480px) { header { padding: 3px 12px; } header img { width: 28px; height: 28px; border-width: 2px; } h1 { font-size: 1rem; } .sprache button { padding: 2px 8px; font-size: .8rem; }
+    .knopf { padding: 4px 10px; font-size: .8rem; } .aussen { padding: 2px 10px 4px; } .buehne { max-width: calc((100vh - 48px) * 16 / 9); max-width: calc((100dvh - 48px) * 16 / 9); border-radius: 12px; } }
+  :focus-visible { outline: 4px solid #ffd84a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="../bilder/puzzle/mick.webp" alt="">
+  <h1 id="titel">Micks Boxstudio</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" id="sprachgruppe">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf" id="zurueck" href="../haus/#erdbeer">Zurück ins Zimmer</a>
+  </div>
+</header>
+<div class="aussen">
+  <div class="buehne" id="buehne">
+    <div class="hinten"></div>
+    <canvas id="leinwand" role="img" tabindex="0"></canvas>
+    <div class="stufen" role="group" id="stufen"></div>
+    <button class="rund ton" id="ton" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9 h4 l5 -4 v14 l-5 -4 h-4Z" fill="#7049b8"/><path class="wellen" d="M15 9 q2.5 3 0 6 M18 6.5 q4.5 5.5 0 11" stroke="#7049b8" stroke-width="2" fill="none" stroke-linecap="round"/><path class="aus" d="M15 9 l6 6 M21 9 l-6 6" stroke="#e0438f" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button class="nochmal heim" id="heim"><svg viewBox="0 0 24 24"><path d="M11 5 L4 12 L11 19 M4.5 12 H20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="nochmal" id="nochmal"><svg viewBox="0 0 24 24"><path d="M19 12 a7 7 0 1 1 -2.2 -5.1" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M20 2.5 v6 h-6Z" fill="#fff"/></svg></button>
+  </div>
+</div>
+<script>
+// ---------- Sprache (nur Überschrift, Knopf und unsichtbare Beschriftungen) ----------
+const TEXTE = {
+  de: { titel: 'Micks Boxstudio', zurueck: 'Zurück ins Zimmer', sprache: 'Sprache', spiel: 'Boxsack: Tippe auf die leuchtenden Ziele. Handschuh heißt boxen, Turnschuh heißt kicken. Mit der Leertaste triffst du das nächste Ziel.', stufen: 'Stufen', stufe: 'Stufe', namen: ['', 'Aufwärmen', 'Merk-Boxen', 'Boxen im Takt'], ton: 'Ton', nochmal: 'Nochmal spielen' },
+  en: { titel: 'Mick’s Boxing Gym', zurueck: 'Back to the room', sprache: 'Language', spiel: 'Punching bag: tap the glowing targets. A glove means punch, a sneaker means kick. The space bar hits the next target.', stufen: 'Levels', stufe: 'Level', namen: ['', 'Warm-up', 'Memory boxing', 'Boxing to the beat'], ton: 'Sound', nochmal: 'Play again' },
+  el: { titel: 'Το γυμναστήριο του Μικ', zurueck: 'Πίσω στο δωμάτιο', sprache: 'Γλώσσα', spiel: 'Σάκος του μποξ: άγγιξε τους φωτεινούς στόχους. Το γάντι σημαίνει μπουνιά, το παπούτσι κλωτσιά. Με το πλήκτρο διαστήματος χτυπάς τον επόμενο στόχο.', stufen: 'Επίπεδα', stufe: 'Επίπεδο', namen: ['', 'Ζέσταμα', 'Μποξ μνήμης', 'Μποξ με ρυθμό'], ton: 'Ήχος', nochmal: 'Παίξε ξανά' },
+};
+const $ = (id) => document.getElementById(id);
+const ZEICHEN = ['',
+  '<g transform="translate(12 12.5) scale(1.25)"><path d="M-3.5 5 V1 C-7 0 -6 -6 -1 -6 C5 -6.5 6 -1 3.8 2 V5Z" fill="#e02c3a" stroke="#8f1420" stroke-width=".7"/><rect x="-4" y="4.4" width="8.4" height="3" rx="1" fill="#fff6e8" stroke="#8f1420" stroke-width=".6"/></g>',
+  '<path d="M2 12 S6 5.5 12 5.5 S22 12 22 12 S18 18.5 12 18.5 S2 12 2 12Z" fill="#fff" stroke="#2b5a94" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="#2f8ee0"/><circle cx="12" cy="12" r="1.8" fill="#16305a"/>',
+  '<path d="M9 18 V6 L19 4 V16" fill="none" stroke="#7049b8" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="6.6" cy="18" rx="3" ry="2.3" fill="#7049b8"/><ellipse cx="16.6" cy="16" rx="3" ry="2.3" fill="#7049b8"/>'];
+$('stufen').innerHTML = [1, 2, 3].map((n) => `<button class="rund" data-stufe="${n}"><svg viewBox="0 0 24 24">${ZEICHEN[n]}</svg></button>`).join('');
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+function texteSetzen() {
+  const t = TEXTE[sprache];
+  document.documentElement.lang = sprache;
+  document.title = t.titel + ' · Kikis Kekswelt';
+  $('titel').textContent = t.titel; $('zurueck').textContent = t.zurueck;
+  $('sprachgruppe').setAttribute('aria-label', t.sprache); $('leinwand').setAttribute('aria-label', t.spiel);
+  $('stufen').setAttribute('aria-label', t.stufen); $('ton').setAttribute('aria-label', t.ton); $('nochmal').setAttribute('aria-label', t.nochmal); $('heim').setAttribute('aria-label', t.zurueck);
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-label', t.stufe + ' ' + b.dataset.stufe + ': ' + t.namen[b.dataset.stufe]));
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+}
+$('sprachgruppe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]'); if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+texteSetzen();
+
+// ---------- Töne (selbst erzeugt, keine Dateien) ----------
+let ton = null, taktAn = localStorage.getItem('kekswelt-ton') !== 'aus';   // merkt sich, ob der Ton aus ist
+function tonAn() { if (!ton) { try { ton = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ton = null; } } if (ton && taktAn && ton.state === 'suspended') ton.resume(); }
+function klang(freq, dauer, art = 'sine', laut = .18, ende = null, start = 0) {
+  if (!ton || !taktAn) return;
+  const t = ton.currentTime + start, o = ton.createOscillator(), v = ton.createGain();
+  o.type = art; o.frequency.setValueAtTime(freq, t);
+  if (ende) o.frequency.exponentialRampToValueAtTime(ende, t + dauer);
+  v.gain.setValueAtTime(laut, t); v.gain.exponentialRampToValueAtTime(.001, t + dauer);
+  o.connect(v).connect(ton.destination); o.start(t); o.stop(t + dauer + .02);
+}
+function rauschen(dauer, freq, laut) {
+  if (!ton || !taktAn) return;
+  const n = Math.floor(ton.sampleRate * dauer), p = ton.createBuffer(1, n, ton.sampleRate), d = p.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const q = ton.createBufferSource(), f = ton.createBiquadFilter(), v = ton.createGain();
+  q.buffer = p; f.type = 'lowpass'; f.frequency.value = freq; v.gain.value = laut;
+  q.connect(f).connect(v).connect(ton.destination); q.start();
+}
+const TON = {
+  box: () => { rauschen(.12, 1500, .8); klang(170, .16, 'sine', .4, 60); },
+  kick: () => { rauschen(.18, 900, 1); klang(120, .26, 'sine', .5, 42); },
+  krach: () => { rauschen(.12, 4500, .5); klang(900, .08, 'square', .05, 300); },
+  gong: () => [1, 2.01, 2.99].forEach((k, i) => klang(620 * k, 1.1 - i * .25, 'sine', .16 / (i + 1))),
+  bling: () => { klang(1568, .12, 'sine', .08); klang(2093, .15, 'sine', .06, null, .05); },
+  bereit: () => [523, 784, 1047].forEach((f, i) => klang(f, .22, 'triangle', .12, null, i * .07)),
+  riss: () => { rauschen(.22, 5200, .55); klang(700, .16, 'sawtooth', .05, 180); },
+  nein: () => { klang(230, .22, 'triangle', .14, 150); klang(170, .3, 'triangle', .1, 110, .12); },
+  feld: (i) => klang([392, 523, 659][i], .38, 'triangle', .2),
+  fanfare: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => klang(f, .34, 'triangle', .13, null, i * .12)),
+};
+$('ton').addEventListener('click', () => { tonAn(); taktAn = !taktAn; localStorage.setItem('kekswelt-ton', taktAn ? 'an' : 'aus'); $('ton').setAttribute('aria-pressed', taktAn);
+  if (ton) { if (taktAn) ton.resume(); else ton.suspend(); }   // sofort ganz still
+});
+
+// ---------- Spielfeld ----------
+const W = 1600, H = 900, buehne = $('buehne'), leinwand = $('leinwand');
+let g = leinwand.getContext('2d');
+let massstab = 1;
+function groesse() {
+  const r = buehne.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  leinwand.width = Math.max(1, Math.round(r.width * dpr)); leinwand.height = Math.max(1, Math.round(r.height * dpr)); massstab = leinwand.width / W;
+  if (typeof bereit !== 'undefined') vorrat.clear();
+}
+var bereit;
+addEventListener('resize', groesse); groesse();
+const bild = (src) => { const i = new Image(); i.src = src; return i; };
+const SAECKE = ['', 'sack', 'sack-bonbon', 'sack-gold'].map((n) => (n ? bild(`../bilder/boxen/${n}.webp`) : null)), BISKOTI = bild('../bilder/boxen/biskoti.webp'), RIO = bild('../bilder/boxen/papagei.webp'),
+      HAND = bild('../bilder/boxen/handschuh.webp');   // Handschuh aus Teas Boxsack-Bild: Mick hat ihn abgenommen und angezogen
+// Vorgezeichnete Teile in genau der richtigen Größe: so läuft das Spiel auch auf langsamen Laptops flüssig
+const vorrat = new Map();
+function teil(name, b, h, malen) {   // Teil mit b x h Spielfeld-Einheiten, Mitte bei 0/0
+  let c = vorrat.get(name);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(b * massstab)); c.height = Math.max(1, Math.ceil(h * massstab));
+    const alt = g; g = c.getContext('2d'); g.setTransform(massstab, 0, 0, massstab, b / 2 * massstab, h / 2 * massstab); malen(); g = alt; vorrat.set(name, c);
+  }
+  g.drawImage(c, -b / 2, -h / 2, b, h);
+}
+const bildTeil = (name, b, br, ho) => { if (b.complete && b.naturalWidth) teil(name, br, ho, () => { g.imageSmoothingQuality = 'high'; g.drawImage(b, -br / 2, -ho / 2, br, ho); }); };
+function schein(farbe, r) {
+  teil('schein' + farbe + r, r * 2, r * 2, () => { const v = g.createRadialGradient(0, 0, r * .25, 0, 0, r); v.addColorStop(0, farbe); v.addColorStop(1, 'rgba(255, 200, 60, 0)'); g.fillStyle = v; g.fillRect(-r, -r, r * 2, r * 2); });
+}
+
+// Der Sack hängt oben an der Decke und schwingt wie ein Pendel. Ziele liegen auf dem Sack und schwingen mit.
+bereit = true;
+const HAKEN = { x: 800, y: -118 }, SACK = { s: .64, mx: 495, b: 1001, h: 1536, oben: 335, unten: 858, halb: 116 };
+const sack = { w: 0, v: 0, tief: 0, tv: 0, runde: 0, wackel: 0 };   // w = Winkel, v = Schwung, tief = nach hinten gedrückt
+function aufSack(dx, y) {   // Punkt auf dem Sack -> Stelle im Bild
+  const k = 1 - sack.tief * .1, rx = dx * k, ry = (y - HAKEN.y) * k, c = Math.cos(sack.w), s = Math.sin(sack.w);
+  return { x: HAKEN.x + rx * c - ry * s, y: HAKEN.y + rx * s + ry * c };
+}
+function vomBild(x, y) {     // Stelle im Bild -> Punkt auf dem Sack
+  const k = 1 - sack.tief * .1, c = Math.cos(-sack.w), s = Math.sin(-sack.w), ax = x - HAKEN.x, ay = y - HAKEN.y;
+  return { dx: (ax * c - ay * s) / k, y: HAKEN.y + (ax * s + ay * c) / k };
+}
+
+// ---------- Stand ----------
+let zeit = 0, stufe = 1, kraft = 0, sterne = 0, serie = 0, fertig = false, pause = 0, superBereit = false, superLaeuft = 0, zittern = 0, jubel = 0;
+const DAUER = 4.2, LUECKE = .3, GLEICHZEITIG = 2, SCHWUNG = [0, .6, .38, .34], TAKT = [0, 100, 92, 96];
+const geschafft = [false, false, false, false];   // welche Stufe hat schon ihren Stern
+let karte = 0;                                     // großes Zeichen zu Beginn einer Stufe
+// Stufe 2, Merk-Boxen: drei feste Felder auf dem Sack
+const FELD = [{ art: 'box', dx: -50, y: 462, farbe: '#ee3147' }, { art: 'box', dx: 50, y: 612, farbe: '#f2a51d' }, { art: 'kick', dx: 0, y: 772, farbe: '#2f8ee0' }];
+const merk = { folge: [], phase: 'zeigen', t: 0, i: 0, fehler: 0, hell: [0, 0, 0], ruhe: 0, hilfe: false };
+// Stufe 3, Boxen im Takt: auf welchen Schlägen (in Taktschlägen) ein Ziel getroffen werden soll, danach geht es von vorne los
+const LIED = [0, 2, 4, 6, 8, 9, 10, 12, 14, 16, 17, 18, 20, 22, 24, 25, 26, 28], LIEDLAENGE = 32, VORLAUF = 2;
+const takt = { b: 0, n: 0, runde: 0, letzter: -1 };
+let ersterTreffer = false, ziele = [], naechstes = .4, kekse = [], naechsterKeks = 4, zuletzt = null;
+const teile = [], fliegt = [], schlaege = [];
+if (localStorage.getItem('kekswelt-waehrung-stand') !== '3') {
+  localStorage.setItem('kekswelt-bonbons', 0); localStorage.setItem('kekswelt-lollis', 0); localStorage.setItem('kekswelt-waehrung-stand', '3');
+}
+let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0), lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
+let kekszahl = +(localStorage.getItem('kekswelt-kekse') || 0), treffer = 0;   // Kekse: derselbe Zähler wie in den Gärten; treffer: Punkte in dieser Runde
+const Z_PUNKTE = { x: 72, y: 142 }, Z_KEKS = { x: 66, y: 52 }, Z_BONBON = { x: 262, y: 52 }, Z_LOLLI = { x: 440, y: 52 }, huepf = { bonbon: 0, lolli: 0, keks: 0, treffer: 0 };
+const plus = [];   // kleine Zahlen, die beim Treffer hochsteigen
+function punkte(n, x, y) { treffer += n; huepf.treffer = 1; plus.push({ x, y, n, t: 0 }); }
+function kekseRaus(n, x, y) {   // Kekse purzeln heraus und fliegen zum Zähler (gleich gespeichert)
+  localStorage.setItem('kekswelt-kekse', +(localStorage.getItem('kekswelt-kekse') || 0) + n);
+  for (let i = 0; i < n; i++) fliegt.push({ x, y, vx: (i - (n - 1) / 2) * 170, vy: -330 - Math.random() * 120, art: 'keks', t: -i * .08, f: '' });
+}
+function stufeSetzen(n) {
+  stufe = n; kraft = 0; superBereit = false; ziele = []; kekse = []; naechstes = .3; naechsterKeks = 4; serie = 0; ersterTreffer = false; karte = 1.5; pause = 0;
+  sackWeg = false; sackFall = 1; sack.w = sack.v = 0; regen.an = false; fang.length = 0; fetzen.length = 0;
+  sterne = geschafft.filter(Boolean).length;
+  if (n === 2) { merk.folge = []; merkWeiter(); }
+  if (n === 3) { takt.b = -5; takt.n = 0; takt.runde = 0; takt.letzter = -6; }
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.stufe === n));
+}
+function neuAnfangen(n, alles) {
+  if (alles || fertig) { geschafft.fill(false); treffer = 0; }
+  fertig = false; $('nochmal').classList.remove('da'); $('heim').classList.remove('da'); stufeSetzen(n); TON.gong();
+}
+$('stufen').addEventListener('click', (e) => { const b = e.target.closest('[data-stufe]'); if (b) { tonAn(); neuAnfangen(+b.dataset.stufe); } });
+$('nochmal').addEventListener('click', () => { tonAn(); neuAnfangen(1, true); });
+$('heim').addEventListener('click', () => { location.href = $('zurueck').href; });
+
+// ---------- Stufe 2: Merk-Boxen ----------
+function merkWeiter() {   // ein Schlag kommt dazu (am Anfang zwei), nie dreimal derselbe hintereinander
+  const f = merk.folge;
+  do { let k; do { k = Math.floor(Math.random() * 3); } while (f.length > 1 && f[f.length - 1] === k && f[f.length - 2] === k || f.length === 1 && f[0] === k); f.push(k); } while (f.length < 2);
+  merk.fehler = 0; merkZeigen(1.5);
+}
+function merkZeigen(warten) { merk.phase = 'zeigen'; merk.t = -warten; merk.i = 0; merk.ruhe = 0; merk.hilfe = false; }
+function merkRechnen(dt) {
+  merk.hell = merk.hell.map((h) => Math.max(0, h - dt * 2.6));
+  if (merk.phase === 'dran') { merk.ruhe += dt; if (merk.ruhe > 2.2) merk.hilfe = true; }   // wer überlegt, bekommt nach zwei Sekunden Hilfe
+  if (superBereit || merk.phase !== 'zeigen' || karte > .3) return;
+  merk.t += dt;
+  if (merk.i < merk.folge.length) { if (merk.t >= merk.i * .8) { const k = merk.folge[merk.i++]; merk.hell[k] = 1.35; TON.feld(k); } }
+  else if (merk.t >= merk.folge.length * .8 + .1) { merk.phase = 'dran'; merk.i = 0; }
+}
+function merkTippen(x, y) {
+  let k = 0, bd = 1e9; FELD.forEach((z, i) => { const p = aufSack(z.dx, z.y), d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; k = i; } });
+  const p = aufSack(FELD[k].dx, FELD[k].y), z = FELD[k];
+  if (merk.phase !== 'dran') { const q = aufSack(FELD[k].dx, FELD[k].y); schlag(FELD[k].art, q.x, q.y, false, () => { TON[FELD[k].art](); stossen(FELD[k].art, q.x, .3); jederSchlag(q); }); return; }   // auch beim Zuschauen darf man boxen
+  const richtig = merk.folge[merk.i] === k;
+  if (richtig) merk.i++;
+  const fertigeReihe = richtig && merk.i >= merk.folge.length;
+  if (fertigeReihe) merk.phase = 'warten';
+  if (richtig) { merk.ruhe = 0; merk.hilfe = false; } else { merk.fehler++; merk.hilfe = true; }   // falsch: nichts geht verloren, die Hand zeigt das richtige Feld
+  schlag(z.art, p.x, p.y, false, () => {
+    merk.hell[k] = 1.2; TON[z.art](); stossen(z.art, p.x, richtig ? 1 : .5);
+    if (!richtig) { jederSchlag(p); return; }   // auch das falsche Feld macht den Sack kaputt, das richtige nur viel schneller
+    ersterTreffer = true; TON.feld(k); punkte(2, p.x, p.y); jubel = Math.max(jubel, .6); funken(p.x, p.y, 16, 1, [z.farbe, '#ffffff', '#ffd23f']);
+    if (!fertigeReihe) return;
+    jubel = 1.4; punkte(merk.folge.length, p.x - 180, p.y - 40); funken(800, 480, 50, 1.3); setTimeout(TON.bereit, 160);
+    krafter(.3335); if (!superBereit && !sackWeg) merkWeiter();
+  });
+}
+
+// ---------- Stufe 3: Boxen im Takt ----------
+const schlagDauer = () => 60 / TAKT[3];
+function taktRechnen(dt) {
+  if (superBereit) return;
+  takt.b += dt / schlagDauer();
+  // Ziele rechtzeitig vorher zeigen
+  while (LIED[takt.n] + takt.runde * LIEDLAENGE - VORLAUF <= takt.b) {
+    const wann = LIED[takt.n] + takt.runde * LIEDLAENGE, art = takt.n % 3 === 2 ? 'kick' : 'box', links = takt.n % 2 ? 1 : -1;
+    ziele.push({ art, dx: art === 'kick' ? links * 25 : links * 50, y: art === 'kick' ? 770 : [450, 540, 620][takt.n % 3], t: 0, dauer: 1e9, wann });
+    if (++takt.n >= LIED.length) { takt.n = 0; takt.runde++; }
+  }
+  for (let i = ziele.length - 1; i >= 0; i--) { ziele[i].t += dt; if (takt.b > ziele[i].wann + .62) { ziele.splice(i, 1); serie = 0; } }
+  const ganz = Math.floor(takt.b * 2);   // Trommel genau zum Bild: jeder halbe Schlag
+  if (ganz > takt.letzter) {
+    takt.letzter = ganz; const k = ((ganz % 8) + 8) % 8;
+    if (k % 2 === 0) jubel = Math.max(jubel, .45);
+    if (taktAn) { if (k === 0 || k === 4) klang(120, .18, 'sine', .3, 45); if (k === 2 || k === 6) { rauschen(.07, 3000, .16); klang(240, .09, 'triangle', .1, 120); } klang(6200, .025, 'square', .007); }
+  }
+}
+function taktTippen(x, y) {
+  let z = null; ziele.forEach((q) => { if (!z || q.wann < z.wann) z = q; });
+  const ab = z ? (takt.b - z.wann) * schlagDauer() : 9;
+  if (!z || ab < -.45) {   // zu früh: ein leichter Schlag, das Ziel bleibt
+    const p = aufSack(z ? z.dx : 0, z ? z.y : 560), art = z ? z.art : 'box'; schlag(art, p.x, p.y, false, () => { TON[art](); stossen(art, p.x, .5); jederSchlag(p); }); return;
+  }
+  const p = aufSack(z.dx, z.y), genau = Math.abs(ab) < .22; ziele.splice(ziele.indexOf(z), 1); ersterTreffer = true;
+  schlag(z.art, p.x, p.y, false, () => {
+    TON[z.art](); stossen(z.art, p.x); serie++; jubel = 1; punkte(genau ? 3 : 2, p.x, p.y);
+    funken(p.x, p.y, genau ? 34 : 14, genau ? 1.2 : .8, genau ? ['#ffd23f', '#fff3a0', '#ffffff'] : ['#ff4d5e', '#4aa8ff', '#ffffff']);
+    if (genau) TON.bling();
+    krafter(genau ? .085 : .06);
+  });
+}
+
+function neuesZiel() {
+  for (let versuch = 0; versuch < 12; versuch++) {
+    const art = Math.random() < .36 ? 'kick' : 'box';
+    const dx = (Math.random() - .5) * 120, y = art === 'kick' ? 725 + Math.random() * 80 : 420 + Math.random() * 230;
+    if (ziele.some((z) => Math.hypot(z.dx - dx, z.y - y) < 135)) continue;
+    if (zuletzt && Math.hypot(zuletzt.dx - dx, zuletzt.y - y) < 70) continue;
+    zuletzt = { dx, y }; ziele.push({ art, dx, y, t: 0, dauer: DAUER }); return;
+  }
+}
+const FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a', '#ffffff', '#2f8ee0'];
+function funken(x, y, anzahl, kraftF = 1, farben = FARBEN, art = 'stern') {
+  for (let i = 0; i < anzahl && teile.length < 260; i++) {
+    const w = Math.random() * 6.283, v = (120 + Math.random() * 420) * kraftF;
+    teile.push({ x, y, vx: Math.cos(w) * v, vy: Math.sin(w) * v - 140 * kraftF, r: 6 + Math.random() * 9, rot: Math.random() * 6, vr: (Math.random() - .5) * 12, f: farben[i % farben.length], t: 0, dauer: .6 + Math.random() * .7 * kraftF, art });
+  }
+}
+function belohnung(x, y, art) { fliegt.push({ x, y, vx: (Math.random() - .5) * 260, vy: -380, art, t: 0, f: FARBEN[Math.floor(Math.random() * 6)] }); }
+function gutschreiben(art) {   // gleich merken, auch wenn man das Spiel sofort verlässt
+  if (art === 'lolli') localStorage.setItem('kekswelt-lollis', +(localStorage.getItem('kekswelt-lollis') || 0) + 1);
+  else localStorage.setItem('kekswelt-bonbons', +(localStorage.getItem('kekswelt-bonbons') || 0) + 1);
+}
+
+// ---------- Boxen und Kicken ----------
+let letzteHand = 1;
+function schlag(art, x, y, stark, dann) {
+  const seite = art === 'box' ? (Math.abs(x - 800) > 45 ? Math.sign(x - 800) : -letzteHand) : (x >= 800 ? 1 : -1);
+  if (art === 'box') letzteHand = seite;
+  schlaege.push({ art, x, y, seite, t: 0, dauer: art === 'box' ? .26 : stark ? .5 : .36, getroffen: false, dann });
+}
+let schlagZahl = 0;
+function jederSchlag(p) {   // Regel: JEDER Schlag bringt etwas, egal wohin man tippt. Nach höchstens 25 Schlägen ist jeder Sack kaputt
+  punkte(1, p.x, p.y); funken(p.x, p.y, 9, .7, ['#ffffff', '#ffe9a8', '#e2a85f'], 'kruemel');
+  if (++schlagZahl % 6 === 0) kekseRaus(1, p.x, p.y);   // jeder sechste schüttelt einen Keks heraus
+  krafter(.041);
+}
+function krafter(p) {   // kraft = wie kaputt der Sack schon ist (0 bis 1)
+  if (superBereit || fertig || sackWeg) return;
+  const vorher = Math.floor(kraft * 5 + .001); kraft = Math.min(1, kraft + p);
+  if (Math.floor(kraft * 5 + .001) > vorher && kraft < 1) { const q = LOECHER[vorher], m = aufSack(q[0], q[1]); TON.riss(); funken(m.x, m.y, 14, .8, ['#e2a85f', '#ffd23f', '#ffffff'], 'kruemel'); }
+  if (kraft >= 1) { superBereit = true; ziele = [{ art: 'super', dx: 0, y: 585, t: 0, dauer: 1e9 }]; TON.bereit(); }
+}
+function tippen(x, y) {
+  if (fertig || pause > 0 || superLaeuft > 0 || karte > .7 || schlaege.length > 3) return;
+  if (regen.an) { fangen(x, y); return; }
+  if (superBereit) { if (ziele[0]) treffen(ziele[0]); return; }   // Superkick: irgendwohin tippen genügt
+  if (stufe === 2) { merkTippen(x, y); return; }
+  if (stufe === 3) { taktTippen(x, y); return; }
+  for (let i = kekse.length - 1; i >= 0; i--) {
+    const k = kekse[i];
+    if (Math.hypot(k.x - x, k.y - y) < 92) {
+      kekse.splice(i, 1);
+      schlag('box', k.x, k.y, false, () => { TON.krach(); funken(k.x, k.y, 26, 1, ['#e2a85f', '#c98a45', '#5a3518', '#f3cf95'], 'kruemel'); krafter(.12); jubel = 1; punkte(2, k.x, k.y); kekseRaus(1, k.x, k.y); });
+      return;
+    }
+  }
+  let best = null, bd = 175;   // großzügig: es reicht, in die Nähe zu tippen
+  ziele.forEach((z) => { const p = aufSack(z.dx, z.y), d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = z; } });
+  if (best) { treffen(best); return; }
+  // sonst schlägt oder kickt Mick auf den Sack, egal wohin man tippt, und auch das zählt ein bisschen
+  const s = vomBild(x, y), sy = Math.max(400, Math.min(820, s.y)), p = aufSack(Math.max(-70, Math.min(70, s.dx)), sy);
+  const art = sy > 690 ? 'kick' : 'box';
+  schlag(art, p.x, p.y, false, () => { TON[art](); stossen(art, p.x, .6); jederSchlag(p); });
+}
+function stossen(art, x, f = 1) {
+  const richt = x > 800 + Math.sin(-sack.w) * 500 ? -1 : 1;   // rechts getroffen, schwingt nach links
+  sack.v += -richt * (art === 'kick' ? 1.7 : .95) * f * SCHWUNG[stufe];
+  sack.v = Math.max(-2.6, Math.min(2.6, sack.v)); sack.tv += (art === 'kick' ? 9 : 6) * f; sack.wackel = 1; zittern = Math.max(zittern, art === 'kick' ? 9 * f : 5 * f);
+}
+function treffen(z) {
+  ziele.splice(ziele.indexOf(z), 1); ersterTreffer = true;
+  const p = aufSack(z.dx, z.y);
+  if (z.art === 'super') { superkick(p); return; }
+  schlag(z.art, p.x, p.y, false, () => {
+    TON[z.art](); serie++; jubel = Math.max(jubel, .7); punkte(2, p.x, p.y);
+    stossen(z.art, p.x);
+    funken(p.x, p.y, 14 + Math.min(serie, 20), 1, z.art === 'kick' ? ['#4aa8ff', '#ffffff', '#ffd23f'] : ['#ff4d5e', '#ffffff', '#ffd23f']);
+    krafter(.075);
+  });
+}
+function superkick(p) {   // der letzte Kick: der Sack platzt auf
+  schlag('kick', p.x, p.y, true, () => { TON.kick(); platzen(p); });
+}
+// ---------- Der Sack platzt, es regnet Süßes ----------
+const INHALT = [[], [['keks', 14], ['linse', 6]], [['keks', 7], ['bonbon', 2], ['linse', 9]], [['keks', 7], ['bonbon', 1], ['linse', 7], ['lolli', 1]]];
+const regen = { an: false, t: 0, warten: [] }, fang = [], fetzen = [];
+let sackWeg = false, sackFall = 0;
+function platzen(p) {
+  const m = aufSack(0, 600); sackWeg = true; superBereit = false; ziele = []; kekse = []; zittern = 26; jubel = 3;
+  TON.krach(); rauschen(.5, 1600, 1); klang(90, .5, 'sine', .5, 35); TON.fanfare(); punkte(10, m.x, m.y);
+  funken(m.x, m.y, 80, 1.7);
+  for (let i = 0; i < 8; i++) { const sx = i % 2, sy = i >> 1, q = aufSack((sx - .5) * 110, 410 + sy * 130); fetzen.push({ sx, sy, x: q.x, y: q.y, vx: (sx - .5) * (500 + Math.random() * 700), vy: -300 - Math.random() * 500, rot: sack.w, vr: (Math.random() - .5) * 14, t: 0 }); }
+  regen.an = true; regen.t = 0; regen.warten = [];
+  INHALT[stufe].forEach(([art, n]) => { for (let i = 0; i < n; i++) regen.warten.push(art); });
+  for (let i = regen.warten.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [regen.warten[i], regen.warten[j]] = [regen.warten[j], regen.warten[i]]; }
+  if (stufe === 3) { regen.warten = regen.warten.filter((a) => a !== 'lolli'); regen.warten.push('lolli'); }   // der Lolli kommt zum Schluss
+  for (let i = 0; i < 6; i++) suessesFaellt(regen.warten.shift(), m.x, m.y - 60, true);   // die ersten springen gleich aus dem Loch
+}
+function suessesFaellt(art, x, y, hoch) {
+  fang.push({ art, x, y, vx: hoch ? (Math.random() - .5) * 900 : (Math.random() - .5) * 90, vy: hoch ? -420 - Math.random() * 260 : 60, rot: Math.random() * 6, vr: (Math.random() - .5) * 5, liegt: 0, f: FARBEN[Math.floor(Math.random() * 6)] });
+}
+function regenRechnen(dt) {
+  regen.t += dt;
+  if (regen.warten.length && regen.t > .9) { regen.t -= .26; const art = regen.warten.shift(); suessesFaellt(art, art === 'lolli' ? 800 : 330 + Math.random() * 940, -60, false); }
+  for (let i = fang.length - 1; i >= 0; i--) {
+    const k = fang[i], tempo = k.art === 'lolli' ? 190 : 260, boden = k.art === 'lolli' ? 770 : 838;
+    if (!k.liegt) {
+      k.vy = Math.min(k.vy + 640 * dt, tempo); k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.vx *= Math.exp(-.9 * dt);
+      if (k.x < 90 || k.x > 1470) { k.vx *= -1; k.x = Math.max(90, Math.min(1470, k.x)); }
+      if (k.y > boden) { k.y = boden; k.liegt = .001; }
+    } else { k.liegt += dt; if (k.liegt > 5) { fang.splice(i, 1); einsammeln(k); fliegt.push({ x: k.x, y: k.y, vx: 0, vy: 0, art: k.art, t: .7, f: k.f }); } }   // was liegen bleibt, fliegt von selbst zum Zähler
+  }
+  if (!regen.warten.length && !fang.length) sackFertig();
+}
+function einsammeln(k) {   // gleich gespeichert, auch wenn man sofort weggeht
+  if (k.art === 'keks') localStorage.setItem('kekswelt-kekse', +(localStorage.getItem('kekswelt-kekse') || 0) + 1);
+  else if (k.art !== 'linse') gutschreiben(k.art);
+}
+function fangen(x, y) {
+  const nah = fang.map((k) => [Math.hypot(k.x - x, k.y - y), k]).filter(([d]) => d < 190).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, k]) => k);
+  const zx = nah.length ? nah[0].x : x, zy = nah.length ? nah[0].y : Math.min(y, 780);
+  nah.forEach((k) => { fang.splice(fang.indexOf(k), 1); einsammeln(k); });
+  schlag('box', zx, zy, false, () => {
+    if (!nah.length) return;
+    TON.bling(); jubel = Math.max(jubel, .6); punkte(nah.length, zx, zy); funken(zx, zy, 8 * nah.length, .6, ['#ffd23f', '#ffffff', '#ff6fb8']);
+    nah.forEach((k) => { if (k.art !== 'linse') fliegt.push({ x: k.x, y: k.y, vx: 0, vy: 0, art: k.art, t: .7, f: k.f }); });
+    if (nah.some((k) => k.art === 'lolli')) { TON.fanfare(); funken(zx, zy, 60, 1.4); }
+  });
+}
+function sackFertig() {
+  regen.an = false; geschafft[stufe] = true; sterne = geschafft.filter(Boolean).length; kraft = 0; ziele = [];
+  if (sterne < 3) { pause = .5; TON.gong(); return; }
+  fertig = true; TON.fanfare();
+  for (let k = 0; k < 9; k++) setTimeout(() => funken(150 + Math.random() * 1300, 80 + Math.random() * 200, 40, 1.2), k * 230);
+  setTimeout(() => { if (fertig) { $('nochmal').classList.add('da'); $('heim').classList.add('da'); } }, 1200);
+}
+const naechsteStufe = () => [1, 2, 3].find((n) => n > stufe && !geschafft[n]) || [1, 2, 3].find((n) => !geschafft[n]) || 1;
+leinwand.addEventListener('pointerdown', (e) => {
+  tonAn(); e.preventDefault();
+  const r = leinwand.getBoundingClientRect(); tippen((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+});
+document.addEventListener('keydown', (e) => {
+  const zahl = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+  if (stufe === 2 && !superBereit && zahl >= 0) { tonAn(); const p = aufSack(FELD[zahl].dx, FELD[zahl].y); tippen(p.x, p.y); return; }
+  if (e.code !== 'Space' || e.target.closest('button, a')) return;
+  e.preventDefault(); if (e.repeat) return; tonAn();
+  if (regen.an) { const k = fang[0]; if (k) tippen(k.x, k.y); return; }
+  if (ziele[0]) { const p = aufSack(ziele[0].dx, ziele[0].y); tippen(p.x, p.y); } else { const p = aufSack(0, 560); tippen(p.x, p.y); }
+});
+
+// ---------- Zeichnen ----------
+function sternPfad(x, y, r, rot = -Math.PI / 2) {
+  g.beginPath(); for (let i = 0; i < 10; i++) { const w = rot + i * Math.PI / 5, q = i % 2 ? r * .47 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath();
+}
+function handschuh(x, y, winkel, gr, spiegel, feuer) {   // gemalter Handschuh, zeigt nach oben, dazu der Ärmel von Micks blauem Pulli
+  g.save(); g.translate(x, y); g.rotate(winkel); g.scale(gr * spiegel, gr);
+  if (feuer) { g.save(); g.translate(0, -10); schein('rgba(255, 176, 46, .85)', 175); g.restore(); }
+  g.save(); g.translate(8, 340);
+  teil('aermel', 170, 520, () => {
+    const v = g.createLinearGradient(-66, 0, 66, 0); v.addColorStop(0, '#9cc9f5'); v.addColorStop(.5, '#72abea'); v.addColorStop(1, '#3f78bd');
+    g.fillStyle = v; g.strokeStyle = '#2b5a94'; g.lineWidth = 4; g.beginPath(); g.moveTo(-52, -256); g.lineTo(-76, 256); g.lineTo(76, 256); g.lineTo(52, -256); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(43, 90, 148, .45)'; g.lineWidth = 5; [-180, -120].forEach((q) => { g.beginPath(); g.moveTo(-50, q); g.quadraticCurveTo(0, q + 22, 50, q); g.stroke(); });
+  });
+  g.restore();
+  bildTeil('hand', HAND, 190, 190 * (HAND.naturalHeight / HAND.naturalWidth || 1.4));
+  g.restore();
+}
+function turnschuh(gr) {      // Spitze nach links, Sohle unten
+  g.save(); g.scale(gr, gr);
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#24406b'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(-88, 30); g.quadraticCurveTo(-96, 52, -76, 54); g.lineTo(74, 54); g.quadraticCurveTo(90, 52, 84, 28); g.closePath(); g.fill(); g.stroke();
+  const v = g.createLinearGradient(0, -60, 0, 34); v.addColorStop(0, '#5fb4ff'); v.addColorStop(1, '#1f66c9'); g.fillStyle = v;
+  g.beginPath(); g.moveTo(-88, 32); g.bezierCurveTo(-92, 2, -58, -4, -30, -20); g.lineTo(4, -60); g.lineTo(70, -56); g.bezierCurveTo(78, -20, 86, 10, 84, 32); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-88, 32); g.bezierCurveTo(-90, 10, -72, 2, -56, 0); g.quadraticCurveTo(-46, 18, -50, 32); g.closePath(); g.fill(); g.stroke();
+  g.lineCap = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.moveTo(-34, -6); g.lineTo(-16, 6); g.moveTo(-20, -22); g.lineTo(-2, -10); g.moveTo(-8, -38); g.lineTo(12, -26); g.stroke();
+  sternPfad(42, 2, 19); g.fillStyle = '#ffd23f'; g.fill();
+  g.strokeStyle = '#24406b'; g.lineWidth = 3; g.beginPath(); g.moveTo(-84, 43); g.lineTo(80, 43); g.stroke();
+  g.restore();
+}
+function schuhVonOben() {      // so sieht man den eigenen Fuß beim Kicken: Spitze nach oben, Schnürsenkel zu einem hin
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#24406b'; g.lineWidth = 5;   // Sohle
+  g.beginPath(); g.moveTo(-50, 96); g.bezierCurveTo(-60, 30, -76, -20, -66, -72); g.bezierCurveTo(-56, -128, 60, -132, 72, -70); g.bezierCurveTo(80, -20, 60, 30, 50, 96); g.closePath(); g.fill(); g.stroke();
+  let v = g.createLinearGradient(-60, 0, 60, 0); v.addColorStop(0, '#6bbcff'); v.addColorStop(.5, '#3a8fe8'); v.addColorStop(1, '#1b5cb8'); g.fillStyle = v;
+  g.beginPath(); g.moveTo(-44, 96); g.bezierCurveTo(-52, 30, -64, -20, -56, -62); g.bezierCurveTo(-46, -110, 52, -112, 60, -60); g.bezierCurveTo(68, -20, 52, 30, 44, 96); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-57, -56); g.bezierCurveTo(-46, -110, 52, -112, 61, -54); g.quadraticCurveTo(2, -84, -57, -56); g.closePath(); g.fill(); g.stroke();   // weiße Kappe
+  g.fillStyle = '#e9f3ff'; g.beginPath(); g.moveTo(-24, -52); g.quadraticCurveTo(2, -64, 28, -52); g.lineTo(30, 62); g.lineTo(-28, 62); g.closePath(); g.fill(); g.lineWidth = 3.5; g.stroke();   // Lasche
+  [-38, -14, 10, 34].forEach((y) => { g.strokeStyle = '#24406b'; g.lineWidth = 13; g.beginPath(); g.moveTo(-32, y + 8); g.lineTo(35, y - 6); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.moveTo(-32, y + 8); g.lineTo(35, y - 6); g.stroke(); });
+  g.strokeStyle = '#24406b'; g.lineWidth = 11; g.beginPath(); g.moveTo(2, 52); g.quadraticCurveTo(-36, 34, -34, 62); g.quadraticCurveTo(-18, 76, 2, 54); g.quadraticCurveTo(40, 34, 38, 62); g.quadraticCurveTo(22, 78, 2, 54); g.stroke(); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.stroke();   // Schleife
+  g.fillStyle = '#123f86'; g.beginPath(); g.ellipse(0, 92, 47, 19, 0, 0, 7); g.fill(); g.strokeStyle = '#24406b'; g.lineWidth = 4; g.stroke();
+}
+function bein(x, y, seite, stark) {   // kommt aus der Mitte von unten, wie beim Blick auf das eigene Bein
+  const w = Math.atan2(x - (800 + seite * 70), 1330 - y);
+  g.save(); g.translate(x, y); g.rotate(w);
+  if (stark) schein('rgba(255, 210, 60, .95)', 215);
+  g.save(); g.translate(0, 390);
+  teil('hose', 250, 640, () => {
+    g.fillStyle = '#fff'; g.strokeStyle = '#8ea3c4'; g.lineWidth = 3; g.beginPath(); g.roundRect(-42, -308, 84, 60, 14); g.fill(); g.stroke();   // Socke
+    const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#6d90c4'); v.addColorStop(.45, '#4a6da3'); v.addColorStop(1, '#2a4574'); g.fillStyle = v; g.strokeStyle = '#1f3357'; g.lineWidth = 5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-60, -262); g.lineTo(-112, 316); g.lineTo(112, 316); g.lineTo(60, -262); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#9fbde6'; g.beginPath(); g.roundRect(-67, -278, 134, 42, 12); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255, 214, 130, .75)'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.moveTo(34, -232); g.lineTo(62, 316); g.stroke(); g.setLineDash([]);
+  });
+  g.restore();
+  g.translate(0, 34); teil('fuss', 170, 250, schuhVonOben); g.restore();
+}
+function bonbonMalen(x, y, gr, farbe, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh); g.scale(gr, gr); g.fillStyle = farbe;
+  g.beginPath(); g.moveTo(-14, 0); g.lineTo(-26, -10); g.lineTo(-26, 10); g.closePath(); g.fill(); g.beginPath(); g.moveTo(14, 0); g.lineTo(26, -10); g.lineTo(26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 9, -2.8, -.3); g.stroke(); g.restore();
+}
+function lolliMalen(x, y, gr, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(Math.sin(dreh) * .2); g.scale(gr, gr); g.fillStyle = '#fff'; g.fillRect(-2.5, 8, 5, 30);
+  for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(0, -6); g.arc(0, -6, 18, k * Math.PI / 4 + dreh, (k + 1) * Math.PI / 4 + dreh); g.closePath(); g.fillStyle = ['#ff6fb8', '#fff', '#2bb3b1', '#fff'][k % 4]; g.fill(); }
+  g.strokeStyle = '#ff6fb8'; g.lineWidth = 2; g.beginPath(); g.arc(0, -6, 18, 0, 7); g.stroke(); g.restore();
+}
+function keksBild() {
+  const v = g.createRadialGradient(-16, -18, 4, 0, 0, 56); v.addColorStop(0, '#f8d79a'); v.addColorStop(1, '#c9853c'); g.fillStyle = v; g.strokeStyle = '#8a5524'; g.lineWidth = 4;
+  g.beginPath(); g.arc(0, 0, 52, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#4c2a14';
+  [[-20, -16, 9], [14, -26, 8], [24, 10, 10], [-8, 14, 9], [-30, 16, 6], [4, 34, 7]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+}
+function keksMalen(k) {
+  g.save(); g.translate(k.x, k.y); schein('rgba(255, 240, 190, .9)', 105); g.rotate(k.rot); g.scale(1.15, 1.15); teil('keks', 116, 116, keksBild); g.restore();
+}
+function zielMalen(z) {
+  const p = aufSack(z.dx, z.y), rein = Math.min(1, z.t / .12), rest = 1 - z.t / z.dauer;
+  g.save(); g.translate(p.x, p.y);
+  if (z.art === 'super') {
+    const q = 1 + Math.sin(zeit * 9) * .09; g.scale(rein * q, rein * q); schein('rgba(255, 221, 90, .95)', 210);
+    g.save(); g.rotate(zeit * 1.4);
+    teil('strahlen', 330, 330, () => { g.fillStyle = 'rgba(255, 236, 150, .8)'; for (let k = 0; k < 10; k++) { g.save(); g.rotate(k * Math.PI / 5); g.beginPath(); g.moveTo(-14, -92); g.lineTo(0, -160); g.lineTo(14, -92); g.closePath(); g.fill(); g.restore(); } });
+    g.restore();
+    teil('superstern', 260, 260, () => {
+      const v = g.createRadialGradient(-20, -30, 8, 0, 0, 105); v.addColorStop(0, '#fffbe0'); v.addColorStop(.5, '#ffd23f'); v.addColorStop(1, '#e08d0c');
+      sternPfad(0, 0, 112); g.fillStyle = v; g.fill(); g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 9; g.stroke(); g.translate(0, 8); turnschuh(.52);
+    });
+    g.restore(); return;
+  }
+  const kick = z.art === 'kick', f = kick ? '#2f8ee0' : '#ee3147';
+  g.globalAlpha = Math.min(1, rest * 5); g.scale(rein, rein);
+  const puls = 1 + Math.sin(zeit * 7) * .04; g.scale(puls, puls);
+  schein(kick ? 'rgba(90, 180, 255, .8)' : 'rgba(255, 90, 100, .8)', 112);
+  teil('scheibe' + z.art + (HAND.complete ? 1 : 0), 160, 160, () => {
+    g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); g.lineWidth = 9; g.strokeStyle = 'rgba(43, 35, 64, .16)'; g.stroke();
+    if (kick) { g.rotate(-.18); turnschuh(.52); }
+    else if (HAND.naturalWidth) { g.rotate(.12); const h = 104, b = h * HAND.naturalWidth / HAND.naturalHeight; g.drawImage(HAND, -b / 2, -h / 2, b, h); }
+  });
+  g.lineWidth = 9; g.strokeStyle = f; g.lineCap = 'round'; g.beginPath();
+  if (z.wann === undefined) { g.arc(0, 0, 66, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, rest)); g.stroke(); }   // Ring läuft ab
+  else {   // Takt: der goldene Ring zieht sich zusammen, im richtigen Moment liegt er genau auf dem Ziel
+    g.arc(0, 0, 66, 0, 7); g.stroke();
+    const d = z.wann - takt.b, jetzt = Math.abs(d) * schlagDauer() < .17;
+    g.strokeStyle = jetzt ? '#ffffff' : '#ffc928'; g.lineWidth = jetzt ? 16 : 11; g.beginPath(); g.arc(0, 0, 66 + Math.max(0, d) * 62, 0, 7); g.stroke();
+  }
+  g.restore();
+  // Bis zum ersten Treffer zeigt eine Hand, dass man tippen soll (statt Schrift)
+  if (!ersterTreffer && z === ziele[0]) zeigehand(p, z.wann === undefined ? Math.abs(Math.sin(zeit * 4)) : Math.min(1, Math.abs(z.wann - takt.b)));
+}
+function zeigehand(p, weit) {
+  {
+    const d = weit * 26; g.save(); g.translate(p.x + 40 + d * .5, p.y + 62 + d);
+    teil('zeigehand', 140, 160, () => {
+      g.translate(-34, -60); g.lineJoin = 'round'; g.fillStyle = '#fff'; g.strokeStyle = '#2b2340'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(11, -14, 22, 0); g.lineTo(22, 46); g.lineTo(62, 56); g.quadraticCurveTo(80, 62, 76, 82); g.lineTo(66, 118); g.lineTo(14, 118); g.lineTo(-18, 78); g.quadraticCurveTo(-22, 62, -4, 66); g.lineTo(0, 70); g.closePath(); g.fill(); g.stroke();
+      g.lineWidth = 4; g.beginPath(); g.moveTo(38, 52); g.lineTo(38, 72); g.moveTo(54, 56); g.lineTo(54, 74); g.stroke();
+    });
+    g.restore();
+  }
+}
+// Stufe 2: drei Felder auf dem Sack, sie leuchten beim Vorzeigen auf
+function felderMalen() {
+  FELD.forEach((z, i) => {
+    const p = aufSack(z.dx, z.y), h = merk.hell[i], dran = merk.phase === 'dran', hilfe = dran && (merk.hilfe || !ersterTreffer) && merk.folge[merk.i] === i;
+    g.save(); g.translate(p.x, p.y); const s = 1 + Math.min(1, h) * .22 + (hilfe ? Math.sin(zeit * 9) * .08 : 0); g.scale(s, s);
+    if (h > 0) { g.save(); g.scale(1.25, 1.25); g.globalAlpha = Math.min(1, h); schein('rgba(255, 236, 130, 1)', 118); g.restore(); }
+    g.globalAlpha = h > .15 || dran ? 1 : .6;
+    teil('feld' + i + (HAND.complete ? 1 : 0), 160, 160, () => {
+      g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.arc(0, 0, 63, 0, 7); g.fill(); g.lineWidth = 13; g.strokeStyle = z.farbe; g.stroke();
+      if (z.art === 'kick') { g.rotate(-.18); turnschuh(.5); }
+      else if (HAND.naturalWidth) { const hh = 98, b = hh * HAND.naturalWidth / HAND.naturalHeight; g.scale(i ? 1 : -1, 1); g.rotate(.12); g.drawImage(HAND, -b / 2, -hh / 2, b, hh); }
+    });
+    g.restore(); g.globalAlpha = 1;
+    if (hilfe) zeigehand(p, Math.abs(Math.sin(zeit * 4)));
+  });
+  schlossMalen();
+  // Schild an der Kette: Auge = zuschauen, Hand = du bist dran; ein Punkt für jeden Schlag
+  const n = merk.folge.length, b = 110 + n * 54, x = 800 - b / 2, y = 176, dran = merk.phase === 'dran';
+  g.fillStyle = dran ? '#fff' : 'rgba(255, 255, 255, .9)'; g.strokeStyle = dran ? '#2bb3b1' : '#2f8ee0'; g.lineWidth = 7; g.beginPath(); g.roundRect(x, y, b, 84, 42); g.fill(); g.stroke();
+  g.save(); g.translate(x + 54, y + 42);
+  if (dran) { g.scale(.52, .52); g.translate(6, 8); g.lineJoin = 'round'; g.fillStyle = '#ffd9b0'; g.strokeStyle = '#2b2340'; g.lineWidth = 7; g.translate(-28, -52); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(11, -14, 22, 0); g.lineTo(22, 46); g.lineTo(62, 56); g.quadraticCurveTo(80, 62, 76, 82); g.lineTo(66, 118); g.lineTo(14, 118); g.lineTo(-18, 78); g.quadraticCurveTo(-22, 62, -4, 66); g.lineTo(0, 70); g.closePath(); g.fill(); g.stroke(); }
+  else { g.fillStyle = '#fff'; g.strokeStyle = '#2b5a94'; g.lineWidth = 6; g.beginPath(); g.moveTo(-32, 0); g.quadraticCurveTo(0, -36, 32, 0); g.quadraticCurveTo(0, 36, -32, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2f8ee0'; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = '#16305a'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); }
+  g.restore();
+  for (let i = 0; i < n; i++) { const an = i < merk.i && merk.phase !== 'warten' || merk.phase === 'warten' && i < merk.i; g.beginPath(); g.arc(x + 116 + i * 54, y + 42, an ? 19 : 15, 0, 7); g.fillStyle = an ? (dran || merk.phase === 'warten' ? '#2bb3b1' : '#ffc928') : 'rgba(112, 73, 184, .2)'; g.fill(); }
+}
+function schlossMalen() {   // vier Bügel-Schritte: mit jeder richtigen Reihe geht das Schloss ein Stück weiter auf
+  const p = aufSack(0, 372), auf = Math.min(1, kraft) * 26; g.save(); g.translate(p.x, p.y); g.rotate(sack.w);
+  g.strokeStyle = '#8c98a8'; g.lineWidth = 10; g.beginPath(); g.moveTo(-19, 4); g.lineTo(-19, -14 - auf); g.arc(0, -14 - auf, 19, Math.PI, 0); g.lineTo(19, auf > 20 ? -10 - auf : 4 - auf * .4); g.stroke();
+  g.fillStyle = '#ffcf3a'; g.strokeStyle = '#9a6a10'; g.lineWidth = 3; g.beginPath(); g.roundRect(-32, 0, 64, 46, 10); g.fill(); g.stroke(); g.fillStyle = '#7a4a10'; g.beginPath(); g.arc(0, 18, 7, 0, 7); g.fill(); g.fillRect(-3, 20, 6, 14); g.restore();
+}
+function kartenZeichen() {   // zu Beginn jeder Stufe: ihr Zeichen groß in der Mitte
+  const a = Math.min(1, karte / .3), s = Math.min(1, (1.5 - karte) * 5); if (a <= 0) return;
+  g.globalAlpha = a; g.fillStyle = 'rgba(43, 35, 64, .35)'; g.fillRect(-40, -40, W + 80, H + 80); g.save(); g.translate(800, 440); g.scale(s, s);
+  g.fillStyle = '#fff'; g.strokeStyle = '#ff6fb8'; g.lineWidth = 16; g.beginPath(); g.arc(0, 0, 190, 0, 7); g.fill(); g.stroke();
+  if (stufe === 1 && HAND.naturalWidth) { g.save(); g.translate(-62, -8); g.scale(-1, 1); g.rotate(.2); g.drawImage(HAND, -68, -96, 136, 192); g.restore(); g.save(); g.translate(82, 28); turnschuh(.98); g.restore(); }
+  if (stufe === 2) { g.fillStyle = '#eaf5ff'; g.strokeStyle = '#2b5a94'; g.lineWidth = 13; g.beginPath(); g.moveTo(-130, 0); g.quadraticCurveTo(0, -150, 130, 0); g.quadraticCurveTo(0, 150, -130, 0); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2f8ee0'; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.fill(); g.fillStyle = '#16305a'; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, -18, 11, 0, 7); g.fill(); }
+  if (stufe === 3) { g.fillStyle = g.strokeStyle = '#7049b8'; g.lineWidth = 20; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-42, 74); g.lineTo(-42, -86); g.lineTo(78, -112); g.lineTo(78, 48); g.stroke(); g.lineWidth = 26; g.beginPath(); g.moveTo(-42, -70); g.lineTo(78, -96); g.stroke(); [[-72, 76], [48, 50]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 38, 28, -.3, 0, 7); g.fill(); }); }
+  g.restore(); g.globalAlpha = 1;
+}
+function figur(b, x, unten, hoehe, sprung, neigung) {
+  if (!b.naturalWidth) return;
+  const br = hoehe * b.naturalWidth / b.naturalHeight;
+  g.fillStyle = 'rgba(40, 20, 10, .28)'; g.beginPath(); g.ellipse(x, unten - 4, br * .34 * (1 - sprung * .003), 13, 0, 0, 7); g.fill();
+  g.save(); g.translate(x, unten - sprung); g.rotate(neigung); g.translate(0, -hoehe / 2); bildTeil('figur' + unten, b, br, hoehe); g.restore();
+}
+// Löcher im Sack: Stelle auf dem Sack, Größe, Drehung. Bei jedem Fünftel Schaden reißt eines auf, darin sieht man das Süße
+const LOECHER = [[-48, 540, .8, -.3], [55, 700, .85, .4], [40, 415, .8, .2], [-45, 680, .95, .1]];
+function suesses(art, f) {
+  if (art === 'keks') { g.save(); g.scale(.72, .72); keksBild(); g.restore(); }
+  else if (art === 'bonbon') bonbonMalen(0, 0, 1.9, f || '#ff6fb8', 0);
+  else if (art === 'lolli') lolliMalen(0, -10, 2.7, .3);
+  else { g.fillStyle = f || '#2f8ee0'; g.beginPath(); g.ellipse(0, 0, 24, 18, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(43,35,64,.25)'; g.lineWidth = 2; g.stroke(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(-8, -7, 7, 4, -.4, 0, 7); g.fill(); }
+}
+function lochMalen(i) {
+  teil('loch' + stufe + i, 190, 170, () => {
+    const zacken = (r) => { g.beginPath(); for (let k = 0; k < 14; k++) { const w = k / 14 * 6.283, q = r * (k % 2 ? .78 : 1) * (1 + Math.sin(k * 7.3 + i) * .13); g.lineTo(Math.cos(w) * q * 1.15, Math.sin(w) * q * .85); } g.closePath(); };
+    zacken(76); g.fillStyle = ['', '#7fa3d8', '#ffc4e2', '#fff0b0'][stufe]; g.fill(); g.strokeStyle = 'rgba(20, 20, 50, .45)'; g.lineWidth = 3; g.stroke();
+    zacken(60); g.fillStyle = '#2a1626'; g.fill(); g.save(); g.clip();
+    const was = [[], ['keks', 'linse', 'keks', 'linse'], ['bonbon', 'linse', 'keks', 'bonbon'], ['linse', 'keks', 'bonbon', 'linse']][stufe];
+    [[-26, 14], [28, 22], [6, -8]].forEach(([x, y], k) => { g.save(); g.translate(x, y); g.rotate(k + i); suesses(was[(k + i) % 4], FARBEN[(k * 2 + i) % 6]); g.restore(); });
+    g.restore();
+  });
+}
+function sackTeil() { const b = SAECKE[stufe], br = SACK.b * SACK.s, ho = SACK.h * SACK.s; bildTeil('sack' + stufe, b, br, ho); return vorrat.get('sack' + stufe); }
+function sackMalen() {
+  const unten = aufSack(0, SACK.unten), fall = sackFall > 0 ? -(sackFall * sackFall) * 1000 : 0;
+  if (!sackWeg && unten.y > 300) { const s = 1 - sackFall * .6; g.fillStyle = 'rgba(30, 15, 8, .3)'; g.beginPath(); g.ellipse(unten.x, 872, 120 * s, 15 * s, 0, 0, 7); g.fill(); }
+  g.save(); g.translate(HAKEN.x, HAKEN.y + fall); g.rotate(sack.w);
+  if (sackWeg) {   // nur noch die leere Kette
+    const c = vorrat.get('sack' + stufe), br = SACK.b * SACK.s, ho = SACK.h * SACK.s, bis = .435;
+    if (c) g.drawImage(c, 0, 0, c.width, c.height * bis, -SACK.mx * SACK.s, 0, br, ho * bis);
+    g.restore(); return;
+  }
+  const prall = 1 + kraft * .05 + (superBereit ? Math.sin(zeit * 22) * .025 : 0), ww = (1 + Math.sin(zeit * 55) * .025 * sack.wackel) * prall, k = 1 - sack.tief * .1;
+  if (superBereit) { g.save(); g.translate(0, 715); g.scale(1, 1.7); schein('rgba(255, 214, 70, .9)', 235); g.restore(); }
+  g.scale(k * ww, k * prall / ww);
+  g.save(); g.translate((SACK.b / 2 - SACK.mx) * SACK.s, SACK.h / 2 * SACK.s); sackTeil(); g.restore();
+  for (let i = 0; i < Math.min(4, Math.floor(kraft * 5 + .001)); i++) { const [x, y, s, w] = LOECHER[i]; g.save(); g.translate(x, y - HAKEN.y); g.rotate(w); g.scale(s, s); lochMalen(i); g.restore(); }
+  g.restore();
+}
+function fetzenMalen() {
+  const c = vorrat.get('sack' + stufe); if (!c) return;
+  const br = SACK.b * SACK.s, ho = SACK.h * SACK.s, bx = SACK.halb, by = 130;
+  fetzen.forEach((p) => {
+    const lx = SACK.mx * SACK.s + (p.sx - 1) * bx, oy = 335 - HAKEN.y + p.sy * by; g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+    g.beginPath(); g.moveTo(-54, -50); g.lineTo(10, -64); g.lineTo(56, -40); g.lineTo(44, 10); g.lineTo(58, 52); g.lineTo(-8, 62); g.lineTo(-58, 44); g.lineTo(-42, -4); g.closePath(); g.clip();
+    g.drawImage(c, lx / br * c.width, oy / ho * c.height, bx / br * c.width, by / ho * c.height, -bx / 2, -by / 2, bx, by); g.restore();
+  });
+}
+function fangMalen() {
+  fang.forEach((k) => {
+    const blink = k.liegt > 99 ? .5 + .5 * Math.sin(zeit * 16) : 1;
+    if (k.liegt) { g.fillStyle = 'rgba(30, 15, 8, .25)'; g.beginPath(); g.ellipse(k.x, k.art === 'lolli' ? 868 : k.y + 34, 40, 8, 0, 0, 7); g.fill(); }
+    g.save(); g.translate(k.x, k.y); g.globalAlpha = blink;
+    if (k.art === 'lolli') { schein('rgba(255, 221, 90, .95)', 150); g.rotate(Math.sin(zeit * 3) * .2); } else g.rotate(k.rot);
+    teil('fang' + k.art + (k.art === 'linse' || k.art === 'bonbon' ? k.f : ''), k.art === 'lolli' ? 130 : 110, k.art === 'lolli' ? 200 : 100, () => suesses(k.art, k.f)); g.restore();
+    if (k.art === 'lolli' && k.liegt > .6 || k.liegt > 1.2 && k === fang[0]) zeigehand(k, Math.abs(Math.sin(zeit * 4)));
+  });
+}
+function zeichnen() {
+  g.setTransform(massstab, 0, 0, massstab, 0, 0); g.clearRect(0, 0, W, H);
+  if (zittern > .3) g.translate((Math.random() - .5) * zittern, (Math.random() - .5) * zittern);
+  // Zuschauer: Biskoti und Rio jubeln mit
+  const hops = Math.abs(Math.sin(zeit * 9)) * 46 * Math.min(1, jubel), atem = Math.sin(zeit * 2) * 2;
+  figur(BISKOTI, 300, 770, 350, hops + atem, Math.sin(zeit * 9) * .05 * Math.min(1, jubel));
+  figur(RIO, 1330, 790, 470, atem, Math.sin(zeit * 11) * .045 * Math.min(1, jubel));
+  // Sack mit Schatten auf dem Boden
+  sackMalen();
+  if (stufe === 2 && !superBereit && !fertig && !sackWeg && pause <= 0 && sackFall < .1) felderMalen();
+  ziele.forEach(zielMalen); kekse.forEach(keksMalen); fetzenMalen(); fangMalen();
+  // Handschuhe und Bein
+  const feuer = serie >= 8;
+  [-1, 1].forEach((s) => {
+    const sch = schlaege.find((q) => q.art === 'box' && q.seite === s), wipp = Math.sin(zeit * 5 + s) * 9;
+    let x = 800 + s * 330, y = 800 + wipp, w = -s * .3, gr = 1.02;
+    if (sch) {
+      const f = Math.sin(Math.min(1, sch.t / sch.dauer) * Math.PI), zx = sch.x + s * 12, zy = sch.y + 40;
+      x += (zx - x) * f; y += (zy - y) * f; w = w * (1 - f) + Math.atan2(zx - (800 + s * 420), 1050 - zy) * f * .8; gr = 1.02 - f * .22;
+    }
+    handschuh(x, y, w, gr, s, feuer);   // Daumen innen: links die linke Hand, rechts die rechte
+  });
+  schlaege.filter((q) => q.art === 'kick').forEach((q) => {
+    const f = Math.sin(Math.min(1, q.t / q.dauer) * Math.PI), sx = 800 + q.seite * 60, sy = 1120;
+    bein(sx + (q.x - sx) * f, sy + (q.y - sy) * f, q.seite, superLaeuft > 0 || q.dauer > .4);
+  });
+  // Funken, Sterne, Krümel
+  teile.forEach((p) => {
+    g.globalAlpha = Math.max(0, 1 - p.t / p.dauer); g.fillStyle = p.f;
+    if (p.art === 'stern') { sternPfad(p.x, p.y, p.r * 1.5, p.rot); g.fill(); } else { g.beginPath(); g.arc(p.x, p.y, p.r * .8, 0, 7); g.fill(); }
+  });
+  g.globalAlpha = 1;
+  g.font = '900 64px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.lineJoin = 'round';
+  plus.forEach((p) => { g.globalAlpha = Math.min(1, (1 - p.t) * 2.2); const y = p.y - 70 - p.t * 120, x = p.x + 90; g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText('+' + p.n, x, y); g.fillStyle = p.n >= 10 ? '#f08a00' : '#d3203a'; g.fillText('+' + p.n, x, y); });
+  g.globalAlpha = 1; g.textAlign = 'left';
+  if (karte > 0 && !fertig) kartenZeichen();
+  if (fertig) medaille();
+  anzeigen();
+  fliegt.forEach((k) => (k.t < 0 || k.art === 'linse' ? 0 : k.art === 'keks' ? keksFlug(k) : k.art === 'lolli' ? lolliMalen(k.x, k.y, 2.2 - Math.min(1, k.t) * 1.2, k.t * 5) : bonbonMalen(k.x, k.y, 2.2 - Math.min(1, k.t) * 1.2, k.f, k.t * 5)));
+}
+function keksFlug(k) { const s = .95 - Math.min(1, k.t) * .4; g.save(); g.translate(k.x, k.y); g.rotate(k.t * 5); g.scale(s, s); teil('keks', 116, 116, keksBild); g.restore(); }
+function anzeigen() {
+  g.setTransform(massstab, 0, 0, massstab, 0, 0);
+  g.fillStyle = 'rgba(255,255,255,.86)'; g.beginPath(); g.roundRect(24, 18, 540, 68, 34); g.fill();
+  g.font = '800 42px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle';
+  bonbonMalen(Z_BONBON.x, Z_BONBON.y, 1.1 + huepf.bonbon * .4, '#ff6fb8'); g.fillStyle = '#7049b8'; g.fillText(bonbons, Z_BONBON.x + 42, Z_BONBON.y + 2);
+  lolliMalen(Z_LOLLI.x, Z_LOLLI.y + 4, .95 + huepf.lolli * .4); g.fillStyle = '#7049b8'; g.fillText(lollis, Z_LOLLI.x + 34, Z_LOLLI.y + 2);
+  g.save(); g.translate(Z_KEKS.x, Z_KEKS.y); g.scale(.52 + huepf.keks * .2, .52 + huepf.keks * .2); teil('keks', 116, 116, keksBild); g.restore(); g.fillStyle = '#7a4a1d'; g.fillText(kekszahl, Z_KEKS.x + 38, Z_KEKS.y + 2);
+  // Treffer in dieser Runde: Handschuh und Zahl
+  g.fillStyle = 'rgba(255,255,255,.86)'; g.beginPath(); g.roundRect(24, 100, 220, 84, 42); g.fill();
+  if (HAND.naturalWidth) { const s = 1 + huepf.treffer * .18, h = 72 * s, b = h * HAND.naturalWidth / HAND.naturalHeight; g.drawImage(HAND, 72 - b / 2, 142 - h / 2, b, h); }
+  g.font = '800 52px "Segoe UI", system-ui, sans-serif'; g.fillStyle = '#b3122a'; g.fillText(treffer, 112, 145);
+  // oben rechts: die drei Säcke, geschaffte mit Stern
+  g.fillStyle = 'rgba(255,255,255,.86)'; g.beginPath(); g.roundRect(1296, 18, 280, 118, 42); g.fill();
+  for (let i = 1; i <= 3; i++) {
+    const x = 1350 + (i - 1) * 86, b = SAECKE[i], jetzt = i === stufe && !fertig;
+    if (b.naturalWidth) { const s = jetzt ? 1.12 : .95; g.save(); g.translate(x, 77); g.scale(s, s); g.globalAlpha = geschafft[i] ? .4 : jetzt ? 1 : .75; teil('klein' + i, 50, 90, () => { g.imageSmoothingQuality = 'high'; g.drawImage(b, 667 * .357, 1024 * .455, 667 * .276, 1024 * .54, -22, -44, 44, 88); }); g.restore(); g.globalAlpha = 1; }
+    if (geschafft[i]) { sternPfad(x, 80, 34); g.fillStyle = '#ffc928'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#c27c0c'; g.stroke(); }
+  }
+}
+let medZeit = 0;
+function medaille() {
+  g.fillStyle = 'rgba(43, 35, 64, .45)'; g.fillRect(-40, -40, W + 80, H + 80);
+  const s = Math.min(1, medZeit * 1.6), e = 1 + Math.sin(medZeit * 3) * .02; g.save(); g.translate(800, 390); g.scale(s * e, s * e);
+  for (let k = 0; k < 14; k++) { g.save(); g.rotate(zeit * .4 + k * Math.PI / 7); g.fillStyle = 'rgba(255, 226, 120, .3)'; g.beginPath(); g.moveTo(-26, -150); g.lineTo(0, -390); g.lineTo(26, -150); g.closePath(); g.fill(); g.restore(); }
+  g.fillStyle = '#2f8ee0'; g.beginPath(); g.moveTo(-105, -300); g.lineTo(-30, -300); g.lineTo(42, -110); g.lineTo(-42, -110); g.closePath(); g.fill(); g.fillStyle = '#ee3147'; g.beginPath(); g.moveTo(105, -300); g.lineTo(30, -300); g.lineTo(-42, -110); g.lineTo(42, -110); g.closePath(); g.fill();
+  const v = g.createRadialGradient(-50, -60, 10, 0, 0, 175); v.addColorStop(0, '#fff8d0'); v.addColorStop(.5, '#ffcf3a'); v.addColorStop(1, '#c47b0a'); g.fillStyle = v; g.beginPath(); g.arc(0, 0, 160, 0, 7); g.fill(); g.strokeStyle = '#fff3b8'; g.lineWidth = 10; g.stroke(); g.strokeStyle = '#b06d08'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 136, 0, 7); g.stroke();
+  g.save(); g.beginPath(); g.arc(0, 0, 133, 0, 7); g.clip(); g.translate(4, 0); g.rotate(.1); g.drawImage(HAND, -78, -108, 156, 216); g.restore(); g.restore();
+}
+
+// ---------- Ablauf ----------
+let letzte = performance.now(), naechsterTakt = 0, schlagNr = 0;
+function trommeln() {   // leiser Trommeltakt, wird mit der Stufe schneller
+  if (!ton || !taktAn || fertig || stufe === 3 || document.hidden) { naechsterTakt = 0; return; }
+  if (!naechsterTakt || naechsterTakt < ton.currentTime - .3) naechsterTakt = ton.currentTime + .05;
+  while (naechsterTakt < ton.currentTime + .12) {
+    const s = naechsterTakt - ton.currentTime, k = schlagNr % 8;
+    if (k === 0 || k === 3 || k === 4) klang(110, .16, 'sine', stufe === 2 ? .07 : .16, 45, Math.max(0, s));
+    if (k === 2 || k === 6) klang(230, .09, 'triangle', .07, 120, Math.max(0, s));
+    klang(6200, .025, 'square', .006, null, Math.max(0, s));
+    schlagNr++; naechsterTakt += 60 / TAKT[stufe] / 2;
+  }
+}
+function schritt(jetzt) {
+  // Ist der Laptop gerade beschäftigt, bleibt das Spiel trotzdem in normalem Tempo (mehrere kleine Schritte auf einmal)
+  let rest = Math.min(.2, (jetzt - letzte) / 1000); letzte = jetzt;
+  while (rest > 0) { const d = Math.min(.03, rest); rechnen(d); rest -= d; }
+  trommeln(); zeichnen(); requestAnimationFrame(schritt);
+}
+function rechnen(dt) {
+  zeit += dt;
+  // Pendel
+  if (superLaeuft > 0) {
+    superLaeuft -= dt;
+    // erst einmal ganz herum, dann ausschwingen
+    const n = Math.max(1, Math.ceil(dt / .008)), d = dt / n;
+    for (let i = 0; i < n; i++) { sack.v += -13 * Math.sin(sack.w) * d; if (Math.abs(sack.w) > 6.283) sack.v *= Math.exp(-2.6 * d); sack.w += sack.v * d; }
+    if (Math.abs(sack.w) > Math.PI * 2 && superLaeuft > 1.2) superLaeuft = 1.2;
+    if (superLaeuft <= 0) { sack.w = Math.atan2(Math.sin(sack.w), Math.cos(sack.w)); sack.v = Math.max(-1.5, Math.min(1.5, sack.v)); superVorbei(); }
+  } else {
+    sack.v += (-13 * Math.sin(sack.w) - 1.5 * sack.v) * dt; sack.w += sack.v * dt;
+  }
+  sack.tv += (-170 * sack.tief - 11 * sack.tv) * dt; sack.tief += sack.tv * dt; sack.wackel = Math.max(0, sack.wackel - dt * 3.5);
+  zittern *= Math.exp(-9 * dt); jubel = Math.max(0, jubel - dt * .9);
+  if (fertig) medZeit += dt; else medZeit = 0;
+  // Schläge
+  for (let i = schlaege.length - 1; i >= 0; i--) { const s = schlaege[i]; s.t += dt; if (!s.getroffen && s.t >= s.dauer * .42) { s.getroffen = true; s.dann(); } if (s.t >= s.dauer) schlaege.splice(schlaege.indexOf(s), 1); }
+  // Ziele
+  if (pause > 0) { pause -= dt; if (pause <= 0) stufeSetzen(naechsteStufe()); }
+  else if (!fertig && superLaeuft <= 0) {
+    if (regen.an) regenRechnen(dt);
+    else if (superBereit) ziele.forEach((z) => { z.t += dt; });
+    else if (stufe === 2) merkRechnen(dt);
+    else if (stufe === 3) { if (karte < .3) taktRechnen(dt); }
+    else {
+      for (let i = ziele.length - 1; i >= 0; i--) { ziele[i].t += dt; if (ziele[i].t >= ziele[i].dauer) { ziele.splice(i, 1); serie = 0; } }
+      naechstes -= dt; if (naechstes <= 0 && ziele.length < GLEICHZEITIG) { neuesZiel(); naechstes = LUECKE * (.7 + Math.random() * .6); }
+      naechsterKeks -= dt;
+      if (naechsterKeks <= 0) { const s = Math.random() < .5 ? 1 : -1; kekse.push({ x: 800 - s * 880, y: 430, vx: s * 475, vy: -430, rot: 0, vr: s * 4 }); naechsterKeks = 4.5 + Math.random() * 3; }
+    }
+  }
+  if (karte > 0) karte -= dt;
+  if (sackFall > 0) { sackFall = Math.max(0, sackFall - dt * 1.5); if (sackFall === 0 && !sackWeg) { sack.tv += 5; sack.wackel = 1; TON.box(); } }
+  for (let i = fetzen.length - 1; i >= 0; i--) { const p = fetzen[i]; p.t += dt; p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.y > 1100) fetzen.splice(i, 1); }
+  for (let i = kekse.length - 1; i >= 0; i--) { const k = kekse[i]; k.vy += 330 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.vr * dt; if (Math.abs(k.x - 800) > 960) kekse.splice(i, 1); }
+  for (let i = teile.length - 1; i >= 0; i--) { const p = teile[i]; p.t += dt; p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.t > p.dauer) teile.splice(i, 1); }
+  for (let i = fliegt.length - 1; i >= 0; i--) {
+    const k = fliegt[i]; k.t += dt; if (k.t < 0) continue;
+    if (k.t < .7) { k.vy += 700 * dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
+    const z = k.art === 'lolli' ? Z_LOLLI : k.art === 'keks' ? Z_KEKS : k.art === 'linse' ? Z_PUNKTE : Z_BONBON, f = Math.min(1, dt * 6); k.x += (z.x - k.x) * f; k.y += (z.y - k.y) * f;
+    if (Math.hypot(z.x - k.x, z.y - k.y) < 16) { fliegt.splice(i, 1); TON.bling(); if (k.art === 'linse') huepf.treffer = 1; else if (k.art === 'keks') { kekszahl++; huepf.keks = 1; } else if (k.art === 'lolli') { lollis++; huepf.lolli = 1; } else { bonbons++; huepf.bonbon = 1; } }
+  }
+  Object.keys(huepf).forEach((k) => { huepf[k] = Math.max(0, huepf[k] - dt * 4); });
+  for (let i = plus.length - 1; i >= 0; i--) { plus[i].t += dt * 1.3; if (plus[i].t >= 1) plus.splice(i, 1); }
+}
+$('ton').setAttribute('aria-pressed', taktAn);
+stufeSetzen(1);
+requestAnimationFrame(schritt);
+</script>
+<script src="../vollbild.js" data-platz="right: calc(1.2% + clamp(38px, 5vw, 66px) + .8vw); bottom: 2%"></script>
+</body>
+</html>

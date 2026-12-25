@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballons mit der Zwille · Kikis Kekswelt</title>
+<!--
+  Spiel im Schokohaus bei Tea und Percy (Start: im Zimmer kurz auf den Ballonstrauß tippen).
+  Mit der Zwille zielen: mit Maus oder Finger auf die Stelle zeigen, beim Loslassen fliegt das Steinchen genau dorthin.
+  In den Ballons stecken Bonbons und Lollis, die Währung der ganzen Kekswelt: sie fliegen zum Zähler oben links
+  und bleiben gespeichert (localStorage 'kekswelt-bonbons' und 'kekswelt-lollis'), man kann beliebig lange sammeln.
+  Keine Figur im Spielfeld (Tea: niemand soll auf Kiki schießen).
+  Getroffene Ballons platzen: Konfetti rieselt herunter. In manchen steckt ein silberner Schlüssel,
+  drei Schlüssel öffnen das Schloss oben rechts, dann kommt die nächste Runde (mehr und schnellere Ballons).
+  Nach drei Schlössern (Anzeige oben links) kommt die Schatztruhe: antippen, 3 Bonbons und 1 Lolli fliegen heraus, dann zurück ins Zimmer oder nochmal.
+  Niemand bleibt hängen: nach 5 Schüssen ohne Schlüssel findet das nächste Steinchen sicher einen, egal wohin man tippt.
+  Ab und zu schwebt ein goldener Ballon vorbei: der goldene Schlüssel öffnet das Schloss sofort und wird gemerkt
+  (localStorage 'kekswelt-goldschluessel'), damit kann man später etwas Besonderes in der Kekswelt aufschließen.
+  Keine Schrift im Spiel, man kann nicht verlieren (Steinchen gibt es unendlich viele).
+-->
+<style>
+  :root { --lila: #7049b8; --mint: #2bb3b1; --text: #2b2340; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+
+  .knopf.karte { background: var(--lila); }
+  .aussen { padding: 4px 14px 18px; }
+  .buehne { position: relative; width: 100%; max-width: min(1250px, max(420px, calc((100vh - 100px) * 16 / 9))); margin: 0 auto; aspect-ratio: 16 / 9;
+            border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25);
+            background: url(../bilder/zimmer-haeuser/schoko-ohne-tisch2-leer.webp) center / cover; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .buehne::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 245, 250, .35), rgba(255, 240, 220, .15)); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  /* drei Stufen: 1, 2 oder 3 Ballons auf dem Knopf (gemütlich, flott, richtig schnell) */
+  .stufen { position: absolute; left: 1.2%; bottom: 2%; display: flex; gap: .6vw; z-index: 2; }
+  .stufen button { width: clamp(36px, 5.2vw, 70px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 255, 255, .7);
+                   cursor: pointer; padding: 0; display: grid; place-items: center; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
+  .stufen button[aria-pressed="true"] { background: #ff6fb8; transform: scale(1.1); }
+  .stufen svg { width: 78%; height: 78%; pointer-events: none; }
+  /* am Ende: zurück ins Zimmer oder nochmal */
+  .ende { position: absolute; top: 80%; transform: translate(-50%, -50%); width: 12%; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; padding: 0; z-index: 3; cursor: pointer; display: none; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  .ende.da { display: grid; } .ende svg { width: 60%; pointer-events: none; }
+  #heim { left: 41%; background: radial-gradient(circle at 35% 30%, #6fe0dc, #1f9a98); } #nochmal { left: 59%; background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); }
+  /* Handy quer: schmale Kopfzeile, das Spiel füllt die ganze Höhe */
+  @media (max-height: 480px) { header { padding: 3px 12px; } header img { width: 28px; height: 28px; border-width: 2px; } h1 { font-size: 1rem; } .sprache button { padding: 2px 8px; font-size: .8rem; }
+    .knopf { padding: 4px 10px; font-size: .8rem; } .aussen { padding: 2px 10px 4px; } .buehne { max-width: calc((100vh - 48px) * 16 / 9); max-width: calc((100dvh - 48px) * 16 / 9); border-radius: 12px; } }
+  :focus-visible { outline: 4px solid #ffd84a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="../bilder/zimmer-haeuser/ballons.svg" alt="" style="object-fit: contain; object-position: 50% 50%; padding: 4px;">
+  <h1 id="titel">Ballons mit der Zwille</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" id="sprachgruppe">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf karte" id="karte" href="../#schoko">Zur Karte</a>
+    <a class="knopf" id="zurueck" href="../haus/#schoko">Zurück ins Zimmer</a>
+  </div>
+</header>
+
+<div class="aussen">
+  <div class="buehne" id="buehne">
+    <canvas id="leinwand" role="img"></canvas>
+    <div class="stufen" role="group" id="stufen">
+      <button data-stufe="1"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="4.2" ry="5.2" fill="#e63950"/><path d="M12 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/></svg></button><button data-stufe="2"><svg viewBox="0 0 24 24"><ellipse cx="8" cy="9" rx="4.2" ry="5.2" fill="#e63950"/><path d="M8 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/><ellipse cx="16" cy="9" rx="4.2" ry="5.2" fill="#f2b531"/><path d="M16 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/></svg></button><button data-stufe="3"><svg viewBox="0 0 24 24"><ellipse cx="5" cy="9" rx="4.2" ry="5.2" fill="#e63950"/><path d="M5 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/><ellipse cx="12" cy="9" rx="4.2" ry="5.2" fill="#f2b531"/><path d="M12 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/><ellipse cx="19" cy="9" rx="4.2" ry="5.2" fill="#2f8ee0"/><path d="M19 14 q-1 4 0 9" stroke="#fff" fill="none" stroke-width="1"/></svg></button>
+    </div>
+    <button class="ende" id="heim"><svg viewBox="0 0 24 24"><path d="M11 5 L4 12 L11 19 M4.5 12 H20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="ende" id="nochmal"><svg viewBox="0 0 24 24"><path d="M19 12 a7 7 0 1 1 -2.2 -5.1" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M20 2.5 v6 h-6Z" fill="#fff"/></svg></button>
+  </div>
+</div>
+
+<script>
+// ---------- Sprache (nur Überschrift, Knopf und unsichtbare Beschriftungen) ----------
+const TEXTE = {
+  de: { titel: 'Ballons mit der Zwille', zurueck: 'Zurück ins Zimmer', karte: 'Zur Karte', nochmal: 'Nochmal spielen', sprache: 'Sprache', spiel: 'Spielfeld: Zeige auf einen Ballon und lass los, dann fliegt das Steinchen aus der Zwille genau dorthin', kiki: 'Kiki', stufen: 'Tempo', stufe: 'Stufe' },
+  en: { titel: 'Balloon Slingshot', zurueck: 'Back to the room', karte: 'To the map', nochmal: 'Play again', sprache: 'Language', spiel: 'Game: point at a balloon and let go, the pebble flies from the slingshot right there', kiki: 'Kiki', stufen: 'Speed', stufe: 'Level' },
+  el: { titel: 'Μπαλόνια με τη σφεντόνα', zurueck: 'Πίσω στο δωμάτιο', karte: 'Στον χάρτη', nochmal: 'Παίξε ξανά', sprache: 'Γλώσσα', spiel: 'Παιχνίδι: δείξε ένα μπαλόνι και άφησε, το πετραδάκι πετάει από τη σφεντόνα ακριβώς εκεί', kiki: 'Κίκι', stufen: 'Ταχύτητα', stufe: 'Επίπεδο' },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+function texteSetzen() {
+  const t = TEXTE[sprache];
+  document.documentElement.lang = sprache;
+  document.title = t.titel + ' · Kikis Kekswelt';
+  document.getElementById('titel').textContent = t.titel;
+  document.getElementById('zurueck').textContent = t.zurueck; document.getElementById('karte').textContent = t.karte;
+  document.getElementById('heim').setAttribute('aria-label', t.zurueck); document.getElementById('nochmal').setAttribute('aria-label', t.nochmal);
+  document.getElementById('sprachgruppe').setAttribute('aria-label', t.sprache);
+  document.getElementById('leinwand').setAttribute('aria-label', t.spiel);
+  document.getElementById('stufen').setAttribute('aria-label', t.stufen);
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-label', t.stufe + ' ' + b.dataset.stufe));
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+}
+document.getElementById('sprachgruppe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]'); if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+texteSetzen();
+
+// Keine Figur im Spielfeld: man schießt nur auf Ballons
+function kikiFreut() {}
+
+// ---------- Töne (selbst erzeugt, keine Dateien) ----------
+let ton = null;
+function tonAn() { if (!ton) { try { ton = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ton = null; } } }
+function klang(freq, dauer, art = 'sine', laut = .18, ende = null, start = 0) {
+  if (!ton) return;
+  const t = ton.currentTime + start, o = ton.createOscillator(), g = ton.createGain();
+  o.type = art; o.frequency.setValueAtTime(freq, t);
+  if (ende) o.frequency.exponentialRampToValueAtTime(ende, t + dauer);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(.001, t + dauer);
+  o.connect(g).connect(ton.destination); o.start(t); o.stop(t + dauer + .02);
+}
+function plopp() {
+  if (!ton) return;
+  const n = ton.sampleRate * .09, puffer = ton.createBuffer(1, n, ton.sampleRate), d = puffer.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const q = ton.createBufferSource(), f = ton.createBiquadFilter(), g = ton.createGain();
+  q.buffer = puffer; f.type = 'bandpass'; f.frequency.value = 1400; g.gain.value = .7;
+  q.connect(f).connect(g).connect(ton.destination); q.start();
+  klang(520, .08, 'triangle', .12, 180);
+}
+const flitsch = () => klang(260, .16, 'triangle', .14, 90);
+const klingeln = () => { klang(1320, .25, 'sine', .12); klang(1760, .3, 'sine', .08, null, .07); };
+const aufschliessen = () => [523, 659, 784, 1047, 1319].forEach((f, i) => klang(f, .35, 'triangle', .13, null, i * .09));
+
+// ---------- Spielfeld ----------
+const W = 1600, H = 900;
+const buehne = document.getElementById('buehne');
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+let massstab = 1;
+function groesse() {
+  const r = buehne.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  leinwand.width = Math.round(r.width * dpr); leinwand.height = Math.round(r.height * dpr);
+  massstab = leinwand.width / W;
+}
+addEventListener('resize', groesse); groesse();
+
+// Zwille
+const GABEL_L = { x: 742, y: 712 }, GABEL_R = { x: 858, y: 712 }, RUHE = { x: 800, y: 730 }, TEMPO = 1500, SCHWERE = 260;
+// Man zeigt mit Maus oder Finger auf die Stelle, wo das Steinchen hinfliegen soll; beim Loslassen fliegt es genau dorthin
+let ziehen = false, beutel = { ...RUHE }, zielPunkt = null;
+function richtung() {
+  let dx = zielPunkt.x - RUHE.x, dy = Math.min(zielPunkt.y, RUHE.y - 40) - RUHE.y;   // immer nach oben
+  const d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d };
+}
+const steine = [];
+// Damit niemand hängen bleibt: nach 5 Schüssen (und 5 Sekunden) ohne Schlüssel fliegt das nächste Steinchen von selbst
+// zu einem Ballon, und darin steckt sicher ein Schlüssel. So reicht es, irgendwohin zu tippen.
+let schuesse = 0, letzterSchluessel = 0, letzterSchuss = 0;
+const schluesselUnterwegs = () => fliegende.filter((f) => !f.gold).length;
+const brauchtSchluessel = () => phase === 'spiel' && !offen && schluessel + schluesselUnterwegs() < 3;
+
+// Ballons
+const FARBEN = [
+  ['#ff8a9a', '#e63950', '#9c1830'], ['#ffe08a', '#f2b531', '#a87a12'], ['#9be6a0', '#3fae5a', '#1f6a34'],
+  ['#9fd4ff', '#2f8ee0', '#15558f'], ['#ffc2e6', '#ff6fb8', '#b13d7e'], ['#d9c2ff', '#9a6bf0', '#5b33a8'], ['#fff6e8', '#f0dcc0', '#b9a07c'],
+];
+const ballons = [];
+let stufe = 1;   // jedes Spiel beginnt auf Stufe 1 (wird nicht gespeichert)
+const STUFE_TEMPO = [0, 1.35, 1.9, 2.6];      // wie schnell die Ballons steigen
+const STUFE_ABSTAND = [0, .8, .55, .38];      // wie dicht sie nachkommen
+function stufeSetzen(n) {
+  // Ballons, die schon fliegen, bekommen sofort das neue Tempo
+  if (typeof ballons !== 'undefined') ballons.forEach((b) => { b.vy *= STUFE_TEMPO[n] / STUFE_TEMPO[stufe]; });
+  stufe = n;
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.stufe === n));
+}
+document.getElementById('stufen').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stufe]'); if (b) { tonAn(); stufeSetzen(+b.dataset.stufe); klingeln(); }
+});
+document.getElementById('stufen').addEventListener('pointerdown', (e) => e.stopPropagation());
+let runde = 1, schluessel = 0, goldInRunde = false, rundeStart = 0, offen = false;
+let goldFaellig = 20 + Math.random() * 10;   // wann der goldene Ballon sicher kommt
+// Zeitplan für Sonderballons (in Sekunden): Schlüssel alle 8 bis 12, Bonbon alle 12 bis 18, Lolli alle 2 bis 3 Minuten
+const faellig = { schluessel: 5, bonbon: 9 + Math.random() * 5, lolli: 100 + Math.random() * 40 };
+const ABSTAND = { schluessel: [8, 12], bonbon: [12, 18], lolli: [120, 180] };
+const neuPlanen = (art) => { faellig[art] = zeit + ABSTAND[art][0] + Math.random() * (ABSTAND[art][1] - ABSTAND[art][0]); };
+let goldGesamt = +(localStorage.getItem('kekswelt-goldschluessel') || 0);
+const geschafft = [];   // Runden, die schon geschafft sind (kleine Schlüssel oben links)
+
+function schwarm() {
+  const mitte = 300 + Math.random() * 1000;
+  for (let i = 0; i < 7; i++) { neuerBallon(); const b = ballons[ballons.length - 1]; b.x = mitte + (i - 3) * 75; b.y = H + 90 + Math.abs(i - 3) * 50; b.vy = -150 * STUFE_TEMPO[stufe]; }
+}
+// inhalt: 'schluessel', 'bonbon' oder 'lolli' (man sieht es im Ballon); normale Ballons haben nur Konfetti
+function neuerBallon(gold = false, inhalt = null) {
+  const gr = gold ? 1.25 : inhalt ? 1.15 : .9 + Math.random() * .3;   // Sonderballons sind größer, fliegen aber genauso schnell
+  ballons.push({ inhalt,
+    x: 140 + Math.random() * 1320, y: H + 90, rx: 46 * gr, ry: 56 * gr,
+    farbe: gold ? ['#fff7c2', '#ffd23f', '#b8860b'] : FARBEN[Math.floor(Math.random() * FARBEN.length)],
+    vy: -(70 + Math.random() * 45 + Math.min(runde, 8) * 8) * STUFE_TEMPO[stufe], phase: Math.random() * 6.3, gold,
+  });
+}
+const sollAnzahl = () => Math.min(12 + runde * 2 + (stufe - 1) * 5, 34);
+
+// Konfetti und fliegende Dinge
+const konfetti = [];
+const KONFETTI_FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a', '#ffffff', '#2f8ee0'];
+function konfettiRegen(x, y, anzahl, kraft = 1) {
+  for (let i = 0; i < anzahl && konfetti.length < 900; i++) {
+    const w = Math.random() * Math.PI * 2, v = (60 + Math.random() * 260) * kraft;
+    konfetti.push({ x, y, vx: Math.cos(w) * v, vy: Math.sin(w) * v - 120 * kraft, rot: Math.random() * 6, vr: (Math.random() - .5) * 12,
+                    farbe: KONFETTI_FARBEN[i % KONFETTI_FARBEN.length], b: 7 + Math.random() * 7, h: 4 + Math.random() * 4, leben: 3.5 + Math.random() * 2 });
+  }
+}
+const fliegende = [];   // Schlüssel, die zum Schloss fliegen
+
+// Bonbons und Lollis: die Währung der Kekswelt (gespeichert für alle Spiele, man kann beliebig lange sammeln)
+// Neue Regel (23.12.2026): weniger Süßes, Zähler einmal auf null gesetzt
+if (localStorage.getItem('kekswelt-waehrung-stand') !== '3') {
+  localStorage.setItem('kekswelt-bonbons', 0); localStorage.setItem('kekswelt-lollis', 0); localStorage.setItem('kekswelt-waehrung-stand', '3');
+}
+let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0);
+let lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
+const ZAEHLER_BONBON = { x: 70, y: 52 }, ZAEHLER_LOLLI = { x: 300, y: 52 };
+const suesses = [];     // Bonbons und Lollis, die aus Ballons fallen und dann zum Zähler fliegen
+let zaehlerHuepf = { bonbon: 0, lolli: 0 };
+const BONBON_FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a'];
+function suessesRaus(x, y, art) {   // gleich gespeichert, auch wenn man sofort weggeht
+  const fach = art === 'lolli' ? 'kekswelt-lollis' : 'kekswelt-bonbons'; localStorage.setItem(fach, +(localStorage.getItem(fach) || 0) + 1);
+  suesses.push({ x, y, vx: (Math.random() - .5) * 240, vy: -220 - Math.random() * 160, art, t: 0, farbe: BONBON_FARBEN[Math.floor(Math.random() * BONBON_FARBEN.length)], dreh: Math.random() * 6 });
+}
+const bling = () => { klang(1568, .12, 'sine', .08); klang(2093, .15, 'sine', .06, null, .05); };
+
+// Schloss oben rechts
+const SCHLOSS = { x: 1470, y: 120 };
+const fach = (i) => ({ x: SCHLOSS.x - 70 + i * 70, y: SCHLOSS.y + 120 });
+let schlossWackeln = 0, buegelHoch = 0;
+
+// ---------- Zielen und Schießen ----------
+function stelle(e) {
+  const r = leinwand.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+leinwand.addEventListener('pointerdown', (e) => {
+  tonAn();
+  if (phase !== 'spiel') { truheAuf(); return; }
+  ziehen = true; leinwand.setPointerCapture(e.pointerId); bewegen(stelle(e));
+});
+function bewegen(p) {
+  zielPunkt = p;
+  const r = richtung();
+  beutel = { x: RUHE.x - r.x * 70, y: RUHE.y - r.y * 70 };   // das Band spannt sich nach hinten
+}
+leinwand.addEventListener('pointermove', (e) => { if (ziehen) bewegen(stelle(e)); });
+function loslassen() {
+  if (!ziehen) return;
+  ziehen = false;
+  const r = richtung();
+  const sicher = brauchtSchluessel() && ++schuesse >= 5 && zeit - letzterSchluessel > 5 && !steine.some((s) => s.sicher);
+  steine.push({ x: RUHE.x, y: RUHE.y, vx: r.x * TEMPO, vy: r.y * TEMPO, sicher }); letzterSchuss = zeit;
+  flitsch();
+  beutel = { ...RUHE }; zielPunkt = null;
+}
+leinwand.addEventListener('pointerup', loslassen);
+leinwand.addEventListener('pointercancel', loslassen);
+
+// ---------- Treffer ----------
+function platzen(b) {
+  plopp(); kikiFreut();
+  konfettiRegen(b.x, b.y, b.gold ? 160 : 55, b.gold ? 1.6 : 1);
+  // Süßes gibt es nur aus Sonderballons (man sieht das Bonbon oder den Lolli darin), egal wie schnell man schießt
+  if (b.gold) for (let k = 0; k < 2; k++) suessesRaus(b.x, b.y, 'bonbon');
+  if (b.inhalt === 'bonbon') suessesRaus(b.x, b.y, 'bonbon');
+  if (b.inhalt === 'lolli') suessesRaus(b.x, b.y, 'lolli');
+  if (offen) return;
+  if (b.gold) {
+    // goldener Schlüssel: öffnet das Schloss sofort und wird gemerkt
+    goldGesamt++; localStorage.setItem('kekswelt-goldschluessel', goldGesamt);
+    fliegende.push({ x: b.x, y: b.y, zx: SCHLOSS.x, zy: SCHLOSS.y + 30, t: 0, gold: true });
+    return;
+  }
+  const unterwegs = fliegende.filter((f) => !f.gold).length;
+  if ((b.inhalt === 'schluessel' || b.dazu) && schluessel + unterwegs < 3) {
+    schuesse = 0; letzterSchluessel = zeit;
+    const z = fach(schluessel + unterwegs);
+    fliegende.push({ x: b.x, y: b.y, zx: z.x, zy: z.y, t: 0, gold: false, nr: schluessel + unterwegs });
+  }
+}
+function schlossAuf(gold) {
+  offen = true; buegelHoch = 0; aufschliessen(); kikiFreut();
+  konfettiRegen(SCHLOSS.x, SCHLOSS.y, gold ? 260 : 140, gold ? 2 : 1.4);
+  if (gold) for (let k = 0; k < 6; k++) setTimeout(() => konfettiRegen(200 + Math.random() * 1200, -20, 60, .6), k * 250);
+  geschafft.push(gold);
+  setTimeout(() => { if (geschafft.length >= 3) { truheKommt(); return; } schuesse = 0; letzterSchluessel = zeit; runde++; schluessel = 0; goldInRunde = false; offen = false; rundeStart = zeit; goldFaellig = zeit + 20 + Math.random() * 10; faellig.schluessel = zeit + 4; }, 2200);
+}
+
+// ---------- Schatztruhe: nach drei Schlössern ----------
+// phase: 'spiel' (Ballons), 'truhe' (Truhe steht da, antippen), 'auf' (Süßes fliegt heraus), 'fertig' (zurück oder nochmal)
+let phase = 'spiel', truheZeit = 0, deckel = 0, truheRest = [], truheTakt = 0;
+const TRUHE = { x: 800, y: 470 };
+function truheKommt() {
+  phase = 'truhe'; truheZeit = 0; deckel = 0; ziehen = false; zielPunkt = null; beutel = { ...RUHE }; steine.length = 0; fliegende.length = 0;
+  document.getElementById('stufen').style.display = 'none';
+  ballons.forEach((b) => { b.vy = Math.min(b.vy, -520); });   // die übrigen Ballons fliegen davon
+  klang(392, .3, 'triangle', .14); klang(587, .4, 'triangle', .12, null, .14);
+}
+function truheAuf() {
+  if (phase !== 'truhe' || truheZeit < .8) return;
+  phase = 'auf'; truheZeit = 0; truheTakt = 0; truheRest = ['bonbon', 'bonbon', 'bonbon', 'lolli'];
+  aufschliessen(); konfettiRegen(TRUHE.x, TRUHE.y - 60, 260, 2);
+}
+function truheSchritt(dt) {
+  truheZeit += dt;
+  if (phase === 'truhe' && truheZeit > 7) truheAuf();   // wer nicht tippt, bekommt sie trotzdem auf
+  if (phase === 'truhe') return;
+  deckel = Math.min(1, deckel + dt * 2.5);
+  if (phase !== 'auf') return;
+  truheTakt -= dt;
+  if (truheTakt <= 0 && deckel >= 1 && truheRest.length) { truheTakt = .4; suessesRaus(TRUHE.x + (Math.random() - .5) * 120, TRUHE.y - 50, truheRest.shift()); klingeln(); konfettiRegen(TRUHE.x, TRUHE.y - 60, 40, 1.4); }
+  if (!truheRest.length && !suesses.length) { phase = 'fertig'; ['heim', 'nochmal'].forEach((n) => document.getElementById(n).classList.add('da')); }
+}
+function neuAnfangen() {
+  ['heim', 'nochmal'].forEach((n) => document.getElementById(n).classList.remove('da'));
+  document.getElementById('stufen').style.display = '';
+  phase = 'spiel'; deckel = 0; runde = 1; schluessel = 0; offen = false; goldInRunde = false; geschafft.length = 0; schuesse = 0; letzterSchluessel = letzterSchuss = rundeStart = zeit;
+  goldFaellig = zeit + 20 + Math.random() * 10; faellig.schluessel = zeit + 3; ballons.length = 0;
+  for (let i = 0; i < 10; i++) { neuerBallon(); ballons[i].y = 300 + i * 70; }
+  klingeln();
+}
+document.getElementById('nochmal').addEventListener('click', () => { tonAn(); neuAnfangen(); });
+document.getElementById('heim').addEventListener('click', () => { location.href = document.getElementById('zurueck').href; });
+function herz(x, y, s) { g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 1.7, y - s * .2, x - s * .8, y - s * 1.3, x, y - s * .45); g.bezierCurveTo(x + s * .8, y - s * 1.3, x + s * 1.7, y - s * .2, x, y + s); g.fill(); }
+function truheMalen() {
+  const rein = Math.min(1, phase === 'truhe' ? truheZeit / .7 : 1), gr = rein < 1 ? rein * (1 + Math.sin(rein * Math.PI) * .25) : 1;
+  const wack = phase === 'truhe' && rein === 1 ? Math.sin(zeit * 22) * .03 * Math.max(0, Math.sin(zeit * 3)) : 0;
+  g.fillStyle = 'rgba(43,35,64,' + .35 * rein + ')'; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(TRUHE.x, TRUHE.y);
+  // Lichtstrahlen
+  g.save(); g.rotate(zeit * .25); g.fillStyle = 'rgba(255,233,140,' + (.16 + deckel * .2) * rein + ')';
+  for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(-46, -480); g.lineTo(46, -480); g.closePath(); g.fill(); }
+  g.restore();
+  g.rotate(wack); g.scale(gr, gr); g.lineJoin = 'round';
+  const holz = g.createLinearGradient(0, -20, 0, 170); holz.addColorStop(0, '#c67a3c'); holz.addColorStop(1, '#7d431b');
+  const gold = g.createLinearGradient(-200, 0, 200, 0); gold.addColorStop(0, '#d99a1c'); gold.addColorStop(.5, '#ffe58a'); gold.addColorStop(1, '#d99a1c');
+  g.strokeStyle = '#5a2d10'; g.lineWidth = 6;
+  // Deckel: klappt nach hinten auf
+  const h = 120 * (1 - deckel * .35), y0 = -10 - deckel * 62;
+  if (deckel > 0) { g.fillStyle = '#4a2410'; g.beginPath(); g.roundRect(-190, y0 - 6, 380, 16 - y0, 10); g.fill(); g.stroke();
+    const licht = g.createRadialGradient(0, 0, 10, 0, 0, 190); licht.addColorStop(0, 'rgba(255,240,160,' + deckel + ')'); licht.addColorStop(1, 'rgba(255,220,100,0)'); g.fillStyle = licht; g.fillRect(-190, y0 - 6, 380, 16 - y0); }
+  g.fillStyle = holz; g.beginPath(); g.moveTo(-200, y0); g.lineTo(-200, y0 - h * .35); g.quadraticCurveTo(-190, y0 - h, -110, y0 - h); g.lineTo(110, y0 - h); g.quadraticCurveTo(190, y0 - h, 200, y0 - h * .35); g.lineTo(200, y0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = gold; g.lineWidth = 3; [-130, 130].forEach((x) => { g.beginPath(); g.rect(x - 16, y0 - h + 1, 32, h - 1); g.fill(); g.stroke(); }); g.beginPath(); g.rect(-200, y0 - 18, 400, 18); g.fill(); g.stroke();
+  // Süßes schaut heraus
+  if (deckel > .3) { [-120, -62, 0, 62, 120].forEach((x, i) => bonbonMalen(x, 2 - (i % 2) * 10, 1.5, BONBON_FARBEN[i], i)); }
+  // Kasten
+  g.strokeStyle = '#5a2d10'; g.lineWidth = 6; g.fillStyle = holz; g.beginPath(); g.roundRect(-200, 0, 400, 170, 14); g.fill(); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(90,45,16,.5)'; [58, 114].forEach((y) => { g.beginPath(); g.moveTo(-196, y); g.lineTo(196, y); g.stroke(); });
+  g.fillStyle = gold; g.strokeStyle = '#5a2d10'; g.lineWidth = 3; [-130, 130].forEach((x) => { g.beginPath(); g.rect(x - 16, 2, 32, 166); g.fill(); g.stroke(); }); g.beginPath(); g.rect(-198, 2, 396, 18); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(-38, -4, 76, 78, 14); g.fill(); g.stroke(); g.fillStyle = '#e0438f'; herz(0, 36, 18);
+  g.restore();
+  if (phase === 'truhe' && truheZeit > 1.2) zeigehand(TRUHE.x, TRUHE.y + 40);
+}
+// Kleine weiße Hand: zeigt, wohin man tippen kann
+function zeigehand(x, y) {
+  const d = (Math.sin(zeit * 5) + 1) * 13; g.save(); g.translate(x + 6 + d * .5, y + 6 + d); g.rotate(-.35); g.lineJoin = 'round'; g.fillStyle = '#fff'; g.strokeStyle = '#2b2340'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(11, -14, 22, 0); g.lineTo(22, 46); g.lineTo(62, 56); g.quadraticCurveTo(80, 62, 76, 82); g.lineTo(66, 118); g.lineTo(14, 118); g.lineTo(-18, 78); g.quadraticCurveTo(-22, 62, -4, 66); g.lineTo(0, 70); g.closePath(); g.fill(); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.moveTo(38, 52); g.lineTo(38, 72); g.moveTo(54, 56); g.lineTo(54, 74); g.stroke(); g.restore();
+}
+
+// ---------- Zeichnen ----------
+function ballonMalen(b) {
+  const { x, y, rx, ry } = b, [hell, mitte, dunkel] = b.farbe;
+  g.beginPath(); g.moveTo(x, y + ry + 6);
+  g.bezierCurveTo(x - 10, y + ry + 40, x + 12, y + ry + 70, x - 4, y + ry + 110);
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.stroke();
+  const v = g.createRadialGradient(x - rx * .35, y - ry * .4, 3, x, y, ry * 1.1);
+  v.addColorStop(0, hell); v.addColorStop(.55, mitte); v.addColorStop(1, dunkel);
+  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = v; g.fill();
+  g.beginPath(); g.moveTo(x - 7, y + ry + 9); g.lineTo(x, y + ry - 2); g.lineTo(x + 7, y + ry + 9); g.closePath(); g.fillStyle = mitte; g.fill();
+  g.save(); g.translate(x - rx * .38, y - ry * .42); g.rotate(-.5);
+  g.beginPath(); g.ellipse(0, 0, rx * .2, ry * .12, 0, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill(); g.restore();
+  if (b.inhalt) {
+    // man sieht durch den Ballon, was drin ist
+    g.save(); g.globalAlpha = .95;
+    if (b.inhalt === 'schluessel') schluesselMalen(x, y, .85, false, -.5);
+    if (b.inhalt === 'bonbon') bonbonMalen(x, y, .9, '#ffffff', 0);
+    if (b.inhalt === 'lolli') lolliMalen(x, y - 4, .9, zeit);
+    g.restore();
+    g.beginPath(); g.ellipse(x, y, rx + 4, ry + 4, 0, 0, Math.PI * 2); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.stroke();
+  }
+  if (b.gold) {   // funkelnde Sterne um den goldenen Ballon
+    for (let k = 0; k < 4; k++) {
+      const w = zeit * 2 + k * 1.57, sx = x + Math.cos(w) * (rx + 18), sy = y + Math.sin(w) * (ry + 14);
+      stern(sx, sy, 7 + Math.sin(zeit * 6 + k) * 3, '#fff6a0');
+    }
+  }
+}
+function stern(x, y, r, farbe) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * rr, y + Math.sin(w) * rr); }
+  g.closePath(); g.fillStyle = farbe; g.fill();
+}
+function bonbonMalen(x, y, gr, farbe, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh); g.scale(gr, gr);
+  g.fillStyle = farbe;
+  g.beginPath(); g.moveTo(-14, 0); g.lineTo(-26, -10); g.lineTo(-26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(14, 0); g.lineTo(26, -10); g.lineTo(26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(0, 0, 9, -Math.PI * .9, -Math.PI * .1); g.stroke();
+  g.restore();
+}
+function lolliMalen(x, y, gr, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh * .3); g.scale(gr, gr);
+  g.fillStyle = '#fff'; g.fillRect(-2.5, 8, 5, 30);
+  const farben = ['#ff6fb8', '#ffffff', '#2bb3b1', '#ffffff'];
+  for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(0, -6); g.arc(0, -6, 18, k * Math.PI / 4 + dreh, (k + 1) * Math.PI / 4 + dreh); g.closePath(); g.fillStyle = farben[k % 4]; g.fill(); }
+  g.strokeStyle = '#ff6fb8'; g.lineWidth = 2; g.beginPath(); g.arc(0, -6, 18, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+function zaehlerMalen() {
+  g.fillStyle = 'rgba(255,255,255,.82)';
+  g.beginPath(); g.roundRect(24, 18, 420, 68, 34); g.fill();
+  g.font = '800 42px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#7049b8';
+  bonbonMalen(ZAEHLER_BONBON.x, ZAEHLER_BONBON.y, 1.1 + zaehlerHuepf.bonbon * .4, '#ff6fb8');
+  g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER_BONBON.x + 42, ZAEHLER_BONBON.y + 2);
+  lolliMalen(ZAEHLER_LOLLI.x, ZAEHLER_LOLLI.y + 4, .95 + zaehlerHuepf.lolli * .4);
+  g.fillStyle = '#7049b8'; g.fillText(lollis, ZAEHLER_LOLLI.x + 34, ZAEHLER_LOLLI.y + 2);
+}
+function schluesselMalen(x, y, gr, gold, winkel = 0) {
+  g.save(); g.translate(x, y); g.rotate(winkel); g.scale(gr, gr);
+  const f = gold ? ['#fff3a0', '#ffc928', '#a87a12'] : ['#ffffff', '#c9d3de', '#6f7d8c'];
+  const v = g.createLinearGradient(-20, -20, 20, 20); v.addColorStop(0, f[0]); v.addColorStop(.5, f[1]); v.addColorStop(1, f[2]);
+  g.fillStyle = v; g.strokeStyle = f[2]; g.lineWidth = 2;
+  g.beginPath(); g.arc(-18, 0, 13, 0, Math.PI * 2); g.arc(-18, 0, 6, 0, Math.PI * 2, true); g.fill('evenodd'); g.stroke();
+  g.beginPath(); g.rect(-6, -4, 34, 8); g.rect(16, 4, 5, 8); g.rect(24, 4, 4, 6); g.fill(); g.stroke();
+  g.restore();
+}
+function schlossMalen() {
+  const wack = Math.sin(zeit * 30) * schlossWackeln;
+  g.save(); g.translate(SCHLOSS.x, SCHLOSS.y); g.rotate(wack);
+  // Bügel
+  g.beginPath(); g.lineWidth = 14; g.strokeStyle = '#9aa6b4';
+  g.arc(0, -10 - buegelHoch, 32, Math.PI, 0); g.lineTo(32, 10 - buegelHoch * (offen ? 0 : 1));
+  g.moveTo(-32, -10 - buegelHoch); g.lineTo(-32, 10); g.stroke();
+  // Körper
+  const v = g.createLinearGradient(-48, 0, 48, 70); v.addColorStop(0, '#ffe27a'); v.addColorStop(1, '#d99a1c');
+  g.fillStyle = v; g.strokeStyle = '#9a6a10'; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(-48, 4, 96, 76, 14); g.fill(); g.stroke();
+  // Herz-Schlüsselloch
+  g.fillStyle = '#7a4a10';
+  g.beginPath(); g.moveTo(0, 56); g.bezierCurveTo(-24, 38, -12, 20, 0, 32); g.bezierCurveTo(12, 20, 24, 38, 0, 56); g.fill();
+  g.restore();
+  // drei Fächer für die silbernen Schlüssel
+  for (let i = 0; i < 3; i++) {
+    const p = fach(i);
+    g.beginPath(); g.arc(p.x, p.y, 28, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = i < schluessel ? '#ffd23f' : 'rgba(154,166,180,.8)'; g.stroke();
+    if (i < schluessel) schluesselMalen(p.x + 6, p.y, .75, false, -.5);
+  }
+}
+function zwilleMalen() {
+  // Stamm und Gabel aus Holz
+  g.lineCap = 'round';
+  g.strokeStyle = '#7a4a1f'; g.lineWidth = 34;
+  g.beginPath(); g.moveTo(800, 900); g.lineTo(800, 790); g.moveTo(800, 800); g.lineTo(GABEL_L.x, GABEL_L.y); g.moveTo(800, 800); g.lineTo(GABEL_R.x, GABEL_R.y); g.stroke();
+  g.strokeStyle = '#b0743a'; g.lineWidth = 14;
+  g.beginPath(); g.moveTo(793, 900); g.lineTo(793, 795); g.moveTo(796, 798); g.lineTo(GABEL_L.x + 4, GABEL_L.y + 2); g.moveTo(804, 798); g.lineTo(GABEL_R.x - 2, GABEL_R.y + 4); g.stroke();
+}
+function baenderMalen(vorne) {
+  g.strokeStyle = '#ff6fb8'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath();
+  if (vorne) { g.moveTo(GABEL_R.x, GABEL_R.y); g.lineTo(beutel.x + 14, beutel.y); }
+  else { g.moveTo(GABEL_L.x, GABEL_L.y); g.lineTo(beutel.x - 14, beutel.y); }
+  g.stroke();
+}
+function steinMalen(x, y) {
+  const v = g.createRadialGradient(x - 5, y - 6, 2, x, y, 16);
+  v.addColorStop(0, '#f2eee8'); v.addColorStop(1, '#8b8580');
+  g.beginPath(); g.arc(x, y, 14, 0, Math.PI * 2); g.fillStyle = v; g.fill();
+}
+
+// ---------- Ablauf ----------
+let zeit = 0, letzte = performance.now(), naechsterBallon = 0;
+function schritt(jetzt) {
+  const dt = Math.min(.05, (jetzt - letzte) / 1000); letzte = jetzt; zeit += dt;
+
+  // Ballons nachschicken
+  naechsterBallon -= dt;
+  if (phase === 'spiel' && naechsterBallon <= 0 && ballons.length < sollAnzahl()) {
+    // goldener Ballon: höchstens einmal je Runde, frühestens nach 8 Sekunden
+    const gold = false;
+    neuerBallon(gold); naechsterBallon = (.15 + Math.random() * .35) * STUFE_ABSTAND[stufe];
+    // ab und zu kommt ein ganzer Schwarm Ballons auf einmal
+    if (Math.random() < .06) schwarm();
+  }
+  // der goldene Ballon kommt sicher, einmal je Runde; verpasst man ihn, kommt er nach 3 Sekunden wieder
+  if (phase === 'spiel' && !goldInRunde && !offen && zeit >= goldFaellig) { goldInRunde = true; neuerBallon(true); }
+  for (const art of ['schluessel', 'bonbon', 'lolli']) {
+    if (phase !== 'spiel' || zeit < faellig[art] || ballons.some((b) => b.inhalt === art)) continue;
+    if (art === 'schluessel' && (offen || schluessel + fliegende.filter((f) => !f.gold).length >= 3)) continue;
+    neuerBallon(false, art); neuPlanen(art);
+  }
+  ballons.forEach((b) => { b.y += b.vy * dt; b.x += Math.sin(zeit * 1.3 + b.phase) * 22 * dt; });
+  for (let i = ballons.length - 1; i >= 0; i--) if (ballons[i].y < -160) {
+    // goldener Ballon davongeflogen: er kommt bald wieder
+    if (ballons[i].gold) { goldInRunde = false; goldFaellig = zeit + 3; }
+    if (ballons[i].inhalt) faellig[ballons[i].inhalt] = zeit + 3;   // verpasster Sonderballon kommt bald wieder
+    ballons.splice(i, 1);
+  }
+
+  // Steinchen fliegen
+  for (let i = steine.length - 1; i >= 0; i--) {
+    const s = steine[i];
+    if (s.sicher && !brauchtSchluessel()) s.sicher = false;
+    if (s.sicher) {   // Glücks-Steinchen: lenkt zum nächsten Ballon, am liebsten zu einem mit Schlüssel
+      if (!ballons.includes(s.ziel)) s.ziel = ballons.filter((b) => !b.gold && b.y > 90 && b.y < H - 60).sort((a, b) => (b.inhalt === 'schluessel') - (a.inhalt === 'schluessel') || Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+      if (s.ziel) { const dx = s.ziel.x - s.x, dy = s.ziel.y - s.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 14); s.vx += (dx / d * TEMPO - s.vx) * k; s.vy += (dy / d * TEMPO - s.vy) * k - SCHWERE * dt; }
+    }
+    s.vy += SCHWERE * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    let weg = s.y > H + 60 || s.x < -60 || s.x > W + 60;
+    for (let k = ballons.length - 1; k >= 0 && !weg; k--) {
+      const b = ballons[k];
+      if (((s.x - b.x) / (b.rx + 14)) ** 2 + ((s.y - b.y) / (b.ry + 14)) ** 2 < 1) { ballons.splice(k, 1); if (s.sicher && !b.gold) { if (!b.inhalt) b.inhalt = 'schluessel'; else if (b.inhalt !== 'schluessel') b.dazu = true; s.sicher = false; } platzen(b); s.treffer = (s.treffer || 0) + 1; if (s.treffer >= 2) konfettiRegen(b.x, b.y, 40 * s.treffer, 1.3); }
+    }
+    if (weg) steine.splice(i, 1);
+  }
+
+  // Konfetti rieselt herunter (flattert)
+  for (let i = konfetti.length - 1; i >= 0; i--) {
+    const k = konfetti[i];
+    k.vx *= .985; k.vy = Math.min(k.vy + 380 * dt, 160); k.x += (k.vx + Math.sin(zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt;
+    if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1);
+  }
+
+  // Süßes: erst ein kleiner Hüpfer aus dem Ballon, dann fliegt es zum Zähler oben links
+  for (let i = suesses.length - 1; i >= 0; i--) {
+    const k = suesses[i]; k.t += dt; k.dreh += dt * 5;
+    if (k.t < .45) { k.vy += 700 * dt; k.x += k.vx * dt; k.y += k.vy * dt; }
+    else {
+      const z = k.art === 'lolli' ? ZAEHLER_LOLLI : ZAEHLER_BONBON, f = Math.min(1, dt * 7);
+      k.x += (z.x - k.x) * f; k.y += (z.y - k.y) * f;
+      if (Math.hypot(z.x - k.x, z.y - k.y) < 14) {
+        suesses.splice(i, 1); bling();
+        if (k.art === 'lolli') { lollis++; zaehlerHuepf.lolli = 1; }
+        else { bonbons++; zaehlerHuepf.bonbon = 1; }
+      }
+    }
+  }
+  zaehlerHuepf.bonbon = Math.max(0, zaehlerHuepf.bonbon - dt * 4); zaehlerHuepf.lolli = Math.max(0, zaehlerHuepf.lolli - dt * 4);
+
+  // Schlüssel fliegen ins Schloss
+  for (let i = fliegende.length - 1; i >= 0; i--) {
+    const f = fliegende[i]; f.t += dt / .9;
+    if (f.t >= 1) {
+      fliegende.splice(i, 1); klingeln(); schlossWackeln = .12;
+      if (f.gold) { if (!offen) schlossAuf(true); }
+      else { schluessel++; if (schluessel >= 3 && !offen) schlossAuf(false); }
+    }
+  }
+  schlossWackeln = Math.max(0, schlossWackeln - dt * .25);
+  if (offen) buegelHoch = Math.min(26, buegelHoch + dt * 80);
+  else buegelHoch = Math.max(0, buegelHoch - dt * 80);
+
+  if (phase !== 'spiel') truheSchritt(dt);
+  zeichnen();
+  requestAnimationFrame(schritt);
+}
+
+let handZiel = null;
+// Der Weg zur Schatztruhe: drei kleine Schlösser, dahinter die Truhe. Jedes geschaffte Schloss bekommt seinen Schlüssel
+function fortschrittMalen() {
+  g.fillStyle = 'rgba(255,255,255,.82)'; g.beginPath(); g.roundRect(24, 98, 330, 68, 34); g.fill();
+  for (let i = 0; i < 3; i++) {
+    const x = 66 + i * 70, da = i < geschafft.length;
+    g.beginPath(); g.arc(x, 132, 26, 0, Math.PI * 2); g.fillStyle = da ? '#ffe58a' : 'rgba(154,166,180,.25)'; g.fill(); g.lineWidth = 3; g.strokeStyle = da ? '#d99a1c' : 'rgba(154,166,180,.8)'; g.stroke();
+    if (da) schluesselMalen(x + 5, 132, .68, geschafft[i], -.5);
+  }
+  g.save(); g.translate(300, 130); g.scale(.13, .13); g.lineWidth = 16; g.strokeStyle = '#5a2d10'; g.fillStyle = '#c67a3c';
+  g.beginPath(); g.moveTo(-200, -10); g.quadraticCurveTo(-200, -150, -90, -150); g.lineTo(90, -150); g.quadraticCurveTo(200, -150, 200, -10); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.rect(-200, -10, 400, 180); g.fill(); g.stroke(); g.fillStyle = '#ffd23f'; g.beginPath(); g.rect(-46, -40, 92, 100); g.fill(); g.stroke(); g.restore();
+}
+function zeichnen() {
+  g.setTransform(massstab, 0, 0, massstab, 0, 0);
+  g.clearRect(0, 0, W, H);
+  ballons.forEach(ballonMalen);
+  zaehlerMalen();
+  if (phase === 'spiel') { fortschrittMalen(); schlossMalen(); }
+  // Zielhilfe: gepunktete Flugbahn
+  if (ziehen && zielPunkt) {
+    {
+      const r = richtung();
+      let x = RUHE.x, y = RUHE.y, vx = r.x * TEMPO, vy = r.y * TEMPO;
+      for (let i = 0; i < 22; i++) {
+        for (let k = 0; k < 4; k++) { vy += SCHWERE * .012; x += vx * .012; y += vy * .012; }
+        g.globalAlpha = 1 - i * .035;
+        g.beginPath(); g.arc(x, y, 11 - i * .3, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+        g.beginPath(); g.arc(x, y, 7 - i * .2, 0, Math.PI * 2); g.fillStyle = '#ff6fb8'; g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+  }
+  if (phase === 'spiel') {
+    zwilleMalen(); baenderMalen(false); steinMalen(beutel.x, beutel.y); baenderMalen(true);
+    if (!ziehen && zeit - letzterSchuss > 4) {   // wer nicht weiterweiß: eine Hand zeigt auf einen Ballon
+      if (!ballons.includes(handZiel) || handZiel.y < 160) handZiel = ballons.filter((b) => b.y > 260 && b.y < 640).sort((a, b) => (b.inhalt === 'schluessel') - (a.inhalt === 'schluessel') || b.y - a.y)[0];
+      if (handZiel) zeigehand(handZiel.x, handZiel.y);
+    }
+  } else truheMalen();
+  steine.forEach((s) => steinMalen(s.x, s.y));
+  fliegende.forEach((f) => {
+    const e = 1 - (1 - f.t) ** 3, x = f.x + (f.zx - f.x) * e, y = f.y + (f.zy - f.y) * e - Math.sin(f.t * Math.PI) * 120;
+    schluesselMalen(x, y, f.gold ? 1.5 : 1.1, f.gold, f.t * 6.3);
+    if (f.gold) stern(x + 30, y - 20, 9, '#fff6a0');
+  });
+  suesses.forEach((k) => { if (k.art === 'lolli') lolliMalen(k.x, k.y, 1, k.dreh); else bonbonMalen(k.x, k.y, 1, k.farbe, k.dreh); });
+  konfetti.forEach((k) => {
+    g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben);
+    g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h * Math.abs(Math.cos(k.rot * 1.7)) + 1); g.restore();
+  });
+  g.globalAlpha = 1;
+}
+
+for (let i = 0; i < 10; i++) { neuerBallon(); ballons[i].y = 200 + i * 70; }
+stufeSetzen(stufe);
+requestAnimationFrame(schritt);
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

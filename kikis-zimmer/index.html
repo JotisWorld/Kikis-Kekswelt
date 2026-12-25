@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kikis Zimmer</title>
+<!--
+  Kikis Zimmer im Baumhaus.
+  Kiki läuft frei über den Holzboden (um den Kekstisch herum).
+  Tippt man einen Bilderrahmen auf der Kommode an, geht Kiki hin und der Rahmen wird groß.
+  Hinter jedem Rahmen soll später ein Spiel starten: dafür bei RAHMEN „spiel“ eintragen.
+-->
+<style>
+  :root { --lila: #7049b8; --lila-hell: #efe6fb; --mint: #2bb3b1; --text: #2b2340; --keks: #c98a3d; --keks-hell: #f6dfb3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+  .knopf.lila { background: var(--lila); }
+
+  .rahmen-aussen { overflow-x: auto; padding: 0 14px 18px; -webkit-overflow-scrolling: touch; }
+  .zimmer { position: relative; width: 100%; min-width: 760px; max-width: 1250px; margin: 0 auto; aspect-ratio: 1672 / 941;
+            border-radius: 18px; overflow: hidden; container-type: inline-size; isolation: isolate; cursor: pointer;
+            box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); }
+  .zimmer > img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+
+  /* Tippflächen */
+  .stelle { position: absolute; border: 0; background: transparent; cursor: pointer; border-radius: 10px; padding: 0; z-index: 1; }
+  .stelle:focus-visible { outline: none; }
+
+  /* Kiki */
+  .kiki { position: absolute; aspect-ratio: 234 / 420; transform: translate(-50%, -97%); pointer-events: none; }
+  .kiki, .ding { will-change: left, top; }
+  /* Biskoti wohnt bei Kiki: kleiner als sie, mit Lorbeerkranz und blauem Umhang */
+  .biskoti { position: absolute; aspect-ratio: 281 / 420; transform: translate(-50%, -97%); pointer-events: none; will-change: left, top; }
+  .biskoti img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px rgba(0, 0, 0, .35)); }
+  .biskoti.links img { transform: scaleX(-1); }
+  .biskoti.sitzend { aspect-ratio: 265 / 420; }
+  .biskoti.laeuft img { animation: biskoti-tapsen .32s ease-in-out infinite alternate; }
+  .biskoti.laeuft.links img { animation-name: biskoti-tapsen-links; }
+  @keyframes biskoti-tapsen { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-4%) rotate(3deg); } }
+  @keyframes biskoti-tapsen-links { from { transform: scaleX(-1) translateY(0) rotate(-3deg); } to { transform: scaleX(-1) translateY(-4%) rotate(3deg); } }
+  .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px rgba(0, 0, 0, .4)); }
+  .kiki.links img { transform: scaleX(-1); }
+  .kiki::after { content: ""; position: absolute; left: 50%; bottom: -2%; width: 80%; height: 6%; transform: translateX(-50%);
+                 background: rgba(0, 0, 0, .25); border-radius: 50%; z-index: -1; }
+  .kiki.laeuft img { animation: huepfen .5s ease-in-out infinite alternate; }
+  .kiki.laeuft.links img { animation-name: huepfen-links; }
+  @keyframes huepfen { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-3%) rotate(2deg); } }
+  @keyframes huepfen-links { from { transform: scaleX(-1) translateY(0) rotate(-2deg); } to { transform: scaleX(-1) translateY(-3%) rotate(2deg); } }
+
+  /* Dinge, die im Zimmer stehen (Hocker, Bilderrahmen) */
+  .ding { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+  .ding img { width: 100%; display: block; }
+  .ding.rahmen { pointer-events: auto; cursor: pointer; border: 0; padding: 0; background: transparent;
+                 filter: drop-shadow(0 .25cqw .3cqw rgba(0, 0, 0, .35)); transition: transform .15s; }
+  .ding.rahmen:hover, .ding.rahmen:focus-visible { transform: translate(-50%, -100%) scale(1.12); outline: none;
+                 filter: drop-shadow(0 0 .5cqw #fff3b0) drop-shadow(0 .25cqw .3cqw rgba(0, 0, 0, .35)); }
+  /* Gelöstes Überraschungspuzzle: der Rahmen leuchtet golden */
+  .stelle.bild.geloest { border-radius: .5cqw; animation: leuchten 2.4s ease-in-out infinite; }
+  .ding.rahmen.geloest img { filter: drop-shadow(0 0 .7cqw #ffd84a) drop-shadow(0 0 .3cqw #ffd84a); }
+  /* Hinter diesem Rahmen wartet ein Spiel: leuchtet sanft rosa */
+  .stelle.bild.spielrahmen { border-radius: .5cqw; animation: spielleuchten 2.8s ease-in-out infinite; }
+  @keyframes spielleuchten { 0%, 100% { box-shadow: 0 0 .4cqw .1cqw rgba(255, 140, 200, .35); } 50% { box-shadow: 0 0 1.2cqw .4cqw rgba(255, 140, 200, .85); } }
+  @keyframes leuchten { 0%, 100% { box-shadow: 0 0 .6cqw .2cqw rgba(255, 220, 80, .55); } 50% { box-shadow: 0 0 1.6cqw .6cqw rgba(255, 220, 80, .95); } }
+  .ding.rahmen.wackeln { animation: wackeln 2.8s ease-in-out infinite; }
+  @keyframes wackeln { 0%, 86%, 100% { transform: translate(-50%, -100%) rotate(0); } 90% { transform: translate(-50%, -100%) rotate(-5deg); } 95% { transform: translate(-50%, -100%) rotate(4deg); } }
+
+  /* Rosa Fußmatte = Ausgang. Der Pfeil erscheint, wenn man drüberfährt oder Kiki draufsteht */
+  .matte { position: absolute; left: 50%; top: 95%; transform: translate(-50%, -50%); width: 17%; height: 6.5%; z-index: 99; padding: 0;
+           border: .25cqw solid #b5477a; border-radius: 1.2cqw; background: repeating-linear-gradient(90deg, #ff9cc7 0 1cqw, #ffb7d6 1cqw 2cqw);
+           cursor: pointer; box-shadow: 0 .3cqw .6cqw rgba(0, 0, 0, .3); }
+  .matte svg { position: absolute; left: 50%; bottom: 60%; width: 32%; transform: translateX(-50%); opacity: 0; transition: opacity .25s;
+               filter: drop-shadow(0 .3cqw .4cqw rgba(0, 0, 0, .35)); pointer-events: none; }
+  .matte:hover svg, .matte:focus-visible svg, .matte.drauf svg { opacity: 1; }
+  .matte:focus-visible { outline: none; }
+
+  /* Bonbonglas auf dem Kekstisch */
+  .zimmer > img.tischvorne { position: absolute; left: 12.3%; top: 49.5%; width: 28.3%; height: auto; z-index: 70; pointer-events: none; }
+  /* die zwei rot-weißen Bonbons oben im Holzbogen drehen sich langsam; antippen = schnell drehen */
+  .drehbonbon { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 2;
+}
+  .bonbonknopf { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 3; border: 0; padding: 0;
+                 background: transparent; cursor: pointer; border-radius: 50%; }
+  .glas { position: absolute; left: 22.9%; top: 43.3%; width: 7.2%; z-index: 75; border: 0; padding: 0; background: transparent; cursor: pointer; transform-origin: 50% 95%; }
+  .glas img { width: 100%; display: block; }
+  .glas:focus-visible { outline: none; }
+  .kugel { position: absolute; width: 1.5%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 100;
+           box-shadow: inset -.2cqw -.2cqw .3cqw rgba(0, 0, 0, .22), inset .2cqw .2cqw .3cqw rgba(255, 255, 255, .7); }
+
+
+  /* Großer Bilderrahmen */
+  .gross-hg { position: fixed; inset: 0; display: none; place-items: center; background: rgba(43, 35, 64, .55); z-index: 300; padding: 16px; }
+  .gross-hg.offen { display: grid; }
+  .gross { position: relative; width: min(460px, 92vw); padding: 16px; background: var(--keks-hell);
+           border: 6px solid var(--keks); border-radius: 22px; box-shadow: inset 0 0 0 3px #fff6e4, 0 14px 30px rgba(0, 0, 0, .3);
+           animation: aufklappen .4s ease-out; }
+  .gross .bildausschnitt { width: 100%; margin: 0; border-radius: 10px; background-repeat: no-repeat;
+                           box-shadow: 0 8px 18px rgba(0, 0, 0, .3); }
+  .gross .zu { position: absolute; top: -18px; right: -18px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff;
+               background: var(--lila); color: #fff; font: 700 26px/1 "Segoe UI", sans-serif; cursor: pointer; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
+  /* Verstecktes Extra: Kikis Kleidung wählen (Jeans oder Rock), ganz ohne Schrift */
+  .avatar-wahl { display: flex; gap: 18px; justify-content: center; }
+  .avatar-wahl button { flex: 1; max-width: 190px; aspect-ratio: 371 / 419; border: 4px solid #fff; border-radius: 18px; cursor: pointer; padding: 8px;
+                        background: radial-gradient(circle at 50% 40%, #fff6e4, #f3d9ff); box-shadow: 0 4px 10px rgba(0, 0, 0, .18); transition: transform .2s; }
+  .avatar-wahl button img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .avatar-wahl button:hover, .avatar-wahl button:focus-visible { transform: scale(1.06); outline: none; }
+  .avatar-wahl button[aria-pressed="true"] { border-color: #ffd84a; box-shadow: 0 0 0 4px #ffd84a, 0 6px 14px rgba(0, 0, 0, .25); }
+  @keyframes aufklappen { from { transform: scale(.4) translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Karte und Zimmer passen immer ganz ins Fenster, auch neben dem Chat (Tea, 25.12.2026) */
+  @media (min-width: 480px) { .zimmer { min-width: 0; } }
+</style>
+<style>/* Kiki versteckt bis die richtige Kleidung geladen ist (kiki-schritte.js) */ .kiki img { visibility: hidden; }</style>
+</head>
+<body>
+
+<header>
+  <img src="../bilder/kiki-laeuft.webp" alt="">
+  <h1 data-text="titel">Kikis Zimmer</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" data-aria="sprache">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf lila" href="../kikis-baumhaus/#tuer" data-text="garten">In den Garten</a>
+    <a class="knopf" href="../" data-text="karte">Zur Karte</a>
+  </div>
+</header>
+
+<div class="rahmen-aussen">
+  <div class="zimmer" id="zimmer">
+    <img src="../bilder/kikis-zimmer.webp" alt="" data-alt="bild">
+    <button class="matte" id="matte" data-aria="garten"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 4 h12 v16 h9 L20 37 L5 20 h9 Z" fill="#ff8fc0" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></button>
+    <div class="kiki" id="kiki"><img src="../bilder/kiki-laeuft.webp" alt="Kiki"></div>
+  </div>
+</div>
+
+<div class="gross-hg" id="grossHg" role="dialog" aria-modal="true" data-aria="bild">
+  <div class="gross">
+    <div class="bildausschnitt" id="ausschnitt"></div>
+    <button class="zu" id="grossZu" data-aria="zu">×</button>
+  </div>
+</div>
+
+<div class="gross-hg" id="avatarHg" role="dialog" aria-modal="true" data-aria="avatarWahl">
+  <div class="gross">
+    <div class="avatar-wahl">
+      <button data-avatar="jeans" data-aria="jeans"><img src="../bilder/kiki-gehen/schritt-3.webp" alt=""></button>
+      <button data-avatar="rock" data-aria="rock"><img src="../bilder/kiki2-gehen/schritt-3.webp" alt=""></button>
+    </div>
+    <button class="zu" id="avatarZu" data-aria="zu">×</button>
+  </div>
+</div>
+
+<script src="../puzzle.js?v=2"></script>
+<script>
+// ---------- Bilderrahmen auf der Kommode (Prozent des Bildes: links, oben, rechts, unten) ----------
+// spiel = Ordner des Spiels, wenn es fertig ist
+const RAHMEN = [
+  [67.6, 14.9, 72.7, 27.1], [72.5, 14.9, 77.4, 27.1], [77.3, 14.9, 82.2, 27.1],
+  [82.1, 14.9, 87.0, 27.1], [86.7, 14.9, 91.8, 27.1], [91.8, 14.9, 97.0, 27.1],
+  [65.8, 27.4, 70.9, 37.7], [70.9, 27.4, 75.8, 37.7], [75.8, 27.4, 80.7, 37.7],
+  [80.7, 27.4, 85.8, 37.7], [86.1, 27.4, 91.2, 37.7], [91.2, 27.4, 96.4, 37.7],
+].map(([l, o, r, u]) => ({ l, o, r, u, spiel: '' }));
+// Hinter diesen Kommoden-Rahmen startet ein Spiel aus dem Ordner spiele/ (Kopien von Teas Webseite, 25.12.2026)
+const SPIELE = '../spiele/';
+[[0, 'biskoti-sucht/'], [2, 'blitzblank/'], [5, 'profi-puzzle/'], [7, 'zahlenraetsel/'], [10, 'huehner/']]
+  .forEach(([i, ordner]) => { RAHMEN[i].spiel = SPIELE + ordner; });
+
+// Bilderrahmen und Hocker, die im Zimmer stehen.
+// x = Mitte, y = Unterkante (Prozent), breite in Prozent, steh = wo Kiki stehen bleibt, spiel = Ordner des Spiels
+const DINGE = [
+  { bild: 'rahmen-katze',    x: 17,   y: 30.8, breite: 2.6, steh: [9, 57],  rahmen: true, spiel: '' },   // im Bücherregal
+  { bild: 'rahmen-hund',     x: 7.7,  y: 44.6, breite: 3.3, steh: [10, 58], rahmen: true, spiel: '../spiele/tic-tac-toe/' },   // auf dem rosa Sitzpolster: Tic-Tac-Toe
+  { bild: 'rahmen-kiki-eis', x: 36.5, y: 61,   breite: 3.6, steh: [44, 63], rahmen: true, spiel: '', ebene: 74 },   // auf dem Kekstisch
+  { bild: 'hocker',          x: 58,   y: 68,   breite: 9.5 },                                            // Hocker hinten
+  { bild: 'rahmen-kiki',     x: 58,   y: 58.9, breite: 4.2, steh: [51, 70], rahmen: true, spiel: '', ebene: 68, avatar: true },   // verstecktes Extra: Puzzle, danach Kleidung wählen
+  { bild: 'hocker',          x: 81,   y: 82,   breite: 11 },                                             // Hocker vorne
+  { bild: 'rahmen-biskoti',  x: 81,   y: 71.2, breite: 4.9, steh: [72, 84], rahmen: true, spiel: '../spiele/dreigewinnt-biskoti/', ebene: 82 },   // Biskoti Drei-gewinnt (Teas Lieblingsspiel)
+];
+
+// Weitere Stellen im Zimmer: flaeche [links, oben, breite, höhe], ziel = wo Kiki stehen bleibt
+const STELLEN = [
+  { id: 'tisch', flaeche: [12, 44, 29, 38], ziel: [31, 61.5] },
+  { id: 'sofa',  flaeche: [31, 31, 29, 18], ziel: [46, 56] },
+];
+
+// Der Kekstisch steht im Weg: Kiki läuft außen herum
+const TISCH = { l: 13, r: 40.5, o: 53, u: 82 };
+// Auch die zwei runden Sitzkissen (Hocker mit Bilderrahmen) stehen im Weg: Kiki und Biskoti gehen außen herum
+const HOCKER = [{ l: 52.5, r: 63.5, o: 57, u: 70 }, { l: 74.5, r: 87.5, o: 69, u: 84 }];
+// Sitzpolster mit Vase unter dem Fenster und die Kommode rechts: davor steht Kiki auf dem Boden, nie halb im Möbel
+const POLSTER = { l: 0, r: 11.4, o: 40, u: 55 }, KOMMODE = { l: 61.5, r: 100, o: 40, u: 56.5 };
+const MOEBEL_WAND = [POLSTER, KOMMODE];
+const ECKEN = [[12.3, 51.5], [44, 51.5], [9.5, 86], [44, 86], [11.6, 56.6], [65, 58],
+  ...HOCKER.flatMap(h => [[h.l - 1.5, h.o - 1.5], [h.r + 1.5, h.o - 1.5], [h.l - 1.5, h.u + 1.5], [h.r + 1.5, h.u + 1.5]])];
+// Boden, auf dem Kiki laufen darf
+const BODEN = { l: 3, r: 97, o: 54, u: 97 };
+
+// ---------- Texte ----------
+const TEXTE = {
+  de: { titel: 'Kikis Zimmer', garten: 'In den Garten', karte: 'Zur Karte', bild: 'Kikis Zimmer mit Sofa, Kekstisch und vielen Bilderrahmen',
+        tipp: 'Tippe auf den Boden, dann läuft Kiki hin. Die Bilderrahmen im Zimmer kannst du antippen!',
+        hallo: 'Willkommen in meinem Zimmer!', tisch: 'Mmh, heiße Schokolade mit Sahne!', sofa: 'Mein Lieblingsplatz zum Kuscheln.',
+        rahmenSagen: 'Oh, was ist wohl hinter diesem Bild?', baldTitel: "Bald geht's los!", baldText: 'Hinter diesem Bild wartet bald ein Spiel.',
+        zurueck: 'Zurück ins Zimmer', rahmen: (n) => `Bilderrahmen ${n}`, stelle: { tisch: 'Kekstisch', sofa: 'Sofa' } },
+  en: { titel: "Kiki's Room", garten: 'To the garden', karte: 'To the map', bild: "Kiki's room with a sofa, a cookie table and many picture frames",
+        tipp: 'Tap the floor and Kiki will walk there. You can tap the picture frames in the room!',
+        hallo: 'Welcome to my room!', tisch: 'Yum, hot chocolate with cream!', sofa: 'My favourite cosy spot.',
+        rahmenSagen: "Oh, I wonder what's behind this picture?", baldTitel: 'Coming soon!', baldText: 'A game will soon be waiting behind this picture.',
+        zurueck: 'Back to the room', rahmen: (n) => `Picture frame ${n}`, stelle: { tisch: 'Cookie table', sofa: 'Sofa' } },
+  el: { titel: 'Το δωμάτιο της Κίκι', garten: 'Στον κήπο', karte: 'Στον χάρτη', bild: 'Το δωμάτιο της Κίκι με καναπέ, μπισκοτένιο τραπέζι και πολλές κορνίζες',
+        tipp: 'Πάτησε στο πάτωμα και η Κίκι θα πάει εκεί. Μπορείς να πατήσεις τις κορνίζες στο δωμάτιο!',
+        hallo: 'Καλώς ήρθες στο δωμάτιό μου!', tisch: 'Μμμ, ζεστή σοκολάτα με σαντιγί!', sofa: 'Η αγαπημένη μου γωνιά για χουζούρι.',
+        rahmenSagen: 'Ω, τι να κρύβεται πίσω από αυτή τη φωτογραφία;', baldTitel: 'Έρχεται σύντομα!', baldText: 'Πίσω από αυτή τη φωτογραφία σύντομα θα σε περιμένει ένα παιχνίδι.',
+        zurueck: 'Πίσω στο δωμάτιο', rahmen: (n) => `Κορνίζα ${n}`, stelle: { tisch: 'Μπισκοτένιο τραπέζι', sofa: 'Καναπές' } },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+const t = (k) => TEXTE[sprache][k];
+
+function texteSetzen() {
+  // Unsichtbare Beschriftungen (für Vorlese-Programme) auch in der gewählten Sprache
+  const BESCHRIFTUNG = {
+    de: { sprache: 'Sprache', karte: 'Zur Karte', garten: 'In den Garten', bild: 'Bild', zu: 'Schließen', bonbons: 'Bonbonglas', drehbonbon: 'Bonbon zum Drehen', schokorad: 'Schokorad', welt: 'Kikis Kekswelt', avatarWahl: 'Kikis Kleidung wählen', jeans: 'Kiki mit Jeans', rock: 'Kiki mit Rock' },
+    en: { sprache: 'Language', karte: 'To the map', garten: 'To the garden', bild: 'Picture', zu: 'Close', bonbons: 'Candy jar', drehbonbon: 'Spinning sweet', schokorad: 'Chocolate wheel', welt: "Kiki's Cookie World", avatarWahl: "Choose Kiki's outfit", jeans: 'Kiki in jeans', rock: 'Kiki in a skirt' },
+    el: { sprache: 'Γλώσσα', karte: 'Στον χάρτη', garten: 'Στον κήπο', bild: 'Εικόνα', zu: 'Κλείσιμο', bonbons: 'Βάζο με καραμέλες', drehbonbon: 'Καραμέλα που γυρίζει', schokorad: 'Σοκολατένια ρόδα', welt: 'Ο κόσμος των μπισκότων της Κίκι', avatarWahl: 'Διάλεξε τα ρούχα της Κίκι', jeans: 'Η Κίκι με τζιν', rock: 'Η Κίκι με φούστα' },
+  }[sprache];
+  document.querySelectorAll('[data-aria]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG[e.dataset.aria]));
+  document.querySelectorAll('[data-aria-nr]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG.bild + ' ' + e.dataset.ariaNr));
+  document.documentElement.lang = sprache;
+  document.title = t('titel');
+  document.querySelectorAll('[data-text]').forEach((el) => { el.textContent = t(el.dataset.text); });
+  document.querySelectorAll('[data-alt]').forEach((el) => { el.alt = t(el.dataset.alt); });
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+  document.querySelectorAll('[data-rahmen]').forEach((b) => b.setAttribute('aria-label', t('rahmen')(+b.dataset.rahmen + 1)));
+  document.querySelectorAll('.stelle[data-stelle]').forEach((b) => b.setAttribute('aria-label', t('stelle')[b.dataset.stelle]));
+}
+document.querySelector('.sprache').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]');
+  if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+
+// ---------- Aufbau ----------
+const zimmer = document.getElementById('zimmer');
+const kiki = document.getElementById('kiki');
+
+RAHMEN.forEach((r, i) => {
+  const b = document.createElement('button');
+  b.className = 'stelle bild' + (r.spiel ? ' spielrahmen' : ''); b.dataset.rahmen = i; r.el = b;
+  Object.assign(b.style, { left: r.l + '%', top: r.o + '%', width: (r.r - r.l) + '%', height: (r.u - r.o) + '%' });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    gehen([(r.l + r.r) / 2, 56], () => setTimeout(() => rahmenOeffnen(r), 250));
+  });
+  zimmer.insertBefore(b, kiki);
+});
+let rahmenNr = RAHMEN.length;
+DINGE.forEach((d) => {
+  const el = document.createElement(d.rahmen ? 'button' : 'div');
+  el.className = 'ding' + (d.rahmen ? ' rahmen wackeln' : '');
+  el.innerHTML = `<img src="../bilder/zimmer/${d.bild}.webp" alt="">`;
+  Object.assign(el.style, { left: d.x + '%', top: d.y + '%', width: d.breite + '%', zIndex: Math.round(d.ebene || d.y) + (d.rahmen ? 1 : 0) });
+  el.style.animationDelay = (Math.random() * 2.5).toFixed(2) + 's';
+  if (d.rahmen) {
+    el.dataset.rahmen = rahmenNr++; d.el = el;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      gehen(d.steh, () => setTimeout(() => rahmenOeffnen(d), 250));
+    });
+  }
+  zimmer.insertBefore(el, kiki);
+});
+
+// ---------- Bonbonglas: Kiki stupst es an, Bonbons rollen nach vorne links ----------
+const glas = document.createElement('button');
+glas.className = 'glas'; glas.dataset.aria = 'bonbons';
+glas.innerHTML = '<img src="../bilder/zimmer/bonbonglas.webp" alt="">';
+zimmer.insertBefore(glas, kiki);
+// Vorderer Teil des Tisches liegt über Kiki, wenn sie dahinter steht
+const tischvorne = document.createElement('img');
+tischvorne.className = 'tischvorne'; tischvorne.src = '../bilder/zimmer/tisch-vorne.webp'; tischvorne.alt = '';
+zimmer.insertBefore(tischvorne, glas);
+let glasLaeuft = false;
+// Die zwei rot-weißen Bonbons oben drehen sich; antippen = ein paar schnelle Runden
+[['links', 10.646, 5.951], ['rechts', 95.006, 5.579]].forEach(([seite, x, y]) => {
+  const bon = document.createElement('img');
+  bon.className = 'drehbonbon ' + seite; bon.src = `../bilder/zimmer/bonbon-${seite}.webp`; bon.alt = '';
+  Object.assign(bon.style, { left: x + '%', top: y + '%', width: '5.5%', height: (5.5 * 1672 / 941) + '%' });
+  zimmer.insertBefore(bon, kiki);
+  const drehen = bon.animate([{ transform: 'translate(-50%, -50%) rotate(0)' }, { transform: 'translate(-50%, -50%) rotate(360deg)' }],
+                             { duration: 8000, iterations: Infinity, direction: seite === 'rechts' ? 'reverse' : 'normal' });
+  const knopf = document.createElement('button');
+  knopf.className = 'bonbonknopf'; knopf.dataset.aria = 'drehbonbon';
+  Object.assign(knopf.style, { left: x + '%', top: y + '%', width: '7%' });
+  knopf.addEventListener('click', (e) => {
+    e.stopPropagation();
+    drehen.updatePlaybackRate(12);
+    setTimeout(() => drehen.updatePlaybackRate(1), 2000);
+  });
+  zimmer.insertBefore(knopf, kiki);
+});
+
+const GLAS_PLATZ = [31, 61.5];     // hinter dem Tisch, direkt neben dem Glas (Beine vom Tisch verdeckt)
+glas.addEventListener('click', (e) => { e.stopPropagation(); gehen(GLAS_PLATZ, glasKippen); });
+function glasKippen() {
+  if (glasLaeuft) return;
+  glasLaeuft = true;
+  kiki.classList.add('links');
+  // Kiki beugt sich zum Glas und stupst es an
+  kiki.animate([
+    { transform: 'translate(-50%, -97%)' },
+    { transform: 'translate(-66%, -97%) rotate(-5deg)', offset: .45 },
+    { transform: 'translate(-50%, -97%)' },
+  ], { duration: 700, easing: 'ease-in-out' });
+  glas.animate([
+    { transform: 'rotate(0)' }, { transform: 'rotate(-14deg)', offset: .3 }, { transform: 'rotate(-14deg)', offset: .6 },
+    { transform: 'rotate(4deg)', offset: .8 }, { transform: 'rotate(0)' },
+  ], { duration: 1500, delay: 300, easing: 'ease-in-out' });
+  const FARBEN = ['#f06aa0', '#f7b733', '#c9a0e0', '#ff9cc2', '#f6d860', '#e8508a'];
+  for (let n = 0; n < 8; n++) {
+    const k = document.createElement('div');
+    k.className = 'kugel'; k.style.background = FARBEN[n % FARBEN.length];
+    zimmer.appendChild(k);
+    const endX = 4 + Math.random() * 17, endY = 85 + Math.random() * 10;
+    const tischX = 18 + Math.random() * 5;
+    k.animate([
+      { left: '24.5%', top: '48%' },
+      { left: '22%', top: '50%', offset: .12 },
+      { left: tischX + '%', top: '59%', offset: .35 },
+      { left: (tischX - 5) + '%', top: '66%', offset: .48 },
+      { left: (tischX - 7) + '%', top: '82%', offset: .62 },
+      { left: (endX + 2) + '%', top: (endY - 2) + '%', offset: .8 },
+      { left: endX + '%', top: endY + '%' },
+    ], { duration: 2200 + Math.random() * 600, delay: 650 + n * 140, easing: 'ease-in', fill: 'forwards' });
+    k.animate([{ transform: 'translate(-50%, -50%) rotate(0)' }, { transform: 'translate(-50%, -50%) rotate(-900deg)' }],
+              { duration: 2600, delay: 650 + n * 140, fill: 'forwards' });
+    setTimeout(() => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, fill: 'forwards' }), 7000 + n * 140);
+    setTimeout(() => k.remove(), 7700 + n * 140);
+  }
+  setTimeout(() => { glasLaeuft = false; }, 3500);
+}
+
+const matte = document.getElementById('matte');
+matte.addEventListener('click', (e) => {
+  e.stopPropagation();
+  gehen([50, 93], () => { matte.classList.add('drauf'); setTimeout(() => { location.href = '../kikis-baumhaus/#tuer'; }, 700); });
+});
+
+STELLEN.forEach((s) => {
+  const b = document.createElement('button');
+  b.className = 'stelle'; b.dataset.stelle = s.id;
+  const [l, o, w, h] = s.flaeche;
+  Object.assign(b.style, { left: l + '%', top: o + '%', width: w + '%', height: h + '%' });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    // Steht Kiki schon hinten am Bonbonglas, geht sie beim Antippen des Tisches wieder nach vorne (sonst hinge sie dort fest)
+    if (s.id === 'tisch' && pos.x === GLAS_PLATZ[0] && pos.y === GLAS_PLATZ[1]) {
+      const box = zimmer.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 100;
+      gehen([Math.min(TISCH.r - 2, Math.max(TISCH.l + 2, x)), TISCH.u + 5]);
+      return;
+    }
+    gehen(s.ziel, () => { if (s.id === 'tisch') glasKippen(); });
+  });
+  zimmer.insertBefore(b, kiki);
+});
+
+// Auf den Boden tippen: Kiki läuft dorthin
+zimmer.addEventListener('click', (e) => {
+  const box = zimmer.getBoundingClientRect();
+  let x = (e.clientX - box.left) / box.width * 100, y = (e.clientY - box.top) / box.height * 100;
+  // Wand oder Fenster angetippt: Kiki läuft auf dem Boden so nah wie möglich dorthin
+  const wand = y < BODEN.o;
+  x = Math.min(BODEN.r, Math.max(BODEN.l, x)); y = Math.min(BODEN.u, Math.max(BODEN.o, y));
+  const vorMoebel = MOEBEL_WAND.find(h => x > h.l && x < h.r && y > h.o && y < h.u);
+  if (vorMoebel) y = vorMoebel.u + 1.5;               // vor Polster oder Kommode auf den Boden
+  else if (imTisch(x, y)) {
+    if (!wand) return;                                // auf dem Tisch kann sie nicht stehen
+    const h = [TISCH, ...HOCKER].find(h => x > h.l && x < h.r && y > h.o && y < h.u);
+    x = x - h.l < h.r - x ? h.l - 1.5 : h.r + 1.5;     // neben den Tisch an die Wand
+  }
+  gehen([x, y]);
+});
+
+// ---------- Kiki bewegen ----------
+let pos = { x: 50, y: 96 };
+let laeuft = false;
+
+function setzeKiki() {
+  // vorne (unten im Bild) ist Kiki größer, hinten kleiner
+  const breite = 8.6 + 4.2 * (pos.y - 54) / 43;
+  kiki.style.width = breite + '%';
+  kiki.style.left = pos.x + '%'; kiki.style.top = pos.y + '%';
+  kiki.style.zIndex = Math.round(pos.y);
+  if (window.biskotiBereit) biskotiSpur(pos.x, pos.y);
+}
+setzeKiki();
+
+const imTisch = (x, y) => [TISCH, ...HOCKER, ...MOEBEL_WAND].some(h => x > h.l && x < h.r && y > h.o && y < h.u);
+// Schneidet die Strecke a-b den Tisch? (in kleinen Schritten prüfen)
+function durchTisch(a, b) {
+  for (let k = 1; k < 80; k++) { const f = k / 80; if (imTisch(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)) return true; }
+  return false;
+}
+const strecke = (a, b) => Math.hypot(b[0] - a[0], (b[1] - a[1]) * 941 / 1672);
+
+// kürzester Weg um den Tisch herum (über seine Ecken)
+function wegSuchen(von, nach, ecken = ECKEN) {
+  const punkte = [von, nach, ...ecken];
+  const dist = [0, Infinity, ...ecken.map(() => Infinity)], vorher = [], fertig = new Set();
+  while (fertig.size < punkte.length) {
+    let u = -1;
+    dist.forEach((d, k) => { if (!fertig.has(k) && (u < 0 || d < dist[u])) u = k; });
+    if (dist[u] === Infinity) break;
+    fertig.add(u);
+    if (u === 1) break;
+    punkte.forEach((p, v) => {
+      if (fertig.has(v) || durchTisch(punkte[u], p)) return;
+      const d = dist[u] + strecke(punkte[u], p);
+      if (d < dist[v]) { dist[v] = d; vorher[v] = u; }
+    });
+  }
+  if (dist[1] === Infinity) return [nach];
+  const weg = [];
+  for (let k = 1; k !== 0; k = vorher[k]) weg.unshift(punkte[k]);
+  return weg;
+}
+
+function gehen(ziel, fertig) {
+  if (laeuft) return;
+  // Hinter den Tisch (zum Glas) geht es nur über die hintere rechte Tischecke
+  const ECKE_HINTEN = [44, 51.5];
+  const amGlas = (p) => p[0] === GLAS_PLATZ[0] && p[1] === GLAS_PLATZ[1];
+  let weg;
+  if (amGlas([pos.x, pos.y]) && amGlas(ziel)) weg = [];
+  else if (amGlas(ziel)) weg = [...wegSuchen([pos.x, pos.y], ECKE_HINTEN), ziel];
+  else if (amGlas([pos.x, pos.y])) weg = [ECKE_HINTEN, ...wegSuchen(ECKE_HINTEN, ziel)];
+  else weg = wegSuchen([pos.x, pos.y], ziel);
+  laeuft = true;
+  kiki.classList.add('laeuft');
+  const tempo = 15;
+  let i = 0;
+  kikiRest = () => [[pos.x, pos.y], ...weg.slice(i)];   // Biskoti sieht, wo Kiki noch langläuft
+  function naechster() {
+    if (i >= weg.length) { kikiRest = null; laeuft = false; kiki.classList.remove('laeuft'); if (fertig) fertig(); return; }
+    const start = { x: pos.x, y: pos.y }, [zx, zy] = weg[i];
+    if (zx < start.x - 0.1) kiki.classList.add('links'); else if (zx > start.x + 0.1) kiki.classList.remove('links');
+    const dauer = strecke([start.x, start.y], [zx, zy]) / tempo * 1000;
+    let t0 = null;
+    function schritt(t) {
+      if (t0 === null) t0 = t;
+      const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
+      pos.x = start.x + (zx - start.x) * f; pos.y = start.y + (zy - start.y) * f;
+      setzeKiki();
+      if (f < 1) requestAnimationFrame(schritt); else { i++; naechster(); }
+    }
+    requestAnimationFrame(schritt);
+  }
+  naechster();
+}
+
+// ---------- Biskoti: wohnt bei Kiki ----------
+// Alle 10 Sekunden wechselt er: mal geht er eigene Wege (Sofa, Fensterbank, Ecke), mal läuft er seitlich neben Kiki.
+// Er läuft nie in Kiki hinein und geht immer um den Tisch herum.
+const biskoti = document.createElement('div');
+biskoti.className = 'biskoti';
+biskoti.innerHTML = '<img src="../bilder/biskoti-steht.webp" alt="Biskoti">';
+zimmer.insertBefore(biskoti, kiki);
+// steh = wo er auf dem Boden ankommt, sitz = wo er sich hinsetzt (Sofa, Fensterbank)
+const LIEBLINGSPLAETZE = [{ steh: [68, 57] }, { steh: [47, 57], sitz: [47, 45.5] }, { steh: [8.5, 60], sitz: [14, 41] },
+                          { steh: [93, 60] }, { steh: [70, 57] }];
+let platzZiel = null, sitzt = null;
+const BILD_STEHT = '../bilder/biskoti-steht.webp', BILD_SITZT = '../bilder/biskoti-sitzt.webp';
+new Image().src = BILD_SITZT;
+function hinsetzen(platz) {
+  // hinsetzen nur, wenn er wirklich vor dem Sofa / der Fensterbank steht; dort steht er später auch wieder auf
+  if (strecke(platz.steh, [bpos.x, bpos.y]) > 1.5) return;
+  bpos.x = platz.steh[0]; bpos.y = platz.steh[1];
+  sitzt = platz.sitz;
+  const img = biskoti.querySelector('img'); img.src = BILD_SITZT;
+  biskoti.classList.add('sitzend');
+  biskoti.animate([{ transform: 'translate(-50%, -97%) translateY(30%)' }, { transform: 'translate(-50%, -97%) translateY(-25%)', offset: .5 }, { transform: 'translate(-50%, -97%)' }], { duration: 450, easing: 'ease-out' });
+}
+function aufstehen() {
+  if (!sitzt) return;
+  sitzt = null;
+  biskoti.querySelector('img').src = BILD_STEHT;
+  biskoti.classList.remove('sitzend');
+}
+const bpos = { x: 68, y: 57 };
+// Biskoti wechselt alle 10 Sekunden: mal geht er seine eigenen Wege, mal läuft er neben Kiki
+let modus = 'eigen';
+let weg = [], wegZiel = null;      // Punkte, die er gerade abläuft
+let ruhigSeit = performance.now() - 6000, letzteZeit = null;
+let ausweichZiel = null;           // kommt Kiki ihm zu nah, macht er einen Schritt zur Seite
+// Kikis restlicher Weg (solange sie läuft); Biskoti geht ihm rechtzeitig aus dem Weg, damit sie nie durch ihn hindurchläuft
+let kikiRest = null;
+function kikiRoute() { return kikiRest ? kikiRest() : [[pos.x, pos.y]]; }
+function aufKikisWeg(x, y) {
+  const r = kikiRoute(), nah = (px, py) => Math.abs(px - x) < 11 && Math.abs(py - y) < 8;
+  if (r.length === 1) return nah(r[0][0], r[0][1]);
+  for (let k = 0; k < r.length - 1; k++) {
+    const [ax, ay] = r[k], [bx, by] = r[k + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 1.5));
+    for (let j = 0; j <= n; j++) if (nah(ax + (bx - ax) * j / n, ay + (by - ay) * j / n)) return true;
+  }
+  return false;
+}
+const zuNah = () => aufKikisWeg(bpos.x, bpos.y);
+const frei = (x, y) => x > BODEN.l + 1 && x < BODEN.r - 1 && y >= BODEN.o && y <= BODEN.u && !imTisch(x, y);
+function seitenPlatz() {
+  // der nächste freie Platz, der nicht auf Kikis Weg liegt
+  let bester = null, bestD = Infinity;
+  for (const dx of [0, -6, 6, -12, 12, -18, 18]) for (const dy of [0, -5, 5, -9, 9, -14, 14]) {
+    const x = bpos.x + dx, y = Math.min(BODEN.u, Math.max(BODEN.o, bpos.y + dy));
+    if (!frei(x, y) || durchTisch([bpos.x, bpos.y], [x, y]) || aufKikisWeg(x, y)) continue;
+    const d = strecke([bpos.x, bpos.y], [x, y]);
+    if (d < bestD) { bestD = d; bester = [x, y]; }
+  }
+  return bester;
+}
+// der Platz seitlich neben Kiki (auf der Seite, auf der Biskoti gerade ist)
+function nebenKiki() {
+  const seite = bpos.x >= pos.x ? 1 : -1;
+  for (const dy of [1, 8, -6]) for (const s of [seite, -seite]) {
+    const x = pos.x + s * 10, y = Math.min(BODEN.u, Math.max(BODEN.o, pos.y + dy));
+    if (frei(x, y) && !aufKikisWeg(x, y)) return [x, y];
+  }
+  return null;
+}
+function biskotiSpur() { }          // Kikis Schritte bestimmen ihn nicht mehr direkt
+function losgehen(ziel) {
+  aufstehen();
+  // Biskoti geht nie hinten am Tisch vorbei (dort sähe es aus, als stünde er auf dem Tisch)
+  wegZiel = ziel; weg = wegSuchen([bpos.x, bpos.y], ziel, ECKEN.slice(2));
+  // nie quer durch den Tisch: findet er keinen Weg außen herum, bleibt er stehen
+  let a = [bpos.x, bpos.y];
+  for (const p of weg) { if (durchTisch(a, p)) { weg = []; return; } a = p; }
+}
+setInterval(() => {
+  modus = modus === 'eigen' ? 'neben' : 'eigen';
+  weg = []; wegZiel = null; platzZiel = null;
+  if (modus === 'eigen') ruhigSeit = performance.now() - 7000;   // gleich etwas Eigenes vornehmen
+}, 10000);
+function setzeBiskoti() {
+  const breite = (8.6 + 4.2 * (bpos.y - 54) / 43) * 0.7; // gut halb so groß wie Kiki
+  biskoti.style.width = (sitzt ? breite * 0.8 : breite) + '%';
+  const [zx, zy] = sitzt || [bpos.x, bpos.y];
+  biskoti.style.left = zx + '%'; biskoti.style.top = zy + '%';
+  biskoti.style.zIndex = Math.round(bpos.y);
+}
+function schritteMachen(tempo, dt) {
+  let schritt = tempo * dt, bewegt = false;
+  while (weg.length && schritt > 0) {
+    const [zx, zy] = weg[0], d = strecke([bpos.x, bpos.y], [zx, zy]), geh = Math.min(schritt, d);
+    if (d > 0.01) {
+      if (zx < bpos.x - 0.05) biskoti.classList.add('links'); else if (zx > bpos.x + 0.05) biskoti.classList.remove('links');
+      bpos.x += (zx - bpos.x) * geh / d; bpos.y += (zy - bpos.y) * geh / d; bewegt = true;
+    }
+    schritt -= geh;
+    if (geh >= d - 0.001) weg.shift(); else break;
+  }
+  return bewegt;
+}
+function biskotiTakt(t) {
+  const dt = letzteZeit === null ? 0 : Math.min(0.05, (t - letzteZeit) / 1000);
+  letzteZeit = t;
+  let unterwegs = false;
+  if (ausweichZiel && aufKikisWeg(ausweichZiel[0], ausweichZiel[1])) ausweichZiel = null;
+  if (!ausweichZiel && zuNah()) {
+    aufstehen();                                     // sitzt er Kiki im Weg, steht er auf und geht zur Seite
+    ausweichZiel = seitenPlatz(); if (ausweichZiel) { weg = []; wegZiel = null; platzZiel = null; } }
+  if (ausweichZiel) {
+    // Platz machen: nie in Kiki hineinlaufen
+    const [zx, zy] = ausweichZiel, d = strecke([bpos.x, bpos.y], [zx, zy]), geh = Math.min(30 * dt, d);
+    if (d > 0.05) {
+      biskoti.classList.toggle('links', zx < bpos.x);
+      bpos.x += (zx - bpos.x) * geh / d; bpos.y += (zy - bpos.y) * geh / d; unterwegs = true;
+    } else ausweichZiel = null;
+  } else if (modus === 'neben') {
+    // neben Kiki herlaufen, seitlich versetzt
+    const ziel = nebenKiki();
+    if (ziel && strecke(ziel, [bpos.x, bpos.y]) > 1.2) {
+      if (!wegZiel || strecke(ziel, wegZiel) > 1.5) losgehen(ziel);
+    }
+    const weit = strecke([bpos.x, bpos.y], [pos.x, pos.y]) > 25;
+    unterwegs = schritteMachen(weit ? 24 : 18, dt);
+    if (!weg.length) wegZiel = null;
+  } else {
+    // eigene Wege: zu einem Lieblingsplatz, dort stehen bleiben oder sich hinsetzen
+    unterwegs = schritteMachen(15, dt);
+    if (!weg.length && platzZiel) {
+      if (platzZiel.sitz) hinsetzen(platzZiel);
+      platzZiel = null; wegZiel = null; ruhigSeit = t;
+    }
+    if (!weg.length && !sitzt && t - ruhigSeit > 3500 + Math.random() * 3000) {
+      const andere = LIEBLINGSPLAETZE.filter(p => strecke(p.steh, [bpos.x, bpos.y]) > 3);
+      const platz = andere[Math.floor(Math.random() * andere.length)];
+      platzZiel = platz; losgehen(platz.steh); ruhigSeit = t;
+    }
+  }
+  biskoti.classList.toggle('laeuft', unterwegs);
+  // stehen sie still, schauen sich die zwei an
+  if (!unterwegs && !sitzt && Math.abs(pos.x - bpos.x) > 1) biskoti.classList.toggle('links', pos.x < bpos.x);
+  if (sitzt) biskoti.classList.remove('links');
+  setzeBiskoti();
+  requestAnimationFrame(biskotiTakt);
+}
+setzeBiskoti();
+window.biskotiBereit = true;
+requestAnimationFrame(biskotiTakt);
+// Ist Kiki angekommen, dreht sie sich manchmal zu Biskoti um
+setInterval(() => { if (!laeuft && !sitzt && Math.random() < 0.3 && Math.abs(pos.x - bpos.x) > 2) kiki.classList.toggle('links', bpos.x < pos.x); }, 2500);
+
+// ---------- Großer Rahmen ----------
+const grossHg = document.getElementById('grossHg');
+// Bei jedem Besuch verstecken sich hinter 2 zufälligen Rahmen Überraschungspuzzles (scharfe Familienbilder)
+// Teas Originalbilder für Kikis Zimmer (die gemalten Rahmen selbst bleiben, wie sie sind, und werden nie vergrößert)
+const PUZZLEBILDER = ['kiki-biskoti-baum', 'kiki-eis', 'familie-lolli', 'skatepark', 'kiki-tomaten'];
+const ueberraschung = new Map();
+{
+  const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // Rahmen mit einem Spiel starten immer das Spiel (die Spiele gibt es nur einmal, auf Teas Webseite), kein Puzzle
+  const alle = mischen([...RAHMEN, ...DINGE.filter((d) => d.rahmen && !d.avatar)].filter((r) => !r.spiel));
+  const bilder = mischen(PUZZLEBILDER);
+  alle.slice(0, 2).forEach((r, k) => ueberraschung.set(r, bilder[k]));
+  // Der Rahmen mit Kiki im Pulli hat immer ein Puzzle (verstecktes Extra), wackelt aber nicht, damit es geheim bleibt
+  const avatarRahmen = DINGE.find((d) => d.avatar);
+  ueberraschung.set(avatarRahmen, bilder[2]); avatarRahmen.el.classList.remove('wackeln');
+  // Rahmen ohne Puzzle reagieren nicht (sie werden nie unscharf vergrößert)
+  alle.slice(2).forEach((r) => { r.el.style.pointerEvents = 'none'; r.el.tabIndex = -1; r.el.classList.remove('wackeln'); });
+}
+const geloest = new Set();
+
+function rahmenOeffnen(r) {
+  if (r.avatar) {
+    // Einmal gelöst, bleibt das Extra frei: dann gleich die Auswahl zeigen
+    if (localStorage.getItem('kekswelt-avatar-frei')) { avatarWahl(); return; }
+    KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(r)}.webp`, () => {
+      geloest.add(r); r.el.classList.add('geloest'); localStorage.setItem('kekswelt-avatar-frei', '1');
+      setTimeout(() => { KeksPuzzle.zu(); avatarWahl(); }, 2600);   // erst das fertige Bild genießen, dann die Auswahl
+    });
+    return;
+  }
+  if (ueberraschung.has(r)) {
+    KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(r)}.webp`, () => { geloest.add(r); r.el.classList.add('geloest'); }, geloest.has(r));
+    return;
+  }
+  if (r.spiel) { SpielFenster.oeffnen(r.spiel); return; }
+  const a = document.getElementById('ausschnitt');
+  // geschärfte, vergrößerte Fassung des Bildes laden
+  const datei = r.bild ? r.bild : 'kommode-' + (RAHMEN.indexOf(r) + 1);
+  const img = new Image();
+  img.onload = () => Object.assign(a.style, { backgroundImage: `url(${img.src})`, backgroundSize: '100% 100%', backgroundPosition: '0 0',
+                                              aspectRatio: `${img.naturalWidth} / ${img.naturalHeight}` });
+  img.src = `../bilder/zimmer/gross/${datei}.webp`;
+  grossHg.classList.add('offen');
+  document.getElementById('grossZu').focus();
+}
+function grossZu() { grossHg.classList.remove('offen'); avatarZu(); }
+
+// ---------- Verstecktes Extra: Kleidung wählen ----------
+const avatarHg = document.getElementById('avatarHg');
+function avatarWahl() {
+  const jetzt = window.kikiAvatar ? kikiAvatar.aktuell() : 'jeans';
+  avatarHg.querySelectorAll('[data-avatar]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.avatar === jetzt));
+  avatarHg.classList.add('offen');
+  avatarHg.querySelector(`[data-avatar="${jetzt}"]`).focus();
+}
+function avatarZu() { avatarHg.classList.remove('offen'); }
+avatarHg.querySelectorAll('[data-avatar]').forEach((b) => b.addEventListener('click', () => {
+  if (window.kikiAvatar) kikiAvatar.setzen(b.dataset.avatar);
+  avatarHg.querySelectorAll('[data-avatar]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  setTimeout(avatarZu, 450);
+}));
+document.getElementById('avatarZu').addEventListener('click', avatarZu);
+avatarHg.addEventListener('click', (e) => { if (e.target === avatarHg) avatarZu(); });
+document.getElementById('grossZu').addEventListener('click', grossZu);
+grossHg.addEventListener('click', (e) => { if (e.target === grossHg) grossZu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') grossZu(); });
+
+texteSetzen();
+// Kiki kommt ins Zimmer herein
+setTimeout(() => gehen([56, 80]), 400);
+</script>
+<script src="../spielfenster.js"></script>
+<script src="../kiki-schritte.js?v=3"></script>
+</body>
+</html>

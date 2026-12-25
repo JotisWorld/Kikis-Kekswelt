@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kikis Kekswelt</title>
+<!--
+  Kikis Kekswelt – Startseite mit der Karte.
+  Man tippt ein Haus an, Kiki läuft über die Kekswege hin.
+  Ist das Spiel des Hauses noch nicht fertig, erscheint das Schild „Bald geöffnet“.
+  Ein Haus öffnen: unten in HAEUSER bei „spiel“ den Ordner eintragen, z. B. spiel: 'erdbeer-haus/'.
+-->
+<style>
+  :root { --lila: #7049b8; --lila-hell: #efe6fb; --mint: #2bb3b1; --text: #2b2340; --keks: #c98a3d; --keks-hell: #f6dfb3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .tipp { margin: 0 14px 8px; font-weight: 600; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .shop { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+
+  /* Die Karte: auf dem Handy kann man seitlich wischen */
+  .rahmen { overflow-x: auto; padding: 0 14px 18px; -webkit-overflow-scrolling: touch; }
+  .karte { position: relative; width: 100%; min-width: 820px; max-width: 1400px; margin: 0 auto;
+           aspect-ratio: 1672 / 941; border-radius: 18px; overflow: hidden;
+           box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); }
+  .karte > img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+
+  /* Unsichtbare Tippflächen über den Häusern */
+  .haus { position: absolute; border: 0; background: transparent; cursor: pointer; border-radius: 16px; padding: 0; }
+  .haus:hover, .haus:focus-visible { background: rgba(255, 255, 255, .18); outline: 3px dashed rgba(255, 255, 255, .9); outline-offset: -3px; }
+  .haus .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap;
+                background: rgba(255, 255, 255, .92); color: var(--lila); font-weight: 800; font-size: .82rem;
+                padding: 3px 10px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .haus:hover .name, .haus:focus-visible .name { opacity: 1; }
+
+  /* Kiki läuft über die Kekswege */
+  .kiki { position: absolute; width: 6%; aspect-ratio: 234 / 420; transform: translate(-50%, -96%); pointer-events: none; z-index: 5; }
+  .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 4px 4px rgba(0, 0, 0, .45)); }
+  .kiki.links img { transform: scaleX(-1); }
+  .kiki::after { content: ""; position: absolute; left: 50%; bottom: -3%; width: 80%; height: 7%; transform: translateX(-50%);
+                 background: rgba(0, 0, 0, .28); border-radius: 50%; z-index: -1; }
+  .kiki.laeuft img { animation: huepfen .5s ease-in-out infinite alternate; }
+  .kiki.laeuft.links img { animation-name: huepfen-links; }
+  @keyframes huepfen { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-4%) rotate(2deg); } }
+  @keyframes huepfen-links { from { transform: scaleX(-1) translateY(0) rotate(-2deg); } to { transform: scaleX(-1) translateY(-4%) rotate(2deg); } }
+
+  /* Hausansicht: großes Hausbild mit Namensschild und „Bald geöffnet“ */
+  .schild-hg { position: fixed; inset: 0; background: rgba(43, 35, 64, .55); display: none; place-items: center; z-index: 20; padding: 14px; overflow-y: auto; }
+  .schild-hg.offen { display: grid; }
+  .hausansicht { width: min(760px, 100%); background: #fff; border-radius: 22px; overflow: hidden;
+                 box-shadow: 0 0 0 5px #fff, 0 16px 36px rgba(0, 0, 0, .35); animation: aufklappen .35s ease-out; }
+  .hausbild { position: relative; aspect-ratio: 3 / 2; container-type: inline-size; }
+  .hausbild > img { width: 100%; height: 100%; display: block; }
+
+  /* Namensschild im Stil des Café-Schilds: helles Holzbrett mit dunklem Rand und Pfosten */
+  .namensschild { position: absolute; left: 50%; bottom: 17%; transform: translateX(-108%);
+                  max-width: 46%; padding: .35em .9em; white-space: nowrap;
+                  font-family: Georgia, "Palatino Linotype", "Times New Roman", serif; font-weight: 700;
+                  font-size: 3.4cqw; color: #5a3415; text-align: center;
+                  background: linear-gradient(180deg, #fdf5e4 0%, #f1dcb4 100%);
+                  border: .16em solid #6b4423; border-radius: .45em;
+                  box-shadow: inset 0 0 0 .08em #fff8ea, 0 .2em .35em rgba(0, 0, 0, .35); }
+  .namensschild::before, .namensschild::after { content: "•"; margin: 0 .35em; color: #8a5a22; }
+  .namensschild .pfosten { position: absolute; left: 50%; top: 100%; width: .5em; height: 1.4em; transform: translateX(-50%);
+                           background: linear-gradient(90deg, #6b4423, #8a5a22, #6b4423); border-radius: 0 0 .15em .15em; z-index: -1; }
+  .namensschild.lang { font-size: 2.8cqw; }
+
+  /* „Bald geöffnet“ hängt wie ein Keks oben rechts */
+  .bald { position: absolute; right: 4%; top: 6%; transform: rotate(6deg);
+          font-weight: 800; font-size: 3.4cqw; color: var(--lila); padding: .5em .9em;
+          background: var(--keks-hell); border: .2em solid var(--keks); border-radius: 1em;
+          box-shadow: inset 0 0 0 .1em #fff6e4, 0 .25em .5em rgba(0, 0, 0, .3); }
+  .bald::before, .bald::after { content: ""; position: absolute; bottom: 100%; width: .22em; height: 1.4em; background: var(--keks); }
+  .bald::before { left: 22%; } .bald::after { right: 22%; }
+  .bald:empty { display: none; }
+
+  .hausinfo { padding: 14px 18px 18px; text-align: center; }
+  .hausinfo .hausname { margin: 0 0 2px; font-weight: 800; font-size: 1.2rem; color: #8a5a22; }
+  .hausinfo .bewohner { margin: 0 0 6px; font-weight: 700; color: var(--lila); }
+  .hausinfo .bewohner:empty { display: none; }
+  .hausinfo p { margin: 0 0 12px; }
+  .hausinfo button { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 10px 22px; background: var(--lila); color: #fff; cursor: pointer; }
+  @keyframes aufklappen { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Karte und Zimmer passen immer ganz ins Fenster, auch neben dem Chat (Tea, 25.12.2026) */
+  @media (min-width: 480px) { .karte { min-width: 0; } }
+</style>
+<style>/* Kiki versteckt bis die richtige Kleidung geladen ist (kiki-schritte.js) */ .kiki img { visibility: hidden; }</style>
+</head>
+<body>
+
+<header>
+  <img src="bilder/kiki-laeuft.webp" alt="">
+  <h1 data-text="titel">Kikis Kekswelt</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" data-aria="sprache">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="shop" href="https://theopoula88.github.io/kiki-bros-bot/shop/" data-text="shop">Zum Shop</a>
+  </div>
+</header>
+<p class="tipp" data-text="tipp">Tippe auf ein Haus, dann läuft Kiki hin!</p>
+
+<div class="rahmen">
+  <div class="karte" id="karte">
+    <img src="bilder/karte.webp" alt="" data-alt="kartenbild">
+    <div class="kiki" id="kiki"><img src="bilder/kiki-laeuft.webp" alt="Kiki"></div>
+  </div>
+</div>
+
+<div class="schild-hg" id="schildHg" role="dialog" aria-modal="true" aria-labelledby="schildHaus">
+  <div class="hausansicht">
+    <div class="hausbild">
+      <img id="hausBild" alt="">
+      <div class="namensschild" id="namensschild"><span id="schildName"></span><span class="pfosten"></span></div>
+      <div class="bald" id="schildBald" data-text="bald">Bald geöffnet!</div>
+    </div>
+    <div class="hausinfo">
+      <p class="hausname" id="schildHaus"></p>
+      <p class="bewohner" id="schildBewohner"></p>
+      <p data-text="baeckt">Hier wird gerade gebacken. Schau bald wieder vorbei!</p>
+      <button id="schildZu" data-text="zurueck">Zurück zur Karte</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Die Häuser ----------
+// tuer = wo Kiki stehen bleibt (in Prozent der Karte), flaeche = Tippfläche [links, oben, breite, höhe]
+// weg = auf welchem Keksweg die Tür liegt (oben, mitte, unten)
+// bild = großes Hausbild in bilder/haeuser/, schild = Text auf dem Namensschild
+// spiel = Ordner des fertigen Spiels; leer = Schild „Bald geöffnet“
+const HAEUSER = [
+  { id: 'schoko', bild: 'schoko-haus',
+    schild: { de: 'Tea und Percy', en: 'Tea and Percy', el: 'Τέα και Πέρσι' },     tuer: [23, 32],   weg: 'oben',  flaeche: [10, 3, 25, 26],  spiel: 'tea-garten/',
+    name: { de: 'Schoko-Haus', en: 'Chocolate House', el: 'Το σοκολατένιο σπίτι' },
+    bewohner: { de: 'Hier wohnen Tea und Percy.', en: 'Tea and Percy live here.', el: 'Εδώ μένουν η Τέα και ο Πέρσι.' } },
+  { id: 'baumhaus', bild: 'baumhaus',
+    schild: { de: 'Kiki', en: 'Kiki', el: 'Κίκι' },   tuer: [51, 29],   weg: 'oben',  flaeche: [37, 0, 26, 28],  spiel: 'kikis-baumhaus/',
+    name: { de: 'Kikis Baumhaus', en: "Kiki's Tree House", el: 'Το δεντρόσπιτο της Κίκι' },
+    bewohner: { de: 'Hier wohnt Kiki.', en: 'Kiki lives here.', el: 'Εδώ μένει η Κίκι.' } },
+  { id: 'villa', bild: 'villa',
+    schild: { de: 'Tante Joanna und Alfi', en: 'Auntie Joanna and Alfi', el: 'Θεία Τζοάνα και Άλφι' },      tuer: [78, 29],   weg: 'oben',  flaeche: [66, 3, 26, 26],  spiel: 'villa-garten/',
+    name: { de: 'Villa mit Rutsche', en: 'Villa with a Slide', el: 'Η βίλα με την τσουλήθρα' },
+    bewohner: { de: 'Hier wohnen Tante Joanna und Alfi.', en: 'Auntie Joanna and Alfi live here.', el: 'Εδώ μένουν η θεία Τζοάνα και ο Άλφι.' } },
+  { id: 'flieder', bild: 'flieder-haus',
+    schild: { de: 'Shop', en: 'Shop', el: 'Μαγαζί' },    tuer: [18, 52],   weg: 'mitte', flaeche: [5, 31, 27, 20],  spiel: 'flieder-garten/',
+    name: { de: 'Flieder-Haus', en: 'Lilac House', el: 'Το σπίτι της πασχαλιάς' },
+    bewohner: { de: 'Hier ist der Shop mit Pflanzen, Gartenzwergen und Statuen.', en: 'Here is the shop with plants, garden gnomes and statues.', el: 'Εδώ είναι το μαγαζί με φυτά, νάνους κήπου και αγάλματα.' } },
+  { id: 'cafe', bild: 'cafe-kruemelchen',
+    schild: { de: 'Café Krümelchen', en: 'Crumbs Café', el: 'Καφέ Ψιχουλάκι' },     tuer: [49, 52],   weg: 'mitte', flaeche: [35, 31, 32, 20], spiel: 'cafe-garten/',
+    name: { de: 'Café Krümelchen', en: 'Crumbs Café', el: 'Καφέ Ψιχουλάκι' },
+    bewohner: { de: 'Hier treffen sich alle zu Kaffee und Keksen.', en: 'Everyone meets here for coffee and cookies.', el: 'Εδώ βρίσκονται όλοι για καφέ και μπισκότα.' } },
+  { id: 'lolli', bild: 'lolli-haus',
+    schild: { de: 'Joti', en: 'Joti', el: 'Τζότι' },      tuer: [79, 52],   weg: 'mitte', flaeche: [69, 31, 28, 20], spiel: 'lolli-garten/',
+    name: { de: 'Lolli-Haus', en: 'Lollipop House', el: 'Το σπίτι με τα γλειφιτζούρια' },
+    bewohner: { de: 'Hier wohnt Joti.', en: 'Joti lives here.', el: 'Εδώ μένει ο Τζότι.' } },
+  { id: 'erdbeer', bild: 'erdbeer-haus',
+    schild: { de: 'Mick', en: 'Mick', el: 'Μικ' },    tuer: [16, 87],   weg: 'unten', flaeche: [2, 53, 28, 33],  spiel: 'mick-garten/',
+    name: { de: 'Erdbeer-Haus', en: 'Strawberry House', el: 'Το σπίτι της φράουλας' },
+    bewohner: { de: 'Hier wohnt Mick.', en: 'Mick lives here.', el: 'Εδώ μένει ο Μικ.' } },
+  { id: 'keks', bild: 'keks-haus',
+    schild: { de: 'Savas und Nala', en: 'Savas and Nala', el: 'Σάββας και Νάλα' },       tuer: [48, 87],   weg: 'unten', flaeche: [31, 53, 32, 33], spiel: 'keks-garten/',
+    name: { de: 'Keks-Haus', en: 'Cookie House', el: 'Το σπίτι του μπισκότου' },
+    bewohner: { de: 'Hier wohnen Savas und Nala.', en: 'Savas and Nala live here.', el: 'Εδώ μένουν ο Σάββας και η Νάλα.' } },
+  { id: 'regenbogen', bild: 'regenbogen-haus',
+    schild: { de: 'Gästehaus', en: 'Guest House', el: 'Ξενώνας' }, tuer: [82, 87],   weg: 'unten', flaeche: [66, 53, 31, 33], spiel: 'regenbogen-garten/',
+    name: { de: 'Regenbogen-Haus', en: 'Rainbow House', el: 'Το σπίτι του ουράνιου τόξου' },
+    bewohner: { de: 'Das Gästehaus: Hier ist Platz für Besuch.', en: 'The guest house: there is room for visitors here.', el: 'Ο ξενώνας: εδώ υπάρχει χώρος για επισκέπτες.' } },
+];
+
+// Die Kekswege: drei Querwege (Höhe in %) und zwei Verbindungswege nach unten (Breite in %)
+const QUERWEG = { oben: 31.5, mitte: 55, unten: 90 };
+// Verbindungswege, die es auf der Karte wirklich gibt:
+// unten <-> mitte nur zwischen Kekshaus und Regenbogenhaus, mitte <-> oben links (Fliederhaus/Café) und rechts (Café/Lolli-Haus)
+const REIHE = ['oben', 'mitte', 'unten'];
+const LAENGSWEGE = { 'oben-mitte': [33.5, 64.5], 'mitte-unten': [64.5] };
+
+// ---------- Texte in drei Sprachen ----------
+const TEXTE = {
+  de: { titel: 'Kikis Kekswelt', tipp: 'Tippe auf ein Haus, dann läuft Kiki hin!', shop: 'Zum Shop',
+        bald: 'Bald geöffnet!', baeckt: 'Hier wird gerade gebacken. Schau bald wieder vorbei!', zurueck: 'Zurück zur Karte',
+        kartenbild: 'Karte der Kekswelt mit neun Häusern an Kekswegen' },
+  en: { titel: "Kiki's Cookie World", tipp: 'Tap a house and Kiki will walk there!', shop: 'To the shop',
+        bald: 'Opening soon!', baeckt: 'Something is baking in here. Come back soon!', zurueck: 'Back to the map',
+        kartenbild: 'Map of the Cookie World with nine houses along cookie paths' },
+  el: { titel: 'Ο κόσμος των μπισκότων της Κίκι', tipp: 'Πάτησε ένα σπιτάκι και η Κίκη θα πάει εκεί!', shop: 'Στο κατάστημα',
+        bald: 'Ανοίγει σύντομα!', baeckt: 'Εδώ μέσα κάτι ψήνεται. Έλα ξανά σύντομα!', zurueck: 'Πίσω στον χάρτη',
+        kartenbild: 'Χάρτης του κόσμου των μπισκότων με εννιά σπιτάκια' },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+
+function texteSetzen() {
+  // Unsichtbare Beschriftungen (für Vorlese-Programme) auch in der gewählten Sprache
+  const BESCHRIFTUNG = {
+    de: { sprache: 'Sprache', karte: 'Zur Karte', garten: 'In den Garten', bild: 'Bild', zu: 'Schließen', bonbons: 'Bonbonglas', schokorad: 'Schokorad', welt: 'Kikis Kekswelt' },
+    en: { sprache: 'Language', karte: 'To the map', garten: 'To the garden', bild: 'Picture', zu: 'Close', bonbons: 'Candy jar', schokorad: 'Chocolate wheel', welt: "Kiki's Cookie World" },
+    el: { sprache: 'Γλώσσα', karte: 'Στον χάρτη', garten: 'Στον κήπο', bild: 'Εικόνα', zu: 'Κλείσιμο', bonbons: 'Βάζο με καραμέλες', schokorad: 'Σοκολατένια ρόδα', welt: 'Ο κόσμος των μπισκότων της Κίκι' },
+  }[sprache];
+  document.querySelectorAll('[data-aria]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG[e.dataset.aria]));
+  document.querySelectorAll('[data-aria-nr]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG.bild + ' ' + e.dataset.ariaNr));
+  document.documentElement.lang = sprache;
+  document.title = TEXTE[sprache].titel;
+  document.querySelectorAll('[data-text]').forEach((el) => { el.textContent = TEXTE[sprache][el.dataset.text]; });
+  document.querySelectorAll('[data-alt]').forEach((el) => { el.alt = TEXTE[sprache][el.dataset.alt]; });
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+  document.querySelectorAll('.haus').forEach((b) => {
+    const h = HAEUSER.find((x) => x.id === b.dataset.haus);
+    b.querySelector('.name').textContent = h.name[sprache];
+    b.setAttribute('aria-label', h.name[sprache]);
+  });
+  if (offenesHaus) schildTexte(offenesHaus);
+}
+document.querySelector('.sprache').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]');
+  if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+
+// ---------- Tippflächen anlegen ----------
+const karte = document.getElementById('karte');
+HAEUSER.forEach((h) => {
+  const b = document.createElement('button');
+  b.className = 'haus';
+  b.dataset.haus = h.id;
+  const [l, o, w, hoehe] = h.flaeche;
+  Object.assign(b.style, { left: l + '%', top: o + '%', width: w + '%', height: hoehe + '%' });
+  b.innerHTML = '<span class="name"></span>';
+  b.addEventListener('click', () => zumHaus(h));
+  karte.appendChild(b);
+});
+
+// ---------- Kiki laufen lassen ----------
+const kiki = document.getElementById('kiki');
+// Kiki startet immer an ihrem Baumhaus (hinten in der Mitte)
+// Kommt Kiki aus einem Haus zurück (z. B. ../#villa), steht sie vor diesem Haus, sonst vor ihrem Baumhaus
+const zuhause = HAEUSER.find((h) => h.id === location.hash.slice(1)) || HAEUSER.find((h) => h.id === 'baumhaus');
+let pos = { x: zuhause.tuer[0], y: zuhause.tuer[1], weg: zuhause.weg };
+let laeuft = false;
+let offenesHaus = null;
+
+function setzeKiki(p) { kiki.style.left = p.x + '%'; kiki.style.top = p.y + '%'; }
+setzeKiki(pos);
+
+// Weg über die Kekswege planen: zur Straße, ggf. über einen Verbindungsweg, dann zur Tür
+function route(von, haus) {
+  const punkte = [];
+  const startY = QUERWEG[von.weg], zielY = QUERWEG[haus.weg];
+  const [zx, zy] = haus.tuer;
+  if (Math.abs(von.y - startY) > 0.1) punkte.push({ x: von.x, y: startY });
+  // Kiki geht immer nur auf den Kekswegen, Reihe für Reihe, nie quer über die Wiese
+  let i = REIHE.indexOf(von.weg), x = von.x;
+  const ziel = REIHE.indexOf(haus.weg), schritt = ziel > i ? 1 : -1;
+  while (i !== ziel) {
+    const a = REIHE[Math.min(i, i + schritt)], b = REIHE[Math.max(i, i + schritt)];
+    // von mehreren Verbindungswegen den nehmen, der insgesamt kürzer ist
+    const lx = LAENGSWEGE[a + '-' + b].reduce((p, q) => (Math.abs(x - p) + Math.abs(zx - p) <= Math.abs(x - q) + Math.abs(zx - q) ? p : q));
+    punkte.push({ x: lx, y: QUERWEG[REIHE[i]] }, { x: lx, y: QUERWEG[REIHE[i + schritt]] });
+    x = lx; i += schritt;
+  }
+  punkte.push({ x: zx, y: zielY }, { x: zx, y: zy });
+  return punkte;
+}
+
+function laufen(punkte, fertig) {
+  laeuft = true;
+  kiki.classList.add('laeuft');
+  const tempo = 15;   // Prozent der Kartenbreite pro Sekunde (gemütliches Gehen)
+  let i = 0, start = { x: pos.x, y: pos.y }, t0 = null, dauer = 0;
+  // Höhe in Breite umrechnen, damit Kiki in alle Richtungen gleich schnell ist
+  const strecke = (a, b) => Math.hypot(b.x - a.x, (b.y - a.y) * 941 / 1672);
+  function naechster() {
+    if (i >= punkte.length) { laeuft = false; kiki.classList.remove('laeuft'); fertig(); return; }
+    start = { x: pos.x, y: pos.y };
+    dauer = strecke(start, punkte[i]) / tempo * 1000;
+    // Kiki schaut in die Richtung, in die sie läuft
+    if (punkte[i].x < start.x - 0.1) kiki.classList.add('links');
+    else if (punkte[i].x > start.x + 0.1) kiki.classList.remove('links');
+    t0 = null;
+    requestAnimationFrame(schritt);
+  }
+  function schritt(t) {
+    if (t0 === null) t0 = t;
+    const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
+    pos.x = start.x + (punkte[i].x - start.x) * f;
+    pos.y = start.y + (punkte[i].y - start.y) * f;
+    setzeKiki(pos);
+    if (f < 1) requestAnimationFrame(schritt); else { i++; naechster(); }
+  }
+  naechster();
+}
+
+function zumHaus(haus) {
+  if (laeuft) return;
+  // Steht Kiki schon vor diesem Haus, geht es gleich hinein
+  const schonDa = Math.abs(pos.x - haus.tuer[0]) < 0.1 && Math.abs(pos.y - haus.tuer[1]) < 0.1;
+  laufen(schonDa ? [] : route(pos, haus), () => {
+    pos.weg = haus.weg;
+    if (haus.spiel) location.href = haus.spiel;
+    else schildZeigen(haus);
+  });
+}
+
+// ---------- Schild ----------
+const schildHg = document.getElementById('schildHg');
+function schildZeigen(haus) {
+  offenesHaus = haus;
+  schildTexte(haus);
+  schildHg.classList.add('offen');
+  document.getElementById('schildZu').focus();
+}
+function schildTexte(haus) {
+  const bild = document.getElementById('hausBild');
+  const neu = 'bilder/haeuser/' + haus.bild + '.webp';
+  if (!bild.src.endsWith(neu)) bild.src = neu;
+  bild.alt = haus.name[sprache];
+  const name = haus.schild[sprache];
+  document.getElementById('schildName').textContent = name;
+  document.getElementById('namensschild').classList.toggle('lang', name.length > 14);
+  document.getElementById('schildBald').textContent = haus.spiel ? '' : TEXTE[sprache].bald;
+  document.getElementById('schildHaus').textContent = haus.name[sprache];
+  document.getElementById('schildBewohner').textContent = haus.bewohner ? haus.bewohner[sprache] : '';
+}
+function schildZu() { schildHg.classList.remove('offen'); offenesHaus = null; }
+document.getElementById('schildZu').addEventListener('click', schildZu);
+schildHg.addEventListener('click', (e) => { if (e.target === schildHg) schildZu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') schildZu(); });
+
+texteSetzen();
+</script>
+<script src="kiki-schritte.js?v=3"></script>
+</body>
+</html>

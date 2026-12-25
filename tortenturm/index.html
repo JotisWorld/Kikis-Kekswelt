@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tortenturm · Kikis Kekswelt</title>
+<!--
+  Tortenturm in der Villa bei Tante Joanna und Alfi (Start: im Zimmer Bilderrahmen antippen, Puzzle lösen, rosa Knopf).
+  Ein Tortenboden schwingt am Haken hin und her. Antippen (oder Leertaste): er fällt auf den Turm.
+  JEDER Tipp bringt eine Lage: wer danebentippt, dessen Boden gleitet noch auf den Turm. Was übersteht, bekommt Alfi.
+  Genau getroffen (der Boden leuchtet golden): es glitzert, nach drei genauen Treffern wird die Torte wieder breiter.
+  Wird der Turm zu schmal, kommt ein dickes Sahnepolster. Man kann nicht verlieren und nicht hängen bleiben.
+  Ein Spiel sind drei Torten (6, 8 und 10 Lagen, Anzeige oben links). Dann stehen alle drei auf der Festtafel:
+  Kerzen auspusten (antippen) bringt je 1 Bonbon, zum Schluss 1 Lolli. Danach zurück ins Zimmer oder nochmal.
+  Gebackene Torten werden gezählt: localStorage 'kekswelt-tortenturm'; die Sorten wechseln dadurch von Spiel zu Spiel.
+  Keine Schrift im Spiel.
+-->
+<style>
+  :root { --lila: #7049b8; --mint: #2bb3b1; --text: #2b2340; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .knopf { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+  .knopf.karte { background: var(--lila); }
+  .aussen { padding: 4px 14px 18px; }
+  .buehne { position: relative; width: 100%; max-width: min(1250px, max(420px, calc((100vh - 100px) * 16 / 9))); margin: 0 auto; aspect-ratio: 16 / 9;
+            border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .weiter { position: absolute; left: 80%; top: 55%; width: 13%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0); border: 0; border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); box-shadow: 0 0 0 .5vw #fff, 0 10px 30px rgba(160, 30, 90, .45);
+            cursor: pointer; transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); display: grid; place-items: center; }
+  .weiter.zeigen { transform: translate(-50%, -50%) scale(1); }
+  .weiter svg { width: 46%; margin-left: 8%; }
+  /* am Ende: zurück ins Zimmer oder nochmal */
+  .ende { position: absolute; top: 86%; transform: translate(-50%, -50%); width: 10%; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; padding: 0; z-index: 3; cursor: pointer; display: none; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  .ende.da { display: grid; } .ende svg { width: 60%; pointer-events: none; }
+  #heim { left: 37.5%; background: radial-gradient(circle at 35% 30%, #6fe0dc, #1f9a98); } #nochmal { left: 62.5%; background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); }
+  /* Handy quer: schmale Kopfzeile, das Spiel füllt die ganze Höhe */
+  @media (max-height: 480px) { header { padding: 3px 12px; } header img { width: 28px; height: 28px; border-width: 2px; } h1 { font-size: 1rem; } .sprache button { padding: 2px 8px; font-size: .8rem; }
+    .knopf { padding: 4px 10px; font-size: .8rem; } .aussen { padding: 2px 10px 4px; } .buehne { max-width: calc((100vh - 48px) * 16 / 9); max-width: calc((100dvh - 48px) * 16 / 9); border-radius: 12px; } }
+  :focus-visible { outline: 4px solid #ffd84a; outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="../bilder/kiki-laeuft.webp" alt="">
+  <h1 id="titel">Tortenturm</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" id="sprachgruppe">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="knopf karte" id="karte" href="../#villa">Zur Karte</a>
+    <a class="knopf" id="zurueck" href="../haus/#villa">Zurück ins Zimmer</a>
+  </div>
+</header>
+
+<div class="aussen">
+  <div class="buehne" id="buehne">
+    <canvas id="leinwand" role="img"></canvas>
+    <button class="weiter" id="weiter"><svg viewBox="0 0 10 12"><path d="M0 0 L10 6 L0 12 Z" fill="#fff"/></svg></button>
+    <button class="ende" id="heim"><svg viewBox="0 0 24 24"><path d="M11 5 L4 12 L11 19 M4.5 12 H20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="ende" id="nochmal"><svg viewBox="0 0 24 24"><path d="M19 12 a7 7 0 1 1 -2.2 -5.1" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M20 2.5 v6 h-6Z" fill="#fff"/></svg></button>
+  </div>
+</div>
+
+<script>
+// ---------- Sprache (nur Überschrift, Knöpfe und unsichtbare Beschriftungen) ----------
+const TEXTE = {
+  de: { titel: 'Tortenturm', zurueck: 'Zurück ins Zimmer', karte: 'Zur Karte', nochmal: 'Nochmal spielen', sprache: 'Sprache', weiter: 'Nächste Torte',
+        spiel: 'Spielfeld: Tippe, um den schwingenden Tortenboden fallen zu lassen. Baue die Torte so hoch wie die Leiste links.' },
+  en: { titel: 'Cake Tower', zurueck: 'Back to the room', karte: 'To the map', nochmal: 'Play again', sprache: 'Language', weiter: 'Next cake',
+        spiel: 'Game: tap to drop the swinging cake layer. Build the cake as high as the bar on the left.' },
+  el: { titel: 'Πύργος από τούρτα', zurueck: 'Πίσω στο δωμάτιο', karte: 'Στον χάρτη', nochmal: 'Παίξε ξανά', sprache: 'Γλώσσα', weiter: 'Επόμενη τούρτα',
+        spiel: 'Παιχνίδι: πάτα για να πέσει η παντεσπάνι που κουνιέται. Χτίσε την τούρτα τόσο ψηλά όσο η μπάρα αριστερά.' },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+function texteSetzen() {
+  const t = TEXTE[sprache];
+  document.documentElement.lang = sprache;
+  document.title = t.titel + ' · Kikis Kekswelt';
+  document.getElementById('titel').textContent = t.titel;
+  document.getElementById('zurueck').textContent = t.zurueck; document.getElementById('karte').textContent = t.karte;
+  document.getElementById('heim').setAttribute('aria-label', t.zurueck); document.getElementById('nochmal').setAttribute('aria-label', t.nochmal);
+  document.getElementById('sprachgruppe').setAttribute('aria-label', t.sprache);
+  document.getElementById('leinwand').setAttribute('aria-label', t.spiel);
+  document.getElementById('weiter').setAttribute('aria-label', t.weiter);
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+}
+document.getElementById('sprachgruppe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]'); if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+texteSetzen();
+
+// ---------- Töne (selbst erzeugt) ----------
+let ton = null;
+function tonAn() { if (!ton) { try { ton = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ton = null; } } }
+function klang(freq, dauer, art = 'sine', laut = .16, ende = null, start = 0) {
+  if (!ton) return;
+  const t = ton.currentTime + start, o = ton.createOscillator(), g = ton.createGain();
+  o.type = art; o.frequency.setValueAtTime(freq, t);
+  if (ende) o.frequency.exponentialRampToValueAtTime(ende, t + dauer);
+  g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(.001, t + dauer);
+  o.connect(g).connect(ton.destination); o.start(t); o.stop(t + dauer + .02);
+}
+const TONLEITER = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319];
+const plumps = (n) => { klang(180, .18, 'sine', .25, 90); klang(TONLEITER[n % TONLEITER.length], .2, 'triangle', .1); };
+const pling = (n) => { klang(TONLEITER[n % TONLEITER.length] * 2, .35, 'sine', .14); klang(TONLEITER[(n + 2) % TONLEITER.length] * 2, .4, 'sine', .1, null, .08); };
+const schnapp = () => klang(900, .07, 'square', .05, 400);
+const wuff = () => { klang(420, .09, 'sawtooth', .07, 260); klang(380, .1, 'sawtooth', .06, 220, .13); };
+const fanfare = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => klang(f, .3, 'triangle', .13, null, i * .11));
+
+// ---------- Spielfeld ----------
+const W = 1600, H = 900;
+const buehne = document.getElementById('buehne');
+const leinwand = document.getElementById('leinwand');
+const g = leinwand.getContext('2d');
+let massstab = 1;
+function groesse() {
+  const r = buehne.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  leinwand.width = Math.round(r.width * dpr); leinwand.height = Math.round(r.height * dpr);
+  massstab = leinwand.width / W;
+}
+addEventListener('resize', groesse); groesse();
+
+const zimmerBild = new Image(); zimmerBild.src = '../bilder/zimmer-haeuser/villa-leer.webp';
+const alfiBild = new Image(); alfiBild.src = '../bilder/alfi.webp';
+
+// Tortensorten: [Teig, Creme, Guss] je Lage, abwechselnd
+const SORTEN = [
+  { name: 'erdbeer',   lagen: [['#f6d9a0', '#ff9ec2', '#fff4f8'], ['#f6d9a0', '#ffffff', '#ff7fae']], kerze: '#ff6fb8', frucht: '#e63950' },
+  { name: 'schoko',    lagen: [['#7a4a2c', '#f3e1c7', '#5b3420'], ['#9a6440', '#5b3420', '#fff4e6']], kerze: '#ffd23f', frucht: '#e63950' },
+  { name: 'regenbogen',lagen: [['#ff9aa8', '#fff', '#ffd6e0'], ['#ffc98a', '#fff', '#ffe8c8'], ['#fff08a', '#fff', '#fffbe0'], ['#a8e6a0', '#fff', '#e2f7de'], ['#9fd4ff', '#fff', '#e0f0ff'], ['#c9a8ff', '#fff', '#eee2ff']], kerze: '#2bb3b1', frucht: '#ff6fb8' },
+  { name: 'blaubeer',  lagen: [['#f6e3b8', '#9db7f0', '#ffffff'], ['#f6e3b8', '#ffffff', '#6f8fe0']], kerze: '#7049b8', frucht: '#3b4fb8' },
+  { name: 'zitrone',   lagen: [['#fbe9a6', '#fff7cc', '#ffe35c'], ['#fbe9a6', '#ffffff', '#fff1a0']], kerze: '#ff8a5c', frucht: '#ffd23f' },
+  { name: 'minzschoko',lagen: [['#5b3420', '#bff0dc', '#8fe0c0'], ['#7a4a2c', '#ffffff', '#5b3420']], kerze: '#ff6fb8', frucht: '#e63950' },
+];
+
+let zeit = 0;
+const LH = 44;                 // Höhe einer Lage
+const BODEN = 790;             // Oberkante der Tortenplatte (Welt-Koordinaten, nach oben kleiner)
+const START_BREITE = 340, MIN_BREITE = 70;
+let fertig = +(localStorage.getItem('kekswelt-tortenturm') || 0);   // fertige Torten (Vitrine)
+let torte = fertig;                                                   // aktuelle Torte (0, 1, 2 ...)
+let stapel, haken, fallend, abfall, funken, konfetti, kamera, zielKamera, serie, zustand, feierZeit, alfi, wackeln, kerzenAn;
+
+let runde = 0, gebacken = [], letzterTipp = 0;   // runde: 0 bis 2, drei Torten sind ein Spiel
+const GENAU = 24;              // so nah an der Mitte gilt als genau getroffen
+const zielLagen = () => 6 + runde * 2;
+const sorte = () => SORTEN[torte % SORTEN.length];
+const tempo = () => 1.3 + runde * .2 + stapel.length * .03;
+
+function neueTorte() {
+  stapel = [{ x: 800, w: START_BREITE, y: BODEN - LH, farben: sorte().lagen[0], deko: 0 }];
+  abfall = []; funken = []; konfetti = []; serie = 0; zustand = 'spielt'; feierZeit = 0; wackeln = 0; kerzenAn = true;
+  kamera = 0; zielKamera = 0;
+  alfi = { x: 1250, ziel: 1250, hops: 0, blick: -1 };
+  neuerHaken();
+  document.getElementById('weiter').classList.remove('zeigen'); letzterTipp = zeit;
+}
+function neuerHaken() {
+  const oben = stapel[stapel.length - 1];
+  haken = { phase: Math.random() < .5 ? -Math.PI / 2 : Math.PI / 2, w: oben.w, farben: sorte().lagen[stapel.length % sorte().lagen.length], hoehe: 240 };
+  fallend = null;
+}
+const hakenX = () => 800 + Math.sin(haken.phase) * 540;
+const obenY = () => stapel[stapel.length - 1].y;
+
+// ---------- Fallen lassen ----------
+function fallenLassen() {
+  tonAn();
+  if (zustand === 'fest') { pusten(); return; }
+  if (zustand === 'fertig' && feierZeit > 1.8) { weiter(); return; }
+  if (zustand !== 'spielt' || fallend) return;
+  letzterTipp = zeit;
+  // Kein Boden fällt daneben: ist er zu weit weg, gleitet er im Fallen noch auf den Turm
+  const oben = stapel[stapel.length - 1], weit = Math.max(oben.w, haken.w) * .28, zx = oben.x + Math.max(-weit, Math.min(weit, hakenX() - oben.x));
+  fallend = { zx, x: hakenX(), y: obenY() - haken.hoehe, vy: 0, w: haken.w, farben: haken.farben };
+  schnapp();
+}
+leinwand.addEventListener('pointerdown', fallenLassen);
+addEventListener('keydown', (e) => { if ((e.code === 'Space' || e.code === 'Enter') && !e.target.closest('button, a')) { e.preventDefault(); fallenLassen(); } });
+
+function landen() {
+  const f = fallend, oben = stapel[stapel.length - 1];
+  const l = Math.max(f.x - f.w / 2, oben.x - oben.w / 2), r = Math.min(f.x + f.w / 2, oben.x + oben.w / 2);
+  const y = oben.y - LH;
+  fallend = null;
+  let x = (l + r) / 2, w = r - l, deko = 0;
+  if (Math.abs(f.x - oben.x) < GENAU) {
+    // genau getroffen
+    x = oben.x; w = oben.w; serie++; deko = 1;
+    pling(serie);
+    for (let i = 0; i < 26; i++) funken.push({ x: x + (Math.random() - .5) * w, y: y + LH / 2, vx: (Math.random() - .5) * 220, vy: -60 - Math.random() * 200, leben: .9 + Math.random() * .5 });
+    if (serie >= 3) { w = Math.min(START_BREITE, w + 26); deko = 2; }
+  } else {
+    serie = 0;
+    // überstehendes Stück fällt herunter
+    if (f.x < oben.x) abfall.push({ x: (f.x - f.w / 2 + l) / 2, y, w: l - (f.x - f.w / 2), farben: f.farben, vx: -80, vy: -40, dreh: 0, vd: -2.2 });
+    else abfall.push({ x: (r + f.x + f.w / 2) / 2, y, w: f.x + f.w / 2 - r, farben: f.farben, vx: 80, vy: -40, dreh: 0, vd: 2.2 });
+  }
+  let polster = false;
+  if (w < MIN_BREITE) { w = 170; polster = true; }   // dickes Sahnepolster macht die Torte wieder breit
+  stapel.push({ x, y, w, farben: polster ? ['#fffaf2', '#ffffff', '#ffffff'] : f.farben, deko, polster });
+  plumps(stapel.length); wackeln = .05;
+  if (stapel.length - 1 >= zielLagen()) feiern(); else neuerHaken();
+}
+
+// ---------- Torte fertig ----------
+function feiern() {
+  zustand = 'fertig'; feierZeit = 0; fanfare();
+  for (let k = 0; k < 6; k++) setTimeout(() => konfettiRegen(200 + Math.random() * 1200, -20, 90), k * 220);
+  fertig = Math.max(fertig, torte + 1); localStorage.setItem('kekswelt-tortenturm', fertig);
+  gebacken.push({ stapel, sorte: sorte(), kerzen: 3 + runde, an: true });
+}
+function weiter() {
+  if (zustand !== 'fertig') return;
+  torte++;
+  if (gebacken.length >= 3) { festBeginnt(); return; }
+  runde++; neueTorte(); klang(659, .2, 'triangle', .1);
+}
+// ---------- Festtafel: alle drei Torten, Kerzen auspusten ----------
+let festRest = 0;
+function festBeginnt() {
+  zustand = 'fest'; feierZeit = 0; festRest = 0; letzterTipp = zeit; kamera = zielKamera = 0; abfall = []; fallend = null; alfi.x = alfi.ziel = 78; alfi.blick = 1;
+  document.getElementById('weiter').classList.remove('zeigen');
+  [523, 523, 587, 659, 784].forEach((f, i) => klang(f, .3, 'triangle', .11, null, i * .16));
+}
+const FEST_X = [400, 800, 1200], FEST_GR = .8;
+const festOben = (i) => BODEN + (gebacken[i].stapel[gebacken[i].stapel.length - 1].y - BODEN) * FEST_GR;
+function pusten() {
+  const i = gebacken.findIndex((k) => k.an); if (i < 0 || feierZeit < .8 || zeit - letzterPust < .5) return;
+  gebacken[i].an = false; letzterPust = letzterTipp = zeit; pusteTon();
+  const y = festOben(i) - 40;
+  for (let k = 0; k < 9; k++) rauch.push({ x: FEST_X[i] + (Math.random() - .5) * 90, y: y - 10, leben: 1.5, g: 8 + Math.random() * 9 });
+  konfettiRegen(FEST_X[i], y - 40, 50); suessesRaus(FEST_X[i], y, 'bonbon'); alfi.hops = 1;
+  if (i === 2) { setTimeout(() => { if (zustand === 'fest') { suessesRaus(800, 260, 'lolli'); fanfare(); wuff(); alfi.hops = 1; for (let k = 0; k < 5; k++) konfettiRegen(200 + k * 300, -20, 60); } }, 900); festRest = 2.6; }
+}
+let letzterPust = -9; const rauch = [];
+function pusteTon() {
+  if (!ton) return;
+  const n = ton.sampleRate * .35, puffer = ton.createBuffer(1, n, ton.sampleRate), d = puffer.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(i / n * Math.PI);
+  const q = ton.createBufferSource(), f = ton.createBiquadFilter(), l = ton.createGain(); q.buffer = puffer; f.type = 'bandpass'; f.frequency.value = 700; l.gain.value = .35; q.connect(f).connect(l).connect(ton.destination); q.start();
+  klang(1319, .3, 'sine', .08, null, .25);
+}
+function festSchritt(dt) {
+  if (gebacken.some((k) => k.an)) { if (zeit - letzterTipp > 7) pusten(); return; }   // wer nicht tippt, dem pustet Alfi sie aus
+  if (festRest > 0) { festRest -= dt; if (festRest <= 0) ['heim', 'nochmal'].forEach((n) => document.getElementById(n).classList.add('da')); }
+}
+function festMalen() {
+  g.fillStyle = 'rgba(43,35,64,' + .3 * Math.min(1, feierZeit) + ')'; g.fillRect(0, 0, W, H);
+  // lange Tafel mit weißem Tuch
+  g.fillStyle = '#fff8fb'; g.beginPath(); g.roundRect(130, 836, 1260, 90, 12); g.fill(); g.fillStyle = '#ffc2dc';
+  for (let x = 160; x < 1380; x += 60) { g.beginPath(); g.arc(x, 838, 30, 0, Math.PI); g.fill(); }
+  gebacken.forEach((k, i) => {
+    const rein = Math.max(0, Math.min(1, feierZeit * 2.2 - i * .35)), gr = FEST_GR * rein * (1 + Math.sin(rein * Math.PI) * .15); if (!rein) return;
+    if (k.an) { const l = g.createRadialGradient(FEST_X[i], festOben(i) - 50, 5, FEST_X[i], festOben(i) - 50, 190); l.addColorStop(0, 'rgba(255,225,130,.55)'); l.addColorStop(1, 'rgba(255,225,130,0)'); g.fillStyle = l; g.fillRect(FEST_X[i] - 190, festOben(i) - 240, 380, 380); }
+    g.save(); g.translate(FEST_X[i], BODEN); g.scale(gr, gr); g.translate(-800, -BODEN); plattenMalen();
+    k.stapel.forEach((s) => lageMalen(s.x, s.y, s.w, s.farben, s.deko, s.polster)); kroneMalen(k); g.restore();
+  });
+  rauch.forEach((q) => { g.globalAlpha = Math.max(0, q.leben / 1.5) * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(q.x, q.y, q.g * (2.2 - q.leben), 0, Math.PI * 2); g.fill(); }); g.globalAlpha = 1;
+  const i = gebacken.findIndex((k) => k.an);
+  if (i >= 0 && feierZeit > 1.4 && zeit - letzterTipp > 1.2) zeigehand(FEST_X[i], festOben(i) - 45);
+}
+function neuAnfangen() {
+  ['heim', 'nochmal'].forEach((n) => document.getElementById(n).classList.remove('da'));
+  runde = 0; gebacken = []; suesses.length = rauch.length = 0; torte = fertig; neueTorte(); pling(2);
+}
+document.getElementById('nochmal').addEventListener('click', () => { tonAn(); neuAnfangen(); });
+document.getElementById('heim').addEventListener('click', () => { location.href = document.getElementById('zurueck').href; });
+
+// ---------- Bonbons und Lollis: die Währung der Kekswelt ----------
+if (localStorage.getItem('kekswelt-waehrung-stand') !== '3') {
+  localStorage.setItem('kekswelt-bonbons', 0); localStorage.setItem('kekswelt-lollis', 0); localStorage.setItem('kekswelt-waehrung-stand', '3');
+}
+let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0), lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
+const ZAEHLER_BONBON = { x: 1226, y: 52 }, ZAEHLER_LOLLI = { x: 1420, y: 52 }, suesses = [], zaehlerHuepf = { bonbon: 0, lolli: 0 };
+function suessesRaus(x, y, art) {   // gleich gespeichert, auch wenn man sofort weggeht
+  const fach = art === 'lolli' ? 'kekswelt-lollis' : 'kekswelt-bonbons'; localStorage.setItem(fach, +(localStorage.getItem(fach) || 0) + 1);
+  suesses.push({ x, y, vx: (Math.random() - .5) * 160, vy: -300, art, t: 0, farbe: '#ff6fb8', dreh: 0 });
+}
+function suessesSchritt(dt) {
+  for (let i = suesses.length - 1; i >= 0; i--) {
+    const k = suesses[i]; k.t += dt; k.dreh += dt * 5;
+    if (k.t < .8) { k.vy += 700 * dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
+    const z = k.art === 'lolli' ? ZAEHLER_LOLLI : ZAEHLER_BONBON, f = Math.min(1, dt * 7); k.x += (z.x - k.x) * f; k.y += (z.y - k.y) * f;
+    if (Math.hypot(z.x - k.x, z.y - k.y) < 14) { suesses.splice(i, 1); klang(1568, .12, 'sine', .08); zaehlerHuepf[k.art] = 1; if (k.art === 'lolli') lollis++; else bonbons++; }
+  }
+  for (const a in zaehlerHuepf) zaehlerHuepf[a] = Math.max(0, zaehlerHuepf[a] - dt * 4);
+  for (let i = rauch.length - 1; i >= 0; i--) { const q = rauch[i]; q.y -= 60 * dt; q.x += Math.sin(zeit * 3 + i) * 20 * dt; q.leben -= dt; if (q.leben <= 0) rauch.splice(i, 1); }
+}
+function bonbonMalen(x, y, gr, farbe, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh); g.scale(gr, gr);
+  g.fillStyle = farbe;
+  g.beginPath(); g.moveTo(-14, 0); g.lineTo(-26, -10); g.lineTo(-26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(14, 0); g.lineTo(26, -10); g.lineTo(26, 10); g.closePath(); g.fill();
+  g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(0, 0, 9, -Math.PI * .9, -Math.PI * .1); g.stroke();
+  g.restore();
+}
+function lolliMalen(x, y, gr, dreh = 0) {
+  g.save(); g.translate(x, y); g.rotate(dreh * .3); g.scale(gr, gr);
+  g.fillStyle = '#fff'; g.fillRect(-2.5, 8, 5, 30);
+  const farben = ['#ff6fb8', '#ffffff', '#2bb3b1', '#ffffff'];
+  for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(0, -6); g.arc(0, -6, 18, k * Math.PI / 4 + dreh, (k + 1) * Math.PI / 4 + dreh); g.closePath(); g.fillStyle = farben[k % 4]; g.fill(); }
+  g.strokeStyle = '#ff6fb8'; g.lineWidth = 2; g.beginPath(); g.arc(0, -6, 18, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+function zaehlerMalen() {
+  g.fillStyle = 'rgba(255,255,255,.82)';
+  g.beginPath(); g.roundRect(1180, 18, 396, 68, 34); g.fill();
+  g.font = '800 42px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#7049b8';
+  bonbonMalen(ZAEHLER_BONBON.x, ZAEHLER_BONBON.y, 1.1 + zaehlerHuepf.bonbon * .4, '#ff6fb8');
+  g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER_BONBON.x + 42, ZAEHLER_BONBON.y + 2);
+  lolliMalen(ZAEHLER_LOLLI.x, ZAEHLER_LOLLI.y + 4, .95 + zaehlerHuepf.lolli * .4);
+  g.fillStyle = '#7049b8'; g.fillText(lollis, ZAEHLER_LOLLI.x + 34, ZAEHLER_LOLLI.y + 2);
+}
+// Kleine weiße Hand: zeigt, wohin man tippen kann
+function zeigehand(x, y) {
+  const d = (Math.sin(zeit * 5) + 1) * 13; g.save(); g.translate(x + 6 + d * .5, y + 6 + d); g.rotate(-.35); g.lineJoin = 'round'; g.fillStyle = '#fff'; g.strokeStyle = '#2b2340'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(11, -14, 22, 0); g.lineTo(22, 46); g.lineTo(62, 56); g.quadraticCurveTo(80, 62, 76, 82); g.lineTo(66, 118); g.lineTo(14, 118); g.lineTo(-18, 78); g.quadraticCurveTo(-22, 62, -4, 66); g.lineTo(0, 70); g.closePath(); g.fill(); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.moveTo(38, 52); g.lineTo(38, 72); g.moveTo(54, 56); g.lineTo(54, 74); g.stroke(); g.restore();
+}
+
+document.getElementById('weiter').addEventListener('click', (e) => { e.stopPropagation(); weiter(); });
+
+const KONFETTI_FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a', '#ffffff', '#2f8ee0'];
+function konfettiRegen(x, y, anzahl) {
+  for (let i = 0; i < anzahl && konfetti.length < 700; i++) {
+    konfetti.push({ x: x + (Math.random() - .5) * 200, y, vx: (Math.random() - .5) * 200, vy: Math.random() * 100, rot: Math.random() * 6, vr: (Math.random() - .5) * 10,
+                    farbe: KONFETTI_FARBEN[i % KONFETTI_FARBEN.length], b: 8 + Math.random() * 7, h: 5 + Math.random() * 4, leben: 4 + Math.random() * 2 });
+  }
+}
+
+// ---------- Zeichnen ----------
+function lageMalen(x, y, w, farben, deko, polster) {
+  const [teig, creme, guss] = farben, l = x - w / 2;
+  g.save();
+  if (polster) {
+    // Sahnepolster: dicke Wolke aus Sahnetupfen
+    g.fillStyle = '#fffdf7';
+    for (let i = 0; i <= 6; i++) { g.beginPath(); g.arc(l + w * i / 6, y + LH / 2, LH * .55, 0, Math.PI * 2); g.fill(); }
+    g.fillRect(l, y + 6, w, LH - 6);
+    g.restore(); return;
+  }
+  g.beginPath(); g.roundRect(l, y + 4, w, LH - 4, 8); g.fillStyle = teig; g.fill();
+  g.fillStyle = creme; g.fillRect(l + 2, y + LH * .45, w - 4, LH * .16);
+  // Guss oben mit Tropfen nach vorn
+  g.fillStyle = guss;
+  g.beginPath(); g.roundRect(l - 2, y, w + 4, 13, 7); g.fill();
+  const n = Math.max(2, Math.floor(w / 34));
+  for (let i = 0; i < n; i++) {
+    const tx = l + 10 + (w - 20) * (i + .5) / n, tl = 8 + ((i * 7) % 11);
+    g.beginPath(); g.ellipse(tx, y + 10, 7, tl, 0, 0, Math.PI); g.fill();
+  }
+  // Schatten unten
+  g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(l + 2, y + LH - 6, w - 4, 4);
+  if (deko) {
+    // genau getroffen: kleine Sahnetupfen und Perlen oben
+    const m = Math.max(2, Math.floor(w / 46));
+    for (let i = 0; i < m; i++) {
+      const tx = l + 14 + (w - 28) * (i + .5) / m;
+      g.beginPath(); g.arc(tx, y - 2, 6, 0, Math.PI * 2); g.fillStyle = deko === 2 ? '#ffd23f' : '#ffffff'; g.fill();
+    }
+  }
+  g.restore();
+}
+function plattenMalen() {
+  g.fillStyle = '#e9eef6'; g.beginPath(); g.ellipse(800, BODEN + 8, 270, 22, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#c9d3e6'; g.fillRect(780, BODEN + 18, 40, 60);
+  g.beginPath(); g.ellipse(800, BODEN + 82, 90, 14, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(800, BODEN + 4, 250, 14, 0, 0, Math.PI * 2); g.fill();
+}
+function kroneMalen(k) {
+  // Kerzen und Erdbeeren oben auf der fertigen Torte
+  const oben = k.stapel[k.stapel.length - 1], s = k.sorte, n = Math.max(1, Math.min(k.kerzen, Math.floor((oben.w - 16) / 34)));
+  for (let i = 0; i < n; i++) {
+    const x = oben.x - oben.w / 2 + 18 + (oben.w - 36) * (i + .5) / n, y = oben.y;
+    g.fillStyle = s.kerze; g.fillRect(x - 5, y - 44, 10, 44);
+    g.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 3; k++) g.fillRect(x - 5, y - 40 + k * 14, 10, 4);
+    if (i < n - 1) { g.fillStyle = s.frucht; g.beginPath(); g.arc(x + (oben.w - 36) / n / 2, y - 8, 11, 0, Math.PI * 2); g.fill();
+                     g.fillStyle = '#3fae5a'; g.fillRect(x + (oben.w - 36) / n / 2 - 5, y - 22, 10, 5); }
+    if (!k.an) continue;
+    const flacker = Math.sin(zeit * 18 + i) * 2;
+    g.fillStyle = '#ffb02e'; g.beginPath(); g.ellipse(x, y - 54 + flacker * .3, 7, 12 + flacker, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff6b0'; g.beginPath(); g.ellipse(x, y - 52, 3, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+}
+function hakenMalen() {
+  if (fallend || zustand !== 'spielt') return;
+  const x = hakenX(), y = obenY() - haken.hoehe;
+  g.strokeStyle = '#b08a5a'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(800, kamera - 40); g.lineTo(x, y - 30); g.stroke();
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 6;
+  g.beginPath(); g.arc(x, y - 18, 12, Math.PI * .1, Math.PI * 1.1, true); g.stroke();
+  const oben = stapel[stapel.length - 1], passt = Math.abs(x - oben.x) < GENAU;
+  if (passt) { g.save(); g.shadowColor = '#ffd23f'; g.shadowBlur = 40; g.fillStyle = '#ffe58a'; g.beginPath(); g.roundRect(x - haken.w / 2 - 9, y - 7, haken.w + 18, LH + 14, 14); g.fill(); g.restore(); }
+  lageMalen(x, y, haken.w, haken.farben, 0, false);
+  if (zeit - letzterTipp > 4 && Math.abs(x - oben.x) < 90) zeigehand(oben.x, oben.y - 90);   // wer nicht weiterweiß: jetzt tippen!
+  // Schatten-Hilfe: zarte Linie, wo die Lage landen würde
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - haken.w / 2, obenY() - 6, haken.w, 4);
+}
+function leisteMalen() {
+  // links: Leiste wie hoch die Torte werden soll (füllt sich von unten)
+  const x = 44, o = 130, u = 800, ziel = zielLagen(), anteil = Math.min(1, (stapel.length - 1) / ziel);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.roundRect(x - 18, o - 10, 36, u - o + 20, 18); g.fill();
+  const v = g.createLinearGradient(0, u, 0, o); v.addColorStop(0, '#ff9ec2'); v.addColorStop(1, '#ff6fb8');
+  g.fillStyle = v; g.beginPath(); g.roundRect(x - 11, u - (u - o) * anteil, 22, (u - o) * anteil, 11); g.fill();
+  // kleine Torte oben als Ziel
+  g.fillStyle = '#f6d9a0'; g.beginPath(); g.roundRect(x - 20, o - 52, 40, 26, 6); g.fill();
+  g.fillStyle = '#ff9ec2'; g.beginPath(); g.roundRect(x - 22, o - 56, 44, 10, 5); g.fill();
+  g.fillStyle = '#ff6fb8'; g.fillRect(x - 3, o - 72, 6, 16);
+  g.fillStyle = '#ffb02e'; g.beginPath(); g.ellipse(x, o - 78, 5, 8, 0, 0, Math.PI * 2); g.fill();
+}
+function vitrineMalen() {
+  // oben links: die drei Torten dieses Spiels, gebackene sind bunt
+  g.fillStyle = 'rgba(255,255,255,.82)'; g.beginPath(); g.roundRect(92, 18, 250, 68, 34); g.fill();
+  for (let i = 0; i < 3; i++) {
+    const k = gebacken[i], x = 142 + i * 75, y = 50, s = k && k.sorte; g.globalAlpha = k ? 1 : .35;
+    g.fillStyle = k ? s.lagen[0][0] : '#9aa6b4'; g.beginPath(); g.roundRect(x - 24, y, 48, 26, 6); g.fill();
+    g.fillStyle = k ? s.lagen[0][1] : '#9aa6b4'; g.beginPath(); g.roundRect(x - 26, y - 6, 52, 12, 6); g.fill();
+    g.fillStyle = k ? s.frucht : '#9aa6b4'; g.beginPath(); g.arc(x, y - 14, 8, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function alfiMalen() {
+  if (!alfiBild.complete || !alfiBild.naturalWidth) return;
+  const b = 150, h = b * 700 / 767, hops = Math.abs(Math.sin(alfi.hops * Math.PI)) * 40;
+  g.save(); g.translate(alfi.x, BODEN + 100 - hops);
+  if (alfi.blick > 0) g.scale(-1, 1);
+  g.drawImage(alfiBild, -b / 2, -h, b, h); g.restore();
+}
+
+// ---------- Ablauf ----------
+let letzte = performance.now();
+const herzen = [];
+function schritt(jetzt) {
+  const dt = Math.min(.05, (jetzt - letzte) / 1000); letzte = jetzt; zeit += dt;
+  if (zustand === 'spielt' && !fallend) haken.phase += tempo() * dt;
+  if (fallend) {
+    fallend.vy += 2600 * dt; fallend.y += fallend.vy * dt; fallend.x += (fallend.zx - fallend.x) * Math.min(1, dt * 11);
+    if (fallend.y >= obenY() - LH) { fallend.x = fallend.zx; fallend.y = obenY() - LH; landen(); }
+  }
+  // herunterfallende Stücke: Alfi läuft hin und fängt sie
+  for (let i = abfall.length - 1; i >= 0; i--) {
+    const a = abfall[i];
+    a.vy += 1800 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.dreh += a.vd * dt;
+    alfi.ziel = Math.max(320, Math.min(1500, a.x));
+    if (a.y > BODEN + 20) {
+      abfall.splice(i, 1); alfi.hops = 1; wuff();
+      for (let k = 0; k < 5; k++) herzen.push({ x: alfi.x + (Math.random() - .5) * 60, y: BODEN - 10, leben: 1.4, vx: (Math.random() - .5) * 40 });
+    }
+  }
+  const dx = alfi.ziel - alfi.x;
+  if (Math.abs(dx) > 4) { alfi.x += Math.sign(dx) * Math.min(Math.abs(dx), 900 * dt); alfi.blick = Math.sign(dx); }
+  alfi.hops = Math.max(0, alfi.hops - dt * 2.2);
+  for (let i = herzen.length - 1; i >= 0; i--) { const h = herzen[i]; h.y -= 70 * dt; h.x += h.vx * dt; h.leben -= dt; if (h.leben <= 0) herzen.splice(i, 1); }
+  for (let i = funken.length - 1; i >= 0; i--) { const f = funken[i]; f.vy += 300 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.leben -= dt; if (f.leben <= 0) funken.splice(i, 1); }
+  for (let i = konfetti.length - 1; i >= 0; i--) {
+    const k = konfetti[i]; k.vy = Math.min(k.vy + 300 * dt, 150); k.x += (k.vx + Math.sin(zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt;
+    if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1);
+  }
+  wackeln = Math.max(0, wackeln - dt * .12);
+  // Kamera: die Turmspitze bleibt gut sichtbar; bei der fertigen Torte zoomt sie zurück auf den ganzen Turm
+  if (zustand === 'spielt') zielKamera = Math.min(0, obenY() - 520);
+  else if (zustand === 'fest') { feierZeit += dt; festSchritt(dt); }
+  else { feierZeit += dt; if (feierZeit > 1.8) document.getElementById('weiter').classList.add('zeigen'); if (feierZeit > 8) weiter(); }
+  if (zustand === 'fertig') { zielKamera = Math.min(0, (obenY() - 160 + BODEN - 620) / 2); }
+  suessesSchritt(dt);
+  kamera += (zielKamera - kamera) * Math.min(1, dt * 3);
+  zeichnen();
+  requestAnimationFrame(schritt);
+}
+
+function hintergrund() {
+  // unten das Zimmer der Villa, darüber wird es Himmel, ganz oben Sterne
+  const hoehe = -kamera;
+  const v = g.createLinearGradient(0, 0, 0, H);
+  const t = Math.min(1, hoehe / 1800);
+  v.addColorStop(0, `rgb(${Math.round(255 - 200 * t)},${Math.round(236 - 170 * t)},${Math.round(246 - 80 * t)})`);
+  v.addColorStop(1, `rgb(${Math.round(255 - 120 * t)},${Math.round(246 - 110 * t)},${Math.round(230 - 30 * t)})`);
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  if (t > .3) for (let i = 0; i < 40; i++) {
+    const sx = (i * 397) % W, sy = (i * 211) % H; g.globalAlpha = (t - .3) * (.5 + .5 * Math.sin(zeit * 2 + i));
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(sx, sy, 2.5, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  // Wolken, die beim Höherbauen vorbeiziehen
+  for (let i = 0; i < 6; i++) {
+    const wy = -300 - i * 420 - kamera, wx = ((i * 530 + zeit * 12) % (W + 400)) - 200;
+    if (wy > -120 && wy < H + 120) {
+      g.fillStyle = 'rgba(255,255,255,.8)';
+      [[0, 0, 60], [50, -18, 50], [100, 0, 55], [50, 14, 55]].forEach(([a, b, r]) => { g.beginPath(); g.arc(wx + a, wy + b, r, 0, Math.PI * 2); g.fill(); });
+    }
+  }
+  if (zimmerBild.complete && zimmerBild.naturalWidth) {
+    g.globalAlpha = .55; g.drawImage(zimmerBild, 0, -kamera, W, H); g.globalAlpha = 1;
+  }
+}
+
+function turmMalen() {
+  g.save(); g.translate(0, -kamera);
+  plattenMalen();
+  g.save();
+  const neig = Math.sin(zeit * 9) * wackeln + Math.sin(zeit * 1.3) * Math.min(.012, stapel.length * .0007);
+  g.translate(800, BODEN); g.rotate(neig); g.translate(-800, -BODEN);
+  stapel.forEach((s, i) => { if (i > 0 || true) lageMalen(s.x, s.y, s.w, s.farben, s.deko, s.polster); });
+  if (zustand === 'fertig') kroneMalen(gebacken[gebacken.length - 1]);
+  g.restore();
+  if (fallend) lageMalen(fallend.x, fallend.y, fallend.w, fallend.farben, 0, false);
+  hakenMalen();
+  abfall.forEach((a) => { g.save(); g.translate(a.x, a.y + LH / 2); g.rotate(a.dreh); lageMalen(0, -LH / 2, a.w, a.farben, 0, false); g.restore(); });
+  funken.forEach((f) => { g.globalAlpha = Math.min(1, f.leben); g.fillStyle = '#fff6a0'; g.beginPath(); g.arc(f.x, f.y, 5, 0, Math.PI * 2); g.fill(); });
+  g.globalAlpha = 1;
+  alfiMalen();
+  herzen.forEach((h) => { g.globalAlpha = Math.min(1, h.leben); g.fillStyle = '#ff5c9a'; const x = h.x, y = h.y;
+    g.beginPath(); g.moveTo(x, y + 8); g.bezierCurveTo(x - 16, y - 4, x - 8, y - 16, x, y - 7); g.bezierCurveTo(x + 8, y - 16, x + 16, y - 4, x, y + 8); g.fill(); });
+  g.globalAlpha = 1;
+  g.restore();
+}
+function zeichnen() {
+  g.setTransform(massstab, 0, 0, massstab, 0, 0);
+  g.clearRect(0, 0, W, H);
+  hintergrund();
+  // Welt (mit Kamera nach oben verschoben, Turm wackelt leicht)
+  if (zustand !== 'fest') turmMalen();
+  // fest auf dem Bildschirm
+  if (zustand === 'fest') festMalen(); else leisteMalen();
+  vitrineMalen(); zaehlerMalen();
+  if (zustand === 'fest') alfiMalen();
+  suesses.forEach((k) => { if (k.art === 'lolli') lolliMalen(k.x, k.y, 1.5, k.dreh); else bonbonMalen(k.x, k.y, 1.5, k.farbe, k.dreh); });
+  konfetti.forEach((k) => {
+    g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben);
+    g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h * Math.abs(Math.cos(k.rot * 1.7)) + 1); g.restore();
+  });
+  g.globalAlpha = 1;
+}
+
+neueTorte();
+requestAnimationFrame(schritt);
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

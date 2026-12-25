@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kikis Baumhaus</title>
+<!--
+  Kikis Baumhaus – der Garten.
+  Kiki läuft über die Gartenwege. Tippt man etwas an (Tür, Baum, Teich, Laternen),
+  geht Kiki hin und es passiert etwas. Außerdem sind 5 Bonbons im Garten versteckt.
+  Die Wege (Punkte in Prozent des Bildes) stehen unten bei PUNKTE und WEGE.
+-->
+<style>
+  :root { --lila: #7049b8; --lila-hell: #efe6fb; --mint: #2bb3b1; --text: #2b2340; --keks: #c98a3d; --keks-hell: #f6dfb3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); min-height: 100vh;
+         background: linear-gradient(180deg, #f5eefc 0%, #e3f6f4 100%); }
+
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+  header img { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--mint); object-fit: cover; object-position: 50% 4%; background: #fff; }
+  h1 { margin: 0; font-size: 1.4rem; color: var(--lila); }
+  .rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sprache { display: flex; gap: 4px; }
+  .sprache button { border: 1px solid #ddd0ea; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .sprache button[aria-pressed="true"] { background: var(--lila); color: #fff; border-color: var(--lila); }
+  .zurueck { font-weight: 700; font-size: .9rem; text-decoration: none; border-radius: 999px; padding: 7px 14px; background: var(--mint); color: #fff; }
+  .tipp { margin: 0 14px 8px; font-weight: 600; color: var(--lila); }
+
+  .rahmen { overflow-x: auto; padding: 0 14px 18px; -webkit-overflow-scrolling: touch; }
+  .garten { position: relative; width: 100%; min-width: 700px; max-width: 1150px; margin: 0 auto; aspect-ratio: 3 / 2;
+            border-radius: 18px; overflow: hidden; container-type: inline-size; isolation: isolate;
+            box-shadow: 0 0 0 4px #fff, 0 8px 26px rgba(112, 73, 184, .25); }
+  .garten > img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+
+  /* Unsichtbare Tippflächen */
+  .stelle { position: absolute; border: 0; background: transparent; cursor: pointer; border-radius: 14px; padding: 0; }
+
+  /* Versteckte Bonbons */
+  .bonbon { position: absolute; width: 4.2%; aspect-ratio: 2 / 1; transform: translate(-50%, -50%) rotate(-18deg);
+            border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 3;
+            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+  .bonbon svg { width: 100%; height: 100%; display: block; }
+  .bonbon::after { content: ""; position: absolute; inset: -40%; border-radius: 50%;
+                   background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 62%);
+                   animation: funkeln 2.4s ease-in-out infinite; pointer-events: none; }
+  .bonbon.gefunden { display: none; }
+  @keyframes funkeln { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+  /* Kiki */
+  .kiki { position: absolute; aspect-ratio: 234 / 420; transform: translate(-50%, -96%); pointer-events: none; z-index: 5; }
+  .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 4px rgba(0, 0, 0, .45)); }
+  .kiki.links img { transform: scaleX(-1); }
+  .kiki::after { content: ""; position: absolute; left: 50%; bottom: -3%; width: 80%; height: 7%; transform: translateX(-50%);
+                 background: rgba(0, 0, 0, .28); border-radius: 50%; z-index: -1; }
+  .kiki.laeuft img { animation: huepfen .5s ease-in-out infinite alternate; }
+  .kiki.laeuft.links img { animation-name: huepfen-links; }
+  @keyframes huepfen { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-4%) rotate(2deg); } }
+  @keyframes huepfen-links { from { transform: scaleX(-1) translateY(0) rotate(-2deg); } to { transform: scaleX(-1) translateY(-4%) rotate(2deg); } }
+
+  /* Sprechblase über Kiki */
+  .blase { position: absolute; transform: translate(-50%, -100%); z-index: 200; max-width: 34%; width: max-content;
+           background: #fff; color: var(--lila); font-weight: 800; font-size: 1.9cqw; line-height: 1.25; text-align: center;
+           padding: .55em .9em; border-radius: 1em; border: .14em solid var(--lila);
+           box-shadow: 0 .3em .6em rgba(0, 0, 0, .25); opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .blase::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+                  border: .6em solid transparent; border-top-color: var(--lila); }
+  .blase.zeigen { opacity: 1; }
+
+  /* Effekte */
+  /* Laternen sind am Anfang aus: dunkles Glas liegt über dem gelben */
+  .garten > img.glas-aus { position: absolute; height: auto; z-index: 2; pointer-events: none; transition: opacity .4s; }
+  .glas-aus.weg { opacity: 0; }
+  .licht { position: absolute; width: 12%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 2;
+           background: radial-gradient(circle, rgba(255, 236, 150, .95) 0%, rgba(255, 214, 90, .55) 25%, rgba(255, 214, 90, 0) 65%);
+           opacity: 0; transition: opacity .5s; mix-blend-mode: screen; }
+  .licht.an { opacity: 1; animation: flackern 2.5s ease-in-out infinite; }
+  @keyframes flackern { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
+  .tuerlicht { position: absolute; left: 50%; top: 35%; width: 16%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+               background: radial-gradient(circle, rgba(255, 240, 170, .9) 0%, rgba(255, 220, 120, 0) 60%); opacity: 0; mix-blend-mode: screen; z-index: 2; }
+  .tuerlicht.an { animation: leuchten 1.6s ease-in-out 2; }
+  @keyframes leuchten { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+  .welle { position: absolute; width: 4%; aspect-ratio: 2 / 1; border: .25cqw solid rgba(255, 255, 255, .95); border-radius: 50%;
+           transform: translate(-50%, -50%); pointer-events: none; z-index: 2; animation: welle 1.6s ease-out forwards; }
+  @keyframes welle { from { width: 2%; opacity: 1; } to { width: 13%; opacity: 0; } }
+  .lolli { position: absolute; width: 4.5%; transform: translate(-50%, -50%); pointer-events: none; z-index: 150;
+           filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+  .lolli svg { width: 100%; display: block; }
+  .suess { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 148; }
+  .suess svg { width: 100%; display: block; filter: drop-shadow(0 .15cqw .15cqw rgba(0, 0, 0, .3)); }
+  .guck { position: absolute; overflow: hidden; pointer-events: none; z-index: 60; transform: translateX(-50%); }
+  .guck svg { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translate(-50%, 100%); }
+  /* Schokoräder, die zerbrechen */
+  .rad { position: absolute; z-index: 3; pointer-events: none; }
+  .rad img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .rad .loch { position: absolute; inset: 8% 6%; border-radius: 50%; opacity: 0;
+               background: radial-gradient(ellipse at 50% 45%, #1e0f06 0 45%, #3b2010 70%, #5b3418 100%); box-shadow: inset 0 .3cqw .5cqw rgba(0, 0, 0, .6); }
+  .radknopf { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 50%; z-index: 4; }
+  .radknopf:focus-visible { outline: none; }
+  .linse { position: absolute; width: 1.1%; aspect-ratio: 1 / .75; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 149;
+           box-shadow: inset -.15cqw -.15cqw 0 rgba(0, 0, 0, .25), inset .12cqw .12cqw 0 rgba(255, 255, 255, .55); }
+  .flug { position: absolute; width: 3.2%; aspect-ratio: 2 / 1; pointer-events: none; z-index: 9; transition: all .9s ease-in; }
+  .flug svg { width: 100%; height: 100%; }
+
+  /* Gartentor: zwei Flügel, die nach innen aufgehen */
+  .tor { position: absolute; left: 41.99%; top: 71.875%; width: 16.15%; height: 14.94%; perspective: 40cqw; z-index: 3; pointer-events: none; }
+  .tor img { position: absolute; top: 0; height: 100%; display: block; }
+  .tor .durchblick { left: 0; width: 100%; top: -13.07%; height: 113.07%; opacity: 0; transition: opacity .15s .95s; }
+  .tor.offen .durchblick { opacity: 1; transition-delay: 0s; }   /* beim Aufgehen sofort, beim Zugehen erst wenn die Flügel zu sind */
+  .tor .fluegel { width: 50%; transition: transform 1s ease-in-out; backface-visibility: visible; }
+  .tor .fluegel.links { left: 0; transform-origin: 0 50%; }
+  .tor .fluegel.rechts { right: 0; transform-origin: 100% 50%; }
+  .tor.offen .fluegel.links { transform: rotateY(78deg); }
+  .tor.offen .fluegel.rechts { transform: rotateY(-78deg); }
+  .tor.hinweis { animation: torHinweis .5s ease-in-out 3; }
+  @keyframes torHinweis { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 .8cqw #fff6a8) drop-shadow(0 0 .4cqw #ffd24a); } }
+
+  /* Kleiner Goldfisch, der aus dem Teich guckt */
+  .fisch { position: absolute; width: 2.4%; aspect-ratio: 1; transform: translate(-50%, -100%); overflow: hidden; pointer-events: none; z-index: 4; }
+  .fisch svg { position: absolute; left: 0; bottom: 0; width: 100%; transform: translateY(100%); animation: gucken 2.6s ease-in-out forwards; }
+  @keyframes gucken { 0% { transform: translateY(100%); } 22%, 40% { transform: translateY(8%) rotate(-6deg); } 55%, 70% { transform: translateY(14%) rotate(6deg); } 100% { transform: translateY(100%); } }
+
+  /* Runde Kekse auf dem Weg */
+  .keksfeld { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 2; }
+  .keks-hoch { position: absolute; width: 11%; transform: translate(-50%, -50%); border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 120;
+               filter: drop-shadow(0 .6cqw .6cqw rgba(0, 0, 0, .35)); }
+  .keks-hoch img { width: 100%; display: block; transform: scaleY(1.55); transition: transform .2s; }
+  .keks-hoch.blume img { transform: scaleY(1.45); animation: rad 2.4s linear infinite; }
+  @keyframes rad { from { transform: scaleY(1.45) rotate(0deg); } to { transform: scaleY(1.45) rotate(360deg); } }
+  .keks-hoch:active img { transform: scaleY(1.55) scale(.95); }
+  .krumel { position: absolute; width: .7%; aspect-ratio: 1; border-radius: 40%; background: #c98a3d; z-index: 121; pointer-events: none; }
+  .krumel.dunkel { background: #5b3418; }
+
+  /* Gewonnen */
+                border: 6px solid var(--keks); border-radius: 22px; box-shadow: inset 0 0 0 3px #fff6e4, 0 14px 30px rgba(0, 0, 0, .3); }
+</style>
+<style>/* Kiki versteckt bis die richtige Kleidung geladen ist (kiki-schritte.js) */ .kiki img { visibility: hidden; }</style>
+</head>
+<body>
+
+<header>
+  <img src="../bilder/kiki-laeuft.webp" alt="">
+  <h1 data-text="titel">Kikis Baumhaus</h1>
+  <div class="rechts">
+    <div class="sprache" role="group" data-aria="sprache">
+      <button data-sprache="de">DE</button><button data-sprache="en">EN</button><button data-sprache="el">ΕΛ</button>
+    </div>
+    <a class="zurueck" href="../" data-text="karte">Zur Karte</a>
+  </div>
+</header>
+
+<!-- Bonbon-Form, wird mehrfach benutzt -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="bonbon-form">
+      <path d="M2 3 L12 10 L2 17 Z" fill="#ff7eb6" stroke="#c2407e" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M38 3 L28 10 L38 17 Z" fill="#ff7eb6" stroke="#c2407e" stroke-width="1.2" stroke-linejoin="round"/>
+      <ellipse cx="20" cy="10" rx="9.5" ry="7.5" fill="#fff" stroke="#c2407e" stroke-width="1.2"/>
+      <path d="M13 5 Q18 10 14 16 M19 3 Q24 10 19 17.5 M25 4 Q29 10 26 15.5" fill="none" stroke="#ff4f9a" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="rahmen">
+  <div class="garten" id="garten">
+    <img src="../bilder/haeuser/baumhaus.webp" alt="" data-alt="bild">
+    <div class="tor" id="tor">
+      <img class="durchblick" src="../bilder/garten/tor-durchblick2.webp" alt="">
+      <img class="fluegel links" src="../bilder/garten/tor-links.webp" alt="">
+      <img class="fluegel rechts" src="../bilder/garten/tor-rechts.webp" alt="">
+    </div>
+    <div class="tuerlicht" id="tuerlicht"></div>
+    <img class="glas-aus" id="glasL" src="../bilder/garten/laterne-aus-links.webp" alt="" style="left:16.6%;top:60.06%;width:3.58%">
+    <img class="glas-aus" id="glasR" src="../bilder/garten/laterne-aus-rechts.webp" alt="" style="left:79.75%;top:60.25%;width:3.58%">
+    <div class="licht" id="lichtL" style="left:18.36%;top:62.8%"></div>
+    <div class="licht" id="lichtR" style="left:81.5%;top:62.9%"></div>
+    <div class="kiki" id="kiki"><img src="../bilder/kiki-laeuft.webp" alt="Kiki"></div>
+    <div class="blase" id="blase"></div>
+  </div>
+</div>
+
+
+<script src="../keksdosen.js"></script>
+<script>
+// ---------- Wege im Garten (Prozent des Bildes) ----------
+const PUNKTE = {
+  start: [50, 93], strasseL1: [12.5, 93], strasseR2: [87, 93],
+  tor: [50, 85], innen: [50, 76], weg1: [48, 70], weg2: [56, 62], weg3: [56, 55], weg4: [50, 50], weg5: [51, 45],
+  tuer: [50, 41], baum: [43, 44], teich: [55.5, 43.5],   // teich: auf der Wiese neben den Blumen, nicht im Busch
+  untenL: [35, 74], laterneL: [22, 71], untenR: [65, 74], laterneR: [78, 71],
+  baumL: [29.5, 45], buschO: [36.5, 45], pfadR3: [87.5, 48],
+  radL1: [8.2, 51.6], radL2: [12.8, 71.3], radR: [87.7, 70.6],
+  pfadL1: [13, 69], pfadL2: [10, 56], eckeL: [9, 45], pfadR1: [87, 69], pfadR2: [90, 56], eckeR: [91, 45],
+};
+const WEGE = [
+  ['start', 'strasseL1'], ['start', 'strasseR2'],
+  ['start', 'tor'], ['tor', 'innen'], ['innen', 'weg1'], ['weg1', 'weg2'], ['weg2', 'weg3'], ['weg3', 'weg4'],
+  ['weg4', 'weg5'], ['weg5', 'tuer'], ['weg5', 'baum'], ['weg5', 'teich'],
+  ['innen', 'untenL'], ['untenL', 'laterneL'], ['innen', 'untenR'], ['untenR', 'laterneR'],
+  ['baum', 'baumL'], ['baum', 'buschO'], ['buschO', 'baumL'],
+  ['laterneL', 'pfadL1'], ['pfadL1', 'pfadL2'], ['pfadL2', 'eckeL'], ['laterneR', 'pfadR1'], ['pfadR1', 'pfadR2'], ['pfadR2', 'pfadR3'], ['pfadR3', 'eckeR'],
+  ['pfadL2', 'radL1'], ['pfadL1', 'radL2'], ['pfadR1', 'radR'],
+];
+
+// ---------- Was man antippen kann ----------
+// flaeche = [links, oben, breite, höhe] in Prozent, ziel = Punkt, zu dem Kiki geht
+const STELLEN = [
+  { id: 'weg',      flaeche: [0, 87, 100, 13] },   // auf den Keksweg tippen = hinausgehen (wie in den anderen Gärten)
+  { id: 'tuer',     flaeche: [45, 29, 10, 12], ziel: 'tuer' },
+  { id: 'baum',     flaeche: [29, 2, 40, 26],  ziel: 'baum' },
+  { id: 'teich',    flaeche: [64, 35, 16, 10], ziel: 'teich' },
+  { id: 'laterneL', flaeche: [15, 57, 7, 15],  ziel: 'laterneL' },
+  { id: 'laterneR', flaeche: [78, 57, 7, 15],  ziel: 'laterneR' },
+  { id: 'tor',      flaeche: [42, 72, 16, 15] },
+  // die vier kleinen Bäume: jeder lässt etwas anderes fallen
+  { id: 'baum1', flaeche: [4, 29, 10, 12],  ziel: 'eckeL' },
+  { id: 'baum2', flaeche: [15, 21, 13, 14], ziel: 'baumL' },
+  { id: 'baum3', flaeche: [71, 21, 14, 14], ziel: 'pfadR3' },
+  { id: 'baum4', flaeche: [86, 28, 11, 12], ziel: 'eckeR' },
+  // Büsche: da guckt etwas heraus
+  { id: 'busch1', flaeche: [25, 66, 12, 9], ziel: 'untenL' },
+  { id: 'busch2', flaeche: [62, 66, 12, 9], ziel: 'untenR' },
+  { id: 'busch3', flaeche: [28, 37, 7, 7],  ziel: 'buschO' },
+];
+
+// ---------- Versteckte Bonbons ----------
+// Mögliche Verstecke. Bei jedem Besuch werden 5 davon zufällig ausgesucht.
+const VERSTECKE = [
+  { ort: [36.5, 45.5], ziel: 'baum' },   { ort: [31, 42.5], ziel: 'baum' },     { ort: [57.5, 43], ziel: 'weg5' },
+  { ort: [76, 46.5],   ziel: 'teich' },  { ort: [62, 46], ziel: 'teich' },      { ort: [29.5, 67], ziel: 'untenL' },
+  { ort: [40, 66],     ziel: 'untenL' }, { ort: [71, 68.5], ziel: 'untenR' },   { ort: [61.5, 67], ziel: 'untenR' },
+  { ort: [42, 62.5],   ziel: 'weg1' },   { ort: [26, 63.5], ziel: 'laterneL' }, { ort: [74.5, 64], ziel: 'laterneR' },
+];
+const BONBONS = [...VERSTECKE].sort(() => Math.random() - 0.5).slice(0, 5);
+
+// ---------- Die drei runden Schokokekse auf dem Weg ----------
+const KEKSE = [
+  { ort: [6.6, 92.9],  ziel: 'strasseL1' },
+  { ort: [42.4, 92.9], ziel: 'start' },
+  { ort: [92.6, 92.9], ziel: 'strasseR2' },
+];
+// Diese Punkte liegen außerhalb des Gartens (vor dem Tor)
+const DRAUSSEN = ['start', 'strasseL1', 'strasseR2', 'tor'];
+
+// ---------- Texte ----------
+const TEXTE = {
+  de: { titel: 'Kikis Baumhaus', karte: 'Zur Karte', bild: 'Kikis Baumhaus mit Garten, Teich und Keksweg',
+        tipp: 'Tippe auf das Gartentor, dann kann Kiki hinein. Sammle Bonbons, so viele du willst, und probier die Kekse auf dem Weg!',
+        stelle: { weg: 'Keksweg', tuer: 'Haustür', baum: 'Bonbon-Baum', teich: 'Seerosenteich', laterneL: 'Laterne', laterneR: 'Laterne', tor: 'Gartentor', baum1: 'Baum', baum2: 'Baum', baum3: 'Baum', baum4: 'Baum', busch1: 'Busch', busch2: 'Busch', busch3: 'Busch' }, bonbonName: 'Bonbon', keksName: 'Schokokeks', keksEssen: 'Keks essen' },
+  en: { titel: "Kiki's Tree House", karte: 'To the map', bild: "Kiki's tree house with garden, pond and cookie path",
+        tipp: 'Tap the garden gate to let Kiki in. Collect as many sweets as you like and try the cookies on the path!',
+        stelle: { weg: 'Cookie path', tuer: 'Front door', baum: 'Candy tree', teich: 'Water lily pond', laterneL: 'Lantern', laterneR: 'Lantern', tor: 'Garden gate', baum1: 'Tree', baum2: 'Tree', baum3: 'Tree', baum4: 'Tree', busch1: 'Bush', busch2: 'Bush', busch3: 'Bush' }, bonbonName: 'Sweet', keksName: 'Chocolate chip cookie', keksEssen: 'Eat the cookie' },
+  el: { titel: 'Το δεντρόσπιτο της Κίκι', karte: 'Στον χάρτη', bild: 'Το δεντρόσπιτο της Κίκι με κήπο, λιμνούλα και μπισκοτένιο μονοπάτι',
+        tipp: 'Πάτησε την πόρτα του κήπου για να μπει η Κίκι. Μάζεψε όσες καραμέλες θέλεις και δοκίμασε τα μπισκότα στο μονοπάτι!',
+        stelle: { weg: 'Μπισκοτένιο μονοπάτι', tuer: 'Εξώπορτα', baum: 'Δέντρο με καραμέλες', teich: 'Λιμνούλα με νούφαρα', laterneL: 'Φανάρι', laterneR: 'Φανάρι', tor: 'Πόρτα του κήπου', baum1: 'Δέντρο', baum2: 'Δέντρο', baum3: 'Δέντρο', baum4: 'Δέντρο', busch1: 'Θάμνος', busch2: 'Θάμνος', busch3: 'Θάμνος' }, bonbonName: 'Καραμέλα', keksName: 'Μπισκότο σοκολάτας', keksEssen: 'Φάε το μπισκότο' },
+};
+let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
+const t = (k) => TEXTE[sprache][k];
+
+function texteSetzen() {
+  // Unsichtbare Beschriftungen (für Vorlese-Programme) auch in der gewählten Sprache
+  const BESCHRIFTUNG = {
+    de: { sprache: 'Sprache', karte: 'Zur Karte', garten: 'In den Garten', bild: 'Bild', zu: 'Schließen', bonbons: 'Bonbonglas', schokorad: 'Schokorad', welt: 'Kikis Kekswelt' },
+    en: { sprache: 'Language', karte: 'To the map', garten: 'To the garden', bild: 'Picture', zu: 'Close', bonbons: 'Candy jar', schokorad: 'Chocolate wheel', welt: "Kiki's Cookie World" },
+    el: { sprache: 'Γλώσσα', karte: 'Στον χάρτη', garten: 'Στον κήπο', bild: 'Εικόνα', zu: 'Κλείσιμο', bonbons: 'Βάζο με καραμέλες', schokorad: 'Σοκολατένια ρόδα', welt: 'Ο κόσμος των μπισκότων της Κίκι' },
+  }[sprache];
+  document.querySelectorAll('[data-aria]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG[e.dataset.aria]));
+  document.querySelectorAll('[data-aria-nr]').forEach((e) => e.setAttribute('aria-label', BESCHRIFTUNG.bild + ' ' + e.dataset.ariaNr));
+  document.documentElement.lang = sprache;
+  document.title = t('titel');
+  document.querySelectorAll('[data-text]').forEach((el) => { el.textContent = t(el.dataset.text); });
+  document.querySelectorAll('[data-alt]').forEach((el) => { el.alt = t(el.dataset.alt); });
+  document.querySelectorAll('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sprache === sprache));
+  document.querySelectorAll('.stelle').forEach((b) => b.setAttribute('aria-label', t('stelle')[b.dataset.stelle]));
+  document.querySelectorAll('.bonbon').forEach((b) => b.setAttribute('aria-label', t('bonbonName')));
+  document.querySelectorAll('.keksfeld').forEach((b) => b.setAttribute('aria-label', t('keksName')));
+  document.querySelectorAll('.keks-hoch').forEach((b) => b.setAttribute('aria-label', t('keksEssen')));
+}
+document.querySelector('.sprache').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sprache]');
+  if (!b) return;
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+});
+
+// ---------- Aufbau ----------
+const garten = document.getElementById('garten');
+const kiki = document.getElementById('kiki');
+const blase = document.getElementById('blase');
+
+STELLEN.forEach((s) => {
+  const b = document.createElement('button');
+  b.className = 'stelle'; b.dataset.stelle = s.id;
+  const [l, o, w, h] = s.flaeche;
+  Object.assign(b.style, { left: l + '%', top: o + '%', width: w + '%', height: h + '%' });
+  b.addEventListener('click', () => (s.id === 'tor' || (s.id === 'weg' && !DRAUSSEN.includes(aktuell)) ? torTippen() : s.id === 'weg' ? null : gehen(s.ziel, () => aktion(s.id))));
+  garten.insertBefore(b, kiki);
+});
+
+let gefunden = 0;
+const BONBON_SVG = '<svg viewBox="0 0 40 20" aria-hidden="true"><use href="#bonbon-form"/></svg>';
+BONBONS.forEach((bb, i) => {
+  const b = document.createElement('button');
+  b.className = 'bonbon';
+  b.style.left = bb.ort[0] + '%'; b.style.top = bb.ort[1] + '%';
+  b.innerHTML = BONBON_SVG;
+  b.addEventListener('click', () => gehen(bb.ziel, () => bonbonNehmen(bb)));
+  bb.knopf = b;
+  garten.insertBefore(b, kiki);
+});
+
+KEKSE.forEach((k) => {
+  const b = document.createElement('button');
+  b.className = 'keksfeld';
+  Object.assign(b.style, { left: k.ort[0] + '%', top: k.ort[1] + '%', width: '12%', height: '11%' });
+  b.addEventListener('click', () => gehen(k.ziel, () => keksHoch(k)));
+  garten.insertBefore(b, kiki);
+});
+
+// ---------- Kiki bewegen ----------
+// Kommt Kiki aus ihrem Zimmer zurück, steht sie vor der Haustür, sonst am Gartentor
+let aktuell = location.hash === '#tuer' ? 'tuer' : 'start';
+let pos = { x: PUNKTE[aktuell][0], y: PUNKTE[aktuell][1] };
+let laeuft = false;
+
+function setzeKiki() {
+  // weiter hinten (oben im Bild) ist Kiki etwas kleiner
+  const breite = 5.2 + 2.4 * (pos.y - 41) / 52;
+  kiki.style.width = breite + '%';
+  kiki.style.left = pos.x + '%'; kiki.style.top = pos.y + '%';
+  kiki.style.zIndex = Math.round(pos.y);
+  blase.style.left = pos.x + '%';
+  blase.style.top = (pos.y - breite * 1.5 * 1.8 - 1) + '%';
+}
+setzeKiki();
+
+// Höhe in Breite umrechnen (Bild ist 3:2)
+const abstand = (a, b) => Math.hypot(PUNKTE[b][0] - PUNKTE[a][0], (PUNKTE[b][1] - PUNKTE[a][1]) * 2 / 3);
+
+// kürzesten Weg über die Gartenwege suchen
+function wegSuchen(von, nach) {
+  const nachbarn = {};
+  WEGE.forEach(([a, b]) => { (nachbarn[a] ||= []).push(b); (nachbarn[b] ||= []).push(a); });
+  const dist = { [von]: 0 }, vorher = {}, offen = new Set([von]);
+  while (offen.size) {
+    let u = null;
+    offen.forEach((k) => { if (u === null || dist[k] < dist[u]) u = k; });
+    offen.delete(u);
+    if (u === nach) break;
+    (nachbarn[u] || []).forEach((v) => {
+      const d = dist[u] + abstand(u, v);
+      if (dist[v] === undefined || d < dist[v]) { dist[v] = d; vorher[v] = u; offen.add(v); }
+    });
+  }
+  const weg = [];
+  for (let k = nach; k !== von; k = vorher[k]) weg.unshift(k);
+  return weg;
+}
+
+function gehen(ziel, fertig) {
+  if (laeuft) return;
+  blaseWeg();
+  // Liegt das Ziel auf der anderen Seite des Tors, muss das Tor erst offen sein
+  // Liegt das Ziel auf der anderen Seite des Tors, geht das Tor erst von selbst auf
+  if (!torOffen && DRAUSSEN.includes(aktuell) !== DRAUSSEN.includes(ziel)) {
+    tor.classList.add('offen'); torOffen = true;
+    laeuft = true;
+    setTimeout(() => { laeuft = false; gehen(ziel, fertig); }, 900);
+    return;
+  }
+  const weg = wegSuchen(aktuell, ziel);
+  laeuft = true;
+  kiki.classList.add('laeuft');
+  const tempo = 15; // Prozent der Bildbreite pro Sekunde
+  let i = 0;
+  function naechster() {
+    if (i >= weg.length) { laeuft = false; kiki.classList.remove('laeuft'); aktuell = ziel; fertig(); return; }
+    const start = { x: pos.x, y: pos.y }, [zx, zy] = PUNKTE[weg[i]];
+    if (zx < start.x - 0.1) kiki.classList.add('links'); else if (zx > start.x + 0.1) kiki.classList.remove('links');
+    const dauer = Math.hypot(zx - start.x, (zy - start.y) * 2 / 3) / tempo * 1000;
+    let t0 = null;
+    function schritt(t) {
+      if (t0 === null) t0 = t;
+      const f = dauer > 0 ? Math.min(1, (t - t0) / dauer) : 1;
+      pos.x = start.x + (zx - start.x) * f; pos.y = start.y + (zy - start.y) * f;
+      setzeKiki();
+      if (f < 1) requestAnimationFrame(schritt); else { i++; naechster(); }
+    }
+    requestAnimationFrame(schritt);
+  }
+  naechster();
+}
+
+// ---------- Sprechblase ----------
+let blasenUhr = null;
+function sagen(text, ms = 2800) {
+  blase.textContent = text;
+  blase.classList.add('zeigen');
+  clearTimeout(blasenUhr);
+  blasenUhr = setTimeout(blaseWeg, ms);
+}
+function blaseWeg() { blase.classList.remove('zeigen'); }
+
+// ---------- Was passiert ----------
+function aktion(id) {
+  if (id === 'tuer') {
+    const l = document.getElementById('tuerlicht');
+    l.classList.remove('an'); void l.offsetWidth; l.classList.add('an');
+    setTimeout(() => { location.href = '../kikis-zimmer/'; }, 1300);
+  } else if (SUESSES[id]) {
+    suessesFaellt(id);
+  } else if (BUESCHE[id]) {
+    buschGuckt(id);
+  } else if (id === 'baum') {
+    lolliFaellt();
+  } else if (id === 'teich') {
+    goldfisch();
+  } else if (id === 'laterneL' || id === 'laterneR') {
+    const l = document.getElementById(id === 'laterneL' ? 'lichtL' : 'lichtR');
+    l.classList.toggle('an');
+    document.getElementById(id === 'laterneL' ? 'glasL' : 'glasR').classList.toggle('weg', l.classList.contains('an'));
+  }
+}
+
+// ---------- Gartentor ----------
+let torOffen = false;
+const tor = document.getElementById('tor');
+function torTippen() {
+  if (laeuft) return;
+  const rein = DRAUSSEN.includes(aktuell);
+  // Hinaus: Kiki geht durchs Tor, das Tor geht hinter ihr zu, dann kommt die große Kekswelt-Karte
+  const losgehen = () => gehen(rein ? 'innen' : 'start', () => {
+    if (rein) return;
+    tor.classList.remove('offen'); torOffen = false;
+    setTimeout(() => { location.href = '../'; }, 1100);
+  });
+  if (torOffen) { losgehen(); return; }
+  tor.classList.add('offen');
+  torOffen = true;
+  setTimeout(losgehen, 900);
+}
+// Tor ist zu: es leuchtet kurz, damit man sieht, wo man tippen muss
+function torZeigen() {
+  tor.classList.remove('hinweis'); void tor.offsetWidth; tor.classList.add('hinweis');
+}
+
+// ---------- Schokokeks kommt hoch und kann gegessen werden ----------
+function keksHoch(k) {
+  if (k.hoch) return;
+  const blume = Math.random() < 0.34;              // manchmal kommt eine Schokoblume, die sich wie ein Rad dreht
+  const b = document.createElement('button');
+  b.className = 'keks-hoch' + (blume ? ' blume' : '');
+  b.setAttribute('aria-label', t('keksEssen'));
+  b.innerHTML = `<img src="../bilder/garten/${blume ? 'schokoblume' : 'schokokeks'}.webp" alt="">`;
+  b.style.left = Math.min(91, Math.max(9, k.ort[0])) + '%'; b.style.top = k.ort[1] + '%';
+  garten.appendChild(b);
+  k.hoch = b;
+  const hoehe = Math.max(8, k.ort[1] - 22);
+  b.animate([
+    { top: k.ort[1] + '%', opacity: 0, transform: 'translate(-50%, -50%) scale(.6)' },
+    { top: (hoehe - 4) + '%', opacity: 1, transform: 'translate(-50%, -50%) scale(1.05)', offset: .75 },
+    { top: hoehe + '%', opacity: 1, transform: 'translate(-50%, -50%) scale(1)' },
+  ], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+  let bisse = 0;
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    bisse++;
+    krumel(Math.min(91, Math.max(9, k.ort[0])), hoehe, 6);
+    const img = b.querySelector('img');
+    const loch = (x, y) => `radial-gradient(circle at ${x} ${y}, transparent 21%, #000 21.5%)`;
+    const loecher = [loch('92%', '22%'), loch('10%', '30%'), loch('60%', '96%')].slice(0, bisse);
+    img.style.webkitMaskImage = img.style.maskImage = loecher.join(', ');
+    img.style.webkitMaskComposite = 'source-in'; img.style.maskComposite = 'intersect';
+    if (bisse >= 3) {
+      krumel(Math.min(91, Math.max(9, k.ort[0])), hoehe, 12);
+      b.animate([{ opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }, { opacity: 0, transform: 'translate(-50%, -50%) scale(.3)' }],
+                { duration: 350, fill: 'forwards' });
+      setTimeout(() => { b.remove(); k.hoch = null; }, 360);
+    }
+  });
+}
+function krumel(x, y, anzahl) {
+  for (let n = 0; n < anzahl; n++) {
+    const c = document.createElement('div');
+    c.className = 'krumel' + (n % 3 === 0 ? ' dunkel' : '');
+    c.style.left = x + '%'; c.style.top = y + '%';
+    garten.appendChild(c);
+    const dx = (Math.random() - 0.5) * 9, dy = 6 + Math.random() * 12;
+    c.animate([{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${dx}cqw, ${dy}cqw) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+              { duration: 700 + Math.random() * 400, easing: 'cubic-bezier(.3,.1,.7,1)', fill: 'forwards' });
+    setTimeout(() => c.remove(), 1200);
+  }
+}
+
+// Stellen im Wasser, an denen der Goldfisch herausgucken kann (nicht auf Seerose und Blättern)
+const FISCHPLAETZE = [[66.8, 40.6], [68.6, 39.6], [75.6, 39.9], [76.8, 42.6], [73.8, 44.2], [69.6, 44.4], [66.6, 43.4]];
+let letzterFisch = -1;
+function goldfisch() {
+  if (document.querySelector('.fisch')) return;
+  let n;
+  do { n = Math.floor(Math.random() * FISCHPLAETZE.length); } while (n === letzterFisch);
+  letzterFisch = n;
+  const [x, y] = FISCHPLAETZE[n];
+  const f = document.createElement('div');
+  f.className = 'fisch'; f.style.left = x + '%'; f.style.top = y + '%';
+  f.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 40 C6 22 12 8 20 6 C28 8 34 22 32 40 Z" fill="#ff8a1f" stroke="#c4520a" stroke-width="1.5"/>'
+    + '<path d="M12 30 Q20 26 28 30" fill="none" stroke="#ffb35c" stroke-width="2"/><path d="M20 6 Q17 2 14 3 Q18 4 20 8 Q22 4 26 3 Q23 2 20 6Z" fill="#ff6a00"/>'
+    + '<circle cx="15" cy="17" r="3.4" fill="#fff"/><circle cx="25" cy="17" r="3.4" fill="#fff"/><circle cx="15.6" cy="17.6" r="1.9" fill="#222"/><circle cx="25.6" cy="17.6" r="1.9" fill="#222"/>'
+    + '<ellipse cx="20" cy="24" rx="2.4" ry="1.8" fill="#a83a00"/><circle cx="11" cy="22" r="1.6" fill="#ff9fb5" opacity=".7"/><circle cx="29" cy="22" r="1.6" fill="#ff9fb5" opacity=".7"/></svg>';
+  garten.appendChild(f);
+  welle(x, y); setTimeout(() => welle(x, y), 1700);
+  setTimeout(() => f.remove(), 2700);
+}
+
+function welle(x, y) {
+  const w = document.createElement('div');
+  w.className = 'welle'; w.style.left = x + '%'; w.style.top = y + '%';
+  garten.appendChild(w);
+  setTimeout(() => w.remove(), 1700);
+}
+
+const LOLLI_SVG = '<svg viewBox="0 0 40 70" aria-hidden="true"><rect x="18" y="32" width="4" height="36" rx="2" fill="#fff" stroke="#c9b9a6"/><circle cx="20" cy="20" r="18" fill="#fff" stroke="#e0336b" stroke-width="2"/><path d="M20 20 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 1 6 6 a9 9 0 1 1 -9 -9 a12 12 0 1 1 12 12 a15 15 0 0 1 -14.5 -11" fill="none" stroke="#e0336b" stroke-width="3.2" stroke-linecap="round"/></svg>';
+function lolliFaellt() {
+  const l = document.createElement('div');
+  l.className = 'lolli'; l.innerHTML = LOLLI_SVG;
+  l.style.left = '39%'; l.style.top = '12%';
+  garten.appendChild(l);
+  const zielY = pos.y - 9;
+  l.animate([
+    { left: '39%', top: '12%', transform: 'translate(-50%, -50%) rotate(0deg)' },
+    { left: (pos.x + 1) + '%', top: zielY + '%', transform: 'translate(-50%, -50%) rotate(380deg)' },
+  ], { duration: 1100, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' });
+  setTimeout(() => { l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }); }, 2600);
+  setTimeout(() => l.remove(), 3200);
+  // dazu kleine bunte Schokolinsen
+  const FARBEN = ['#e8322e', '#f7c600', '#2f8be0', '#3cb54a', '#ff8a1f', '#8a4b2a', '#e94f9c'];
+  for (let n = 0; n < 14; n++) {
+    const c = document.createElement('div');
+    c.className = 'linse'; c.style.background = FARBEN[n % FARBEN.length];
+    const sx = 30 + Math.random() * 20, sy = 8 + Math.random() * 14;
+    const zx = pos.x - 6 + Math.random() * 12, zy = pos.y - 4 + Math.random() * 6;
+    c.style.left = sx + '%'; c.style.top = sy + '%';
+    garten.appendChild(c);
+    const verz = Math.random() * 500;
+    c.animate([{ left: sx + '%', top: sy + '%' }, { left: zx + '%', top: zy + '%' }],
+              { duration: 900 + Math.random() * 300, delay: verz, easing: 'cubic-bezier(.5,0,.9,.7)', fill: 'forwards' });
+    setTimeout(() => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }), 2700 + verz);
+    setTimeout(() => c.remove(), 3300 + verz);
+  }
+}
+
+// ---------- Die vier kleinen Bäume: jeder hat eigene Süßigkeiten ----------
+const FARBE = (liste) => liste[Math.floor(Math.random() * liste.length)];
+const FORMEN = {
+  // Gummibärchen
+  baer: () => { const f = FARBE(['#ff4d6d', '#ffb703', '#8ac926', '#ff7b00', '#e5e5e5', '#c1121f']);
+    return `<svg viewBox="0 0 20 24"><g fill="${f}" opacity=".88" stroke="rgba(0,0,0,.18)"><circle cx="6" cy="4" r="2.6"/><circle cx="14" cy="4" r="2.6"/><circle cx="10" cy="7.5" r="5"/><ellipse cx="10" cy="16" rx="6.2" ry="6.5"/><circle cx="4.5" cy="13" r="2.2"/><circle cx="15.5" cy="13" r="2.2"/><circle cx="6" cy="21.5" r="2.4"/><circle cx="14" cy="21.5" r="2.4"/></g></svg>`; },
+  // eingewickelte Bonbons
+  bonbon: () => { const f = FARBE(['#e63973', '#7b2cbf', '#2a9df4', '#f9a826', '#2ec4b6']);
+    return `<svg viewBox="0 0 40 20"><path d="M2 3 L12 8 L12 12 L2 17 Z M38 3 L28 8 L28 12 L38 17 Z" fill="${f}" opacity=".75"/><ellipse cx="20" cy="10" rx="9.5" ry="7.5" fill="${f}"/><path d="M13 7 Q20 2 27 7" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg>`; },
+  // kleine Schokokekse
+  keks: () => `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#e0a458" stroke="#b5733a"/><circle cx="6.5" cy="7" r="1.6" fill="#5b3418"/><circle cx="12.5" cy="6" r="1.4" fill="#5b3418"/><circle cx="13" cy="12.5" r="1.7" fill="#5b3418"/><circle cx="7" cy="13" r="1.3" fill="#5b3418"/></svg>`,
+  // Zuckerherzen
+  herz: () => { const f = FARBE(['#ff8fab', '#ffc2d1', '#fb6f92', '#cdb4db', '#bde0fe']);
+    return `<svg viewBox="0 0 20 18"><path d="M10 17 C2 11 0 7 2.5 3.5 C5 0.5 9 1.5 10 4.5 C11 1.5 15 0.5 17.5 3.5 C20 7 18 11 10 17Z" fill="${f}" stroke="#fff" stroke-width="1.2"/></svg>`; },
+};
+// Krone (wo es herauskommt), Boden (wo es landet), Form, Größe
+const SUESSES = {
+  baum1: { krone: [8.5, 34],  boden: [8.5, 44],  form: 'baer',   breite: 1.6 },
+  baum2: { krone: [22.5, 28], boden: [22.5, 41], form: 'bonbon', breite: 2.4 },
+  baum3: { krone: [77.5, 28], boden: [81, 41.5], form: 'keks',   breite: 1.8, streu: 8 },
+  baum4: { krone: [91.5, 34], boden: [91.5, 44], form: 'herz',   breite: 1.8 },
+};
+function suessesFaellt(id) {
+  const b = SUESSES[id];
+  const baum = document.querySelector(`[data-stelle="${id}"]`);
+  baum.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }], { duration: 500 });
+  for (let n = 0; n < 9; n++) {
+    const el = document.createElement('div');
+    el.className = 'suess'; el.innerHTML = FORMEN[b.form]();
+    el.style.width = b.breite + '%';
+    const sx = b.krone[0] + (Math.random() - .5) * 8, sy = b.krone[1] + (Math.random() - .5) * 6;
+    const zx = b.boden[0] + (Math.random() - .5) * (b.streu || 11), zy = b.boden[1] + (Math.random() - .5) * 4;
+    el.style.left = sx + '%'; el.style.top = sy + '%';
+    garten.appendChild(el);
+    const drehung = (Math.random() - .5) * 720, verz = n * 90 + Math.random() * 200;
+    el.animate([
+      { left: sx + '%', top: sy + '%', transform: 'translate(-50%, -50%) rotate(0deg)' },
+      { left: zx + '%', top: zy + '%', transform: `translate(-50%, -50%) rotate(${drehung}deg)`, offset: .6 },
+      { left: zx + '%', top: (zy - 2.5) + '%', transform: `translate(-50%, -50%) rotate(${drehung * 1.1}deg)`, offset: .78 },
+      { left: zx + '%', top: zy + '%', transform: `translate(-50%, -50%) rotate(${drehung * 1.15}deg)` },
+    ], { duration: 1100, delay: verz, easing: 'ease-in', fill: 'forwards' });
+    // 3 Sekunden liegen bleiben, dann verschwinden
+    setTimeout(() => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }), verz + 1100 + 3000);
+    setTimeout(() => el.remove(), verz + 1100 + 3450);
+  }
+}
+
+// ---------- Schokoräder: Kiki stellt sich drauf, das Rad zerbricht, Süßigkeiten sprudeln heraus ----------
+const RAEDER = [
+  { bild: 'rad-1', l: 5.01,  o: 48.93, b: 6.32, h: 4.30, ziel: 'radL1' },
+  { bild: 'rad-2', l: 9.38,  o: 68.46, b: 6.84, h: 4.98, ziel: 'radL2' },
+  { bild: 'rad-3', l: 83.98, o: 67.48, b: 7.49, h: 5.37, ziel: 'radR' },
+];
+RAEDER.forEach((rd) => {
+  const el = document.createElement('div');
+  el.className = 'rad';
+  Object.assign(el.style, { left: rd.l + '%', top: rd.o + '%', width: rd.b + '%', height: rd.h + '%' });
+  el.innerHTML = '<div class="loch"></div>';
+  garten.insertBefore(el, kiki);
+  rd.el = el;
+  const k = document.createElement('button');
+  k.className = 'radknopf'; k.dataset.aria = 'schokorad';
+  Object.assign(k.style, { left: rd.l + '%', top: rd.o + '%', width: rd.b + '%', height: rd.h + '%' });
+  k.addEventListener('click', (e) => { e.stopPropagation(); gehen(rd.ziel, () => radBricht(rd)); });
+  garten.insertBefore(k, kiki);
+});
+// Teile, in die das Rad zerbricht (Ausschnitte als Vielecke) und wohin sie fliegen
+const STUECKE = [
+  { form: '50% 50%, 0% 0%, 55% 0%',      dx: -1.2, dy: -1.6, dreh: -40 },
+  { form: '50% 50%, 55% 0%, 100% 0%, 100% 45%', dx: 1.4, dy: -1.5, dreh: 35 },
+  { form: '50% 50%, 100% 45%, 100% 100%, 45% 100%', dx: 1.5, dy: 1.2, dreh: 50 },
+  { form: '50% 50%, 45% 100%, 0% 100%, 0% 50%', dx: -1.4, dy: 1.3, dreh: -55 },
+  { form: '50% 50%, 0% 50%, 0% 0%',      dx: -1.8, dy: 0,    dreh: 30 },
+];
+function radBricht(rd) {
+  if (rd.kaputt) return;
+  rd.kaputt = true;
+  // Kiki springt einmal kräftig auf das Rad
+  kiki.animate([
+    { transform: 'translate(-50%, -97%)' }, { transform: 'translate(-50%, -125%)', offset: .4 },
+    { transform: 'translate(-50%, -97%) scale(1.06, .92)', offset: .75 }, { transform: 'translate(-50%, -97%)' },
+  ], { duration: 650, easing: 'ease-in-out' });
+  setTimeout(() => {
+    const loch = rd.el.querySelector('.loch');
+    loch.style.opacity = 1;
+    // das Rad zerspringt in Stücke
+    STUECKE.forEach((st) => {
+      const img = document.createElement('img');
+      img.src = `../bilder/garten/${rd.bild}.webp`; img.alt = '';
+      img.style.clipPath = `polygon(${st.form})`;
+      rd.el.appendChild(img);
+      img.animate([
+        { transform: 'translate(0, 0) rotate(0)', opacity: 1 },
+        { transform: `translate(${st.dx * 60}%, ${st.dy * 60 - 40}%) rotate(${st.dreh}deg)`, opacity: 1, offset: .5 },
+        { transform: `translate(${st.dx * 80}%, ${st.dy * 80 + 30}%) rotate(${st.dreh * 1.5}deg)`, opacity: 0 },
+      ], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => img.remove(), 950);
+    });
+    fontaene(rd);
+    // Kiki hüpft vom Rad herunter zur Seite, damit man das Loch sieht
+    const von = { x: pos.x, y: pos.y }, nachX = pos.x + (pos.x < 50 ? 6 : -6), nachY = pos.y + 1.5;
+    if (nachX < pos.x) kiki.classList.add('links'); else kiki.classList.remove('links');
+    let t0 = null;
+    const hops = (t) => {
+      if (t0 === null) t0 = t;
+      const f = Math.min(1, (t - t0) / 450);
+      pos.x = von.x + (nachX - von.x) * f; pos.y = von.y + (nachY - von.y) * f - Math.sin(f * Math.PI) * 5;
+      setzeKiki();
+      if (f < 1) requestAnimationFrame(hops); else { pos.y = nachY; setzeKiki(); }
+    };
+    requestAnimationFrame(hops);
+  }, 420);
+  // nach einer Weile ist das Rad wieder heil
+  setTimeout(() => {
+    const ganz = document.createElement('img');
+    ganz.src = `../bilder/garten/${rd.bild}.webp`; ganz.alt = '';
+    rd.el.appendChild(ganz);
+    ganz.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 500, fill: 'forwards' });
+    setTimeout(() => { rd.el.querySelector('.loch').style.opacity = 0; ganz.remove(); rd.kaputt = false; }, 520);
+  }, 6500);
+}
+function fontaene(rd) {
+  const mx = rd.l + rd.b / 2, my = rd.o + rd.h / 2;
+  const arten = Object.keys(FORMEN);
+  for (let n = 0; n < 26; n++) {
+    const art = arten[n % arten.length];
+    const el = document.createElement('div');
+    el.className = 'suess'; el.innerHTML = FORMEN[art]();
+    el.style.width = (art === 'bonbon' ? 3.2 : 2.4) + '%';
+    el.style.left = mx + '%'; el.style.top = my + '%';
+    garten.appendChild(el);
+    const hoch = 14 + Math.random() * 16;                       // wie hoch die Fontäne spritzt
+    const zx = mx + (Math.random() - .5) * 16, zy = my + 1 + Math.random() * 6;
+    const verz = Math.floor(n / 4) * 220 + Math.random() * 120;   // in kleinen Schüben
+    const dreh = (Math.random() - .5) * 900;
+    el.animate([
+      { left: mx + '%', top: my + '%', transform: 'translate(-50%, -50%) scale(.3) rotate(0)' },
+      { left: (mx + (zx - mx) * .45) + '%', top: (my - hoch) + '%', transform: `translate(-50%, -50%) scale(1) rotate(${dreh / 2}deg)`, offset: .45, easing: 'ease-in' },
+      { left: zx + '%', top: zy + '%', transform: `translate(-50%, -50%) scale(1) rotate(${dreh}deg)`, offset: .85 },
+      { left: zx + '%', top: (zy - 1.2) + '%', transform: `translate(-50%, -50%) scale(1) rotate(${dreh}deg)`, offset: .93 },
+      { left: zx + '%', top: zy + '%', transform: `translate(-50%, -50%) scale(1) rotate(${dreh}deg)` },
+    ], { duration: 1500, delay: verz, easing: 'ease-out', fill: 'forwards' });
+    // 3 Sekunden liegen bleiben
+    setTimeout(() => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }), verz + 1500 + 3000);
+    setTimeout(() => el.remove(), verz + 1500 + 3450);
+  }
+}
+
+// ---------- Büsche: etwas guckt heraus, wackelt und verschwindet wieder ----------
+const GUCKER = [
+  // Zuckerstange
+  `<svg viewBox="0 0 24 60"><defs><pattern id="streifen" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="8" height="8" fill="#fff"/><rect width="4" height="8" fill="#e63946"/></pattern></defs><path d="M8 60 V16 A8 8 0 0 1 24 16 V20" fill="none" stroke="#8d0801" stroke-width="7.5" stroke-linecap="round"/><path d="M8 60 V16 A8 8 0 0 1 24 16 V20" fill="none" stroke="url(#streifen)" stroke-width="6" stroke-linecap="round"/></svg>`,
+  // kleiner Keks auf einem Stiel
+  `<svg viewBox="0 0 30 50"><rect x="13.5" y="22" width="3" height="28" fill="#fff" stroke="#c9b9a6"/><circle cx="15" cy="14" r="13" fill="#e0a458" stroke="#b5733a" stroke-width="1.5"/><circle cx="10" cy="10" r="2.2" fill="#5b3418"/><circle cx="19" cy="9" r="2" fill="#5b3418"/><circle cx="19" cy="18" r="2.3" fill="#5b3418"/><circle cx="10" cy="19" r="1.8" fill="#5b3418"/></svg>`,
+  // Gummiwurm
+  `<svg viewBox="0 0 24 60"><path d="M12 60 C2 50 22 44 12 34 C2 24 22 18 12 8" fill="none" stroke="#ff4d6d" stroke-width="9" stroke-linecap="round"/><path d="M12 60 C2 50 22 44 12 34 C2 24 22 18 12 8" fill="none" stroke="#ffd166" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 6"/><circle cx="9.5" cy="7" r="1.6" fill="#222"/><circle cx="14.5" cy="7" r="1.6" fill="#222"/></svg>`,
+  // Lolli
+  `<svg viewBox="0 0 40 70"><rect x="18" y="32" width="4" height="38" rx="2" fill="#fff" stroke="#c9b9a6"/><circle cx="20" cy="20" r="18" fill="#7bdff2" stroke="#2a9df4" stroke-width="2"/><path d="M20 20 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 1 6 6 a9 9 0 1 1 -9 -9 a12 12 0 1 1 12 12" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+];
+// x = Mitte, y = Oberkante des Busches, breite/hoehe des Guckfensters
+const BUESCHE = {
+  busch1: { x: 30.5, y: 74, breite: 5, hoehe: 12 },
+  busch2: { x: 69.5, y: 74, breite: 5, hoehe: 12 },
+  busch3: { x: 32.5, y: 43, breite: 3.6, hoehe: 9 },
+};
+const letzterGucker = {};
+function buschGuckt(id) {
+  const b = BUESCHE[id];
+  if (document.querySelector(`.guck[data-busch="${id}"]`)) return;
+  let n;
+  do { n = Math.floor(Math.random() * GUCKER.length); } while (n === letzterGucker[id]);
+  letzterGucker[id] = n;
+  const versatz = (Math.random() - .5) * 4;
+  const g = document.createElement('div');
+  g.className = 'guck'; g.dataset.busch = id;
+  Object.assign(g.style, { left: (b.x + versatz) + '%', top: (b.y - b.hoehe) + '%', width: b.breite + '%', height: b.hoehe + '%' });
+  g.innerHTML = GUCKER[n];
+  garten.appendChild(g);
+  const busch = document.querySelector(`[data-stelle="${id}"]`);
+  busch.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04, .96)' }, { transform: 'scale(.97, 1.03)' }, { transform: 'scale(1)' }], { duration: 400 });
+  g.firstElementChild.animate([
+    { transform: 'translate(-50%, 100%) rotate(0)' },
+    { transform: 'translate(-50%, 5%) rotate(-8deg)', offset: .2 },
+    { transform: 'translate(-50%, 10%) rotate(8deg)', offset: .35 },
+    { transform: 'translate(-50%, 4%) rotate(-6deg)', offset: .5 },
+    { transform: 'translate(-50%, 10%) rotate(6deg)', offset: .65 },
+    { transform: 'translate(-50%, 6%) rotate(0)', offset: .8 },
+    { transform: 'translate(-50%, 100%) rotate(0)' },
+  ], { duration: 3000, easing: 'ease-in-out', fill: 'forwards' });
+  setTimeout(() => g.remove(), 3050);
+}
+
+function bonbonNehmen(bb) {
+  const knopf = bb.knopf;
+  if (knopf.classList.contains('gefunden')) return;
+  knopf.classList.add('gefunden');
+  gefunden++;
+  // Bonbon hüpft hoch zu Kiki und ist weg
+  const von = knopf.getBoundingClientRect(), k = kiki.getBoundingClientRect();
+  const nach = { left: k.left + k.width * .35, top: k.top + k.height * .35, width: von.width * .5, height: von.height * .5 };
+  const f = document.createElement('div');
+  f.className = 'flug'; f.innerHTML = BONBON_SVG;
+  Object.assign(f.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px' });
+  document.body.appendChild(f);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    Object.assign(f.style, { left: nach.left + 'px', top: nach.top + 'px', width: nach.width + 'px', height: nach.height + 'px', opacity: .4 });
+  }));
+  setTimeout(() => f.remove(), 950);
+  // Endlos: kurz danach ploppt das Bonbon an einer anderen freien Stelle wieder auf
+  setTimeout(() => {
+    const belegt = BONBONS.map((x) => x.ort);
+    const frei = VERSTECKE.filter((v) => !belegt.includes(v.ort));
+    const neu = frei[Math.floor(Math.random() * frei.length)];
+    Object.assign(bb, { ort: neu.ort, ziel: neu.ziel });
+    knopf.style.left = bb.ort[0] + '%'; knopf.style.top = bb.ort[1] + '%';
+    knopf.classList.remove('gefunden');
+    knopf.animate([{ transform: 'translate(-50%, -50%) rotate(-18deg) scale(0)' }, { transform: 'translate(-50%, -50%) rotate(-18deg) scale(1.3)', offset: .7 }, { transform: 'translate(-50%, -50%) rotate(-18deg) scale(1)' }], { duration: 450, easing: 'ease-out' });
+  }, 1800);
+}
+
+
+texteSetzen();
+
+// ---------- Keksdosen: jeden Tag drei volle Dosen an anderen Verstecken ----------
+keksdosen({ id: 'baumhaus', garten, kiki, gehen, verstecke: [
+  { x: 30.5, y: 65.5, ziel: 'untenL' }, { x: 72, y: 63.5, ziel: 'untenR' }, { x: 17.5, y: 69.5, ziel: 'laterneL' }, { x: 83, y: 69.5, ziel: 'laterneR' },
+  { x: 33.5, y: 43.5, ziel: 'buschO' }, { x: 60.5, y: 43, ziel: 'teich' }, { x: 40.5, y: 41, ziel: 'baum' },
+] });
+</script>
+<script src="../laufen.js"></script>
+<script src="../keksweg.js"></script>
+<script src="../kiki-schritte.js?v=3"></script>
+</body>
+</html>
