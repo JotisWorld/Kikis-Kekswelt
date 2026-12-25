@@ -142,7 +142,7 @@
   </div>
 </div>
 
-<script src="../puzzle.js?v=2"></script>
+<script src="../puzzle.js?v=4"></script>
 <script>
 // ---------- Die Zimmer ----------
 // boden: wo Kiki laufen darf (o = hintere Bodenkante); kiki: Breite von Kiki hinten und vorne (Prozent)
@@ -793,10 +793,10 @@ Z.rahmen.forEach((r, i) => {
   zimmer.insertBefore(b, kiki);
 });
 
-// Bei jedem Besuch verstecken sich hinter 2 zufälligen Rahmen Überraschungspuzzles (bei Mick hinter 3, er hat mehr Spiele)
+// Jedes Familienbild an der Wand hat ein Puzzle, und bei jedem Antippen kommt ein anderes Bild (Tea, 25.12.2026)
 const ueberraschung = new Map(); // Rahmen-Nummer -> Bildname
 {
-  const nummern = mischen(Z.rahmen.map((_, i) => i)).slice(0, Math.min(hausId === 'erdbeer' ? 3 : 2, Z.rahmen.length));
+  const nummern = mischen(Z.rahmen.map((_, i) => i));
   const bilder = mischen(PUZZLEBILDER[hausId]);
   nummern.forEach((n, k) => ueberraschung.set(n, Z.rahmen[n][4] || bilder[k % bilder.length]));
   // Rahmen ohne Puzzle reagieren nicht (sie werden nie unscharf vergrößert)
@@ -822,7 +822,7 @@ const geloest = new Set();
 function rahmenGetippt(i) {
   if (!ueberraschung.has(i)) return;
   const knopf = document.querySelectorAll('.bildrahmen')[i];
-  KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(i)}.webp`, () => { geloest.add(i); knopf.classList.add('geloest'); }, geloest.has(i), rahmenSpiel.get(i) || '');
+  KeksPuzzle.start(KeksPuzzle.bild(), () => { geloest.add(i); knopf.classList.add('geloest'); }, geloest.has(i), rahmenSpiel.get(i) || '');
 }
 
 // ---------- Möbel: Kiki läuft außen herum ----------

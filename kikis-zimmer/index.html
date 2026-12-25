@@ -159,7 +159,7 @@
   </div>
 </div>
 
-<script src="../puzzle.js?v=2"></script>
+<script src="../puzzle.js?v=4"></script>
 <script>
 // ---------- Bilderrahmen auf der Kommode (Prozent des Bildes: links, oben, rechts, unten) ----------
 // spiel = Ordner des Spiels, wenn es fertig ist
@@ -620,21 +620,17 @@ setInterval(() => { if (!laeuft && !sitzt && Math.random() < 0.3 && Math.abs(pos
 
 // ---------- Großer Rahmen ----------
 const grossHg = document.getElementById('grossHg');
-// Bei jedem Besuch verstecken sich hinter 2 zufälligen Rahmen Überraschungspuzzles (scharfe Familienbilder)
+// Jeder Rahmen ohne Spiel hat ein Puzzle, und bei jedem Antippen kommt ein anderes scharfes Familienbild (Tea, 25.12.2026)
 // Teas Originalbilder für Kikis Zimmer (die gemalten Rahmen selbst bleiben, wie sie sind, und werden nie vergrößert)
-const PUZZLEBILDER = ['kiki-biskoti-baum', 'kiki-eis', 'familie-lolli', 'skatepark', 'kiki-tomaten'];
+const PUZZLEBILDER = ['kiki-biskoti-baum', 'kiki-eis', 'familie-lolli', 'skatepark', 'kiki-tomaten', 'jojo', 'tennis', 'naehen', 'fahrrad', 'eislaufen', 'erdbeerfest'];
 const ueberraschung = new Map();
 {
-  const mischen = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // Rahmen mit einem Spiel starten immer das Spiel (die Spiele gibt es nur einmal, auf Teas Webseite), kein Puzzle
-  const alle = mischen([...RAHMEN, ...DINGE.filter((d) => d.rahmen && !d.avatar)].filter((r) => !r.spiel));
-  const bilder = mischen(PUZZLEBILDER);
-  alle.slice(0, 2).forEach((r, k) => ueberraschung.set(r, bilder[k]));
+  const alle = [...RAHMEN, ...DINGE.filter((d) => d.rahmen && !d.avatar)].filter((r) => !r.spiel);
+  alle.forEach((r, k) => ueberraschung.set(r, PUZZLEBILDER[(k + 1) % PUZZLEBILDER.length]));
   // Der Rahmen mit Kiki im Pulli hat immer ein Puzzle (verstecktes Extra), wackelt aber nicht, damit es geheim bleibt
   const avatarRahmen = DINGE.find((d) => d.avatar);
-  ueberraschung.set(avatarRahmen, bilder[2]); avatarRahmen.el.classList.remove('wackeln');
-  // Rahmen ohne Puzzle reagieren nicht (sie werden nie unscharf vergrößert)
-  alle.slice(2).forEach((r) => { r.el.style.pointerEvents = 'none'; r.el.tabIndex = -1; r.el.classList.remove('wackeln'); });
+  ueberraschung.set(avatarRahmen, PUZZLEBILDER[0]); avatarRahmen.el.classList.remove('wackeln');
 }
 const geloest = new Set();
 
@@ -642,14 +638,14 @@ function rahmenOeffnen(r) {
   if (r.avatar) {
     // Einmal gelöst, bleibt das Extra frei: dann gleich die Auswahl zeigen
     if (localStorage.getItem('kekswelt-avatar-frei')) { avatarWahl(); return; }
-    KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(r)}.webp`, () => {
+    KeksPuzzle.start(KeksPuzzle.bild(), () => {
       geloest.add(r); r.el.classList.add('geloest'); localStorage.setItem('kekswelt-avatar-frei', '1');
       setTimeout(() => { KeksPuzzle.zu(); avatarWahl(); }, 2600);   // erst das fertige Bild genießen, dann die Auswahl
     });
     return;
   }
   if (ueberraschung.has(r)) {
-    KeksPuzzle.start(`../bilder/puzzle/${ueberraschung.get(r)}.webp`, () => { geloest.add(r); r.el.classList.add('geloest'); }, geloest.has(r));
+    KeksPuzzle.start(KeksPuzzle.bild(), () => { geloest.add(r); r.el.classList.add('geloest'); }, geloest.has(r));
     return;
   }
   if (r.spiel) { SpielFenster.oeffnen(r.spiel); return; }

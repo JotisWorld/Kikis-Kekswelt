@@ -1,8 +1,20 @@
 // Kikis Kekswelt: Überraschungspuzzle hinter Bilderrahmen – ganz ohne Schrift.
 // Zwei Teile antippen, dann tauschen sie die Plätze. Liegt ein Teil richtig, rastet es ein und lässt sich nicht mehr bewegen. Dabei blitzt nur ganz kurz ein grüner Haken auf und verschwindet wieder (Tea, 24.12.2026). Das Auge zeigt, solange man es drückt, das fertige Bild.
+// Das Puzzle geht sofort auf. Der runde Knopf unten rechts zeigt 9, 16 oder 36: jeder Tipp wechselt, wie viele Teile es sind (Tea, 25.12.2026).
+// KeksPuzzle.bild() gibt jedes Mal ein anderes Familienbild; erst wenn alle dran waren, geht es von vorne los.
 // Benutzung: KeksPuzzle.start('../bilder/puzzle/familie.webp', () => { /* gelöst */ });
 (function () {
-  const N = 3; // 3 mal 3 Teile
+  const STUFEN = [3, 4, 6]; // 3 mal 3 (9), 4 mal 4 (16) oder 6 mal 6 (36) Teile
+  let N = STUFEN.find((n) => n * n === +localStorage.getItem('kekswelt-puzzle-teile')) || 3;   // die letzte Wahl bleibt
+  const BILDER = ['familie', 'gruppe', 'laptop', 'winterabend', 'erdbeerfest', 'savas-nala', 'kuscheln', 'tante-joanna', 'portrait', 'mond', 'weihnachtskekse', 'eislaufen',
+                  'tea-percy', 'mick', 'fahrrad', 'jojo', 'tennis', 'naehen', 'kiki-biskoti-baum', 'kiki-eis', 'familie-lolli', 'skatepark', 'kiki-tomaten'];
+  function naechstesBild() {
+    let gesehen = []; try { gesehen = JSON.parse(localStorage.getItem('kekswelt-puzzle-gesehen')) || []; } catch (e) { /* dann von vorne */ }
+    let frei = BILDER.filter((b) => !gesehen.includes(b));
+    if (!frei.length) { gesehen = gesehen.slice(-1); frei = BILDER.filter((b) => !gesehen.includes(b)); }   // nie zweimal hintereinander dasselbe
+    const b = frei[Math.floor(Math.random() * frei.length)];
+    localStorage.setItem('kekswelt-puzzle-gesehen', JSON.stringify([...gesehen, b])); return `../bilder/puzzle/${b}.webp`;
+  }
 
   const css = `
   .pz-hg { position: fixed; inset: 0; display: none; place-items: center; background: rgba(43, 35, 64, .6); z-index: 400; padding: 16px; }
@@ -32,6 +44,7 @@
   .pz-rund:focus-visible { outline: 3px solid #ffd84a; }
   .pz-zu { top: -20px; right: -20px; font: 700 26px/1 "Segoe UI", sans-serif; }
   .pz-auge { bottom: -20px; left: -20px; background: #2bb3a3; }
+  .pz-zahl { bottom: -22px; right: -22px; width: 54px; height: 54px; background: #f08a24; font: 800 22px/1 "Segoe UI", sans-serif; }
   /* Nach dem Puzzle: großer rosa Knopf zum Spiel dahinter */
   .pz-weiter { left: 50%; bottom: -34px; width: 68px; height: 68px; margin-left: -34px; background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f);
                display: none; animation: pz-puls 1.2s ease-in-out infinite; z-index: 6; }
@@ -51,10 +64,12 @@
       <button class="pz-rund pz-zu" data-aria="zu">×</button>
       <button class="pz-rund pz-weiter"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0 L10 6 L0 12 Z" fill="#fff"/></svg></button>
       <button class="pz-rund pz-auge" data-aria="bild"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="4" fill="#2bb3a3"/><circle cx="12" cy="12" r="1.8" fill="#26304a"/></svg></button>
+      <button class="pz-rund pz-zahl"></button>
     </div>`;
   document.body.appendChild(hg);
   const brett = hg.querySelector('.pz-brett');
   const auge = hg.querySelector('.pz-auge');
+  const box = hg.querySelector('.pz-box'), zahl = hg.querySelector('.pz-zahl');
   const weiterKnopf = hg.querySelector('.pz-weiter');
   let weiterZiel = '';
   weiterKnopf.addEventListener('click', () => { if (!weiterZiel) return; if (window.SpielFenster) { zu(); SpielFenster.oeffnen(weiterZiel); } else location.href = weiterZiel; });
@@ -65,7 +80,7 @@
     weiterKnopf.classList.add('zeigen');
   }
 
-  let teile = [], erster = -1, url = '', fertigRuf = null, geloest = false;
+  let teile = [], erster = -1, url = '', fertigRuf = null, geloest = false, bild = null, runde = 0, spielFrei = false;
 
   function mischen() {
     teile = Array.from({ length: N * N }, (_, i) => i);
@@ -99,7 +114,6 @@
     geloest = true;
     setTimeout(() => brett.classList.add('fertig'), 150);
     // Funken sprühen aus dem Bild
-    const box = hg.querySelector('.pz-box');
     for (let k = 0; k < 26; k++) {
       const f = document.createElement('div'); f.className = 'pz-funke';
       f.style.left = (10 + Math.random() * 80) + '%'; f.style.top = (10 + Math.random() * 80) + '%';
@@ -112,29 +126,39 @@
         .onfinish = () => f.remove();
     }
     brett.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 600, delay: 300 });
-    if (fertigRuf) fertigRuf();
-    setTimeout(weiterZeigen, 1600);
+    spielFrei = true; if (fertigRuf) fertigRuf();
+    const r = runde; setTimeout(() => { if (r === runde) weiterZeigen(); }, 1600);
   }
 
   // weiter: Adresse eines Spiels, das nach dem gelösten Puzzle mit dem rosa Knopf startet (optional)
   function start(bildUrl, fertig, schonGeloest = false, weiter = '') {
-    url = bildUrl; fertigRuf = fertig; erster = -1; geloest = schonGeloest;
-    weiterZiel = weiter; weiterKnopf.classList.remove('zeigen');
-    if (geloest) weiterZeigen();
-    const img = new Image();
+    url = bildUrl; fertigRuf = fertig; erster = -1; geloest = false; spielFrei = schonGeloest;   // schonGeloest: der rosa Knopf zum Spiel ist gleich da
+    weiterZiel = weiter;     const meine = ++runde, img = new Image();
     img.onload = () => {
-      const seite = img.naturalWidth / img.naturalHeight;
-      const breite = Math.min(460, window.innerWidth * .82, window.innerHeight * .68 * seite);
-      Object.assign(brett.style, { width: breite + 'px', aspectRatio: `${img.naturalWidth} / ${img.naturalHeight}`,
-        gridTemplateColumns: `repeat(${N}, 1fr)`, gridTemplateRows: `repeat(${N}, 1fr)` });
-      brett.classList.toggle('fertig', geloest);
-      if (geloest) teile = Array.from({ length: N * N }, (_, i) => i); else mischen();
-      vorlage.style.backgroundImage = `url(${url})`;
-      zeichnen();
+      if (meine !== runde) return;
+      bild = img; vorlage.style.backgroundImage = `url(${url})`;
+      brettZeigen();
       hg.classList.add('offen');
     };
     img.src = bildUrl;
   }
+
+  function brettZeigen() {
+    const seite = bild.naturalWidth / bild.naturalHeight, viele = N > 4;   // viele Teile: das Bild wird größer, damit man sie gut trifft
+    const breite = Math.min(viele ? 640 : 460, window.innerWidth - 92, window.innerHeight * (viele ? .72 : .68) * seite);
+    Object.assign(brett.style, { width: breite + 'px', aspectRatio: `${bild.naturalWidth} / ${bild.naturalHeight}`,
+      gridTemplateColumns: `repeat(${N}, 1fr)`, gridTemplateRows: `repeat(${N}, 1fr)` });
+    brett.classList.remove('fertig', 'zeigen'); weiterKnopf.classList.remove('zeigen'); if (spielFrei) weiterZeigen();
+    mischen(); zeichnen();
+    zahl.textContent = N * N;
+    zahl.setAttribute('aria-label', `${N * N} ${{ de: 'Teile, antippen zum Wechseln', en: 'pieces, tap to change', el: 'κομμάτια, πάτα για αλλαγή' }[localStorage.getItem('kekswelt-sprache')] || 'Teile, antippen zum Wechseln'}`);
+  }
+
+  // Ein Knopf: 9, 16, 36, 9 … dasselbe Bild wird neu gemischt
+  zahl.addEventListener('click', () => {
+    N = STUFEN[(STUFEN.indexOf(N) + 1) % STUFEN.length]; localStorage.setItem('kekswelt-puzzle-teile', N * N);
+    runde++; erster = -1; geloest = false; brettZeigen();
+  });
   const vorlage = document.createElement('div'); vorlage.className = 'pz-vorlage'; brett.appendChild(vorlage);
 
   // Auge: solange gedrückt, das fertige Bild zeigen
@@ -149,5 +173,5 @@
   hg.addEventListener('click', (e) => { if (e.target === hg) zu(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') zu(); });
 
-  window.KeksPuzzle = { start, zu };
+  window.KeksPuzzle = { start, zu, bild: naechstesBild };
 })();
