@@ -6,27 +6,31 @@
 <title>Kaffee im Café Krümelchen · Kikis Kekswelt</title>
 <!--
   Kaffee im Café Krümelchen (Teas Entscheidung, 26.12.2026): eigenes Spiel, getrennt von den Säften, weil erst das Obst kommt und der Kaffee nichts damit zu tun hat.
-  1 Frappé mit Katapult. Geplant: Mokka (mit Tea besprechen). Im Aufbau, noch nicht im Haus verlinkt. Nichts endet von allein, niemand verliert.
+  1 Frappé mit Katapult, 2 Mokka im Kupferkännchen, 3 Cappuccino mit Kakaobild. Nichts endet von allein, niemand verliert.
 -->
 </head>
 <body>
 <script src="../spielkern.js?v=5"></script>
 <script src="../bienenstock/bienen.js?v=7"></script>
 <script src="../cafe-saefte/obst.js?v=1"></script>
+<script src="../cafe-saefte/theke.js?v=2"></script>
 <script src="frappe.js?v=3"></script>
+<script src="mokka.js?v=4"></script>
+<script src="cappuccino.js?v=2"></script>
 <script>
 const K = SpielKern({ haus: 'cafe', bild: '../bilder/biskoti-steht.webp', hinten: '../bilder/cafe-spiele/cafe-weich.webp', titel: { de: 'Kaffee im Café Krümelchen', en: 'Coffee at the Crumbs Café', el: 'Καφές στο Καφέ Ψιχουλάκι' },
   spiel: { de: 'Frappé: Schieße Eiswürfel, Zucker und Milch in die Gläser.', en: 'Frappé: launch ice cubes, sugar and milk into the glasses.', el: 'Φραπέ: ρίξε παγάκια, ζάχαρη και γάλα στα ποτήρια.' } });
-const { g, W, H } = K, B = Bienen(K), SPIELE = [Eiskaffee(K, B)], NAMEN = { de: ['Eiskaffee'], en: ['Iced coffee'], el: ['Φραπέ'] };
+const { g, W, H } = K, B = Bienen(K), SPIELE = [Eiskaffee(K, B), Mokka(K, B), Cappuccino(K, B)], NAMEN = { de: ['Frappé', 'Mokka', 'Cappuccino'], en: ['Frappé', 'Mocha', 'Cappuccino'], el: ['Φραπέ', 'Ελληνικός', 'Καπουτσίνο'] };
 let runde, phase, pz, frage, gab, modul;
 function rundeHolen(i) { runde = i; phase = 'spiel'; pz = 0; frage = 0; modul = SPIELE[i]; modul.neu(); }
 function schritt(dt) { pz += dt; B.teilchenSchritt(dt); if (frage) frage = Math.min(1, frage + dt * 3); if (phase === 'spiel' && !frage) { modul.schritt(dt); if (modul.fertig()) frage = .001; } if (phase === 'fest') { if (pz > .3 && !gab) { gab = true; B.belohnen(800, 330); } if (pz > 2.6 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } } }
-function malen() { modul.malen(); if (frage) { const s = localStorage.getItem('kekswelt-sprache') || 'de', letzte = runde === SPIELE.length - 1; B.wahlMalen(frage, { de: 'Nochmal', en: 'Again', el: 'Ξανά' }[s], letzte ? { de: 'Fertig', en: 'Done', el: 'Τέλος' }[s] : NAMEN[s][runde + 1]); } }
+let satz = '', satzSeit = 0;
+function malen() { modul.malen(); if (!frage && phase === 'spiel') { const t = modul.hinweis ? modul.hinweis() : ''; if (t !== satz) { satz = t; satzSeit = K.zeit; } SAFT.hinweis(g, satz, K.zeit - satzSeit); } if (frage) { const s = localStorage.getItem('kekswelt-sprache') || 'de', letzte = runde === SPIELE.length - 1; B.wahlMalen(frage, { de: 'Nochmal', en: 'Again', el: 'Ξανά' }[s], letzte ? { de: 'Fertig', en: 'Done', el: 'Τέλος' }[s] : NAMEN[s][runde + 1]); } }
 function tipp(x, y, taste) { if (phase !== 'spiel') { K.konfetti(x, y, 24, .8); return; } if (frage) { const w = taste ? 'rechts' : B.wahlTipp(x, y); if (w === 'links') rundeHolen(runde); else if (w === 'rechts') { if (runde < SPIELE.length - 1) rundeHolen(runde + 1); else { phase = 'fest'; pz = 0; frage = 0; } } return; } modul.tipp(x, y, taste); }
 const leinwand = document.getElementById('leinwand'), ort = (e) => { const b = leinwand.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
 leinwand.style.touchAction = 'none'; leinwand.addEventListener('pointermove', (e) => { if (phase === 'spiel' && !frage) (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach((q) => modul.bewegt(...ort(q))); }); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => modul.losgelassen()));
 K.runden({ anzahl: () => SPIELE.length, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && frage > 0, gehe: (i) => { gab = false; rundeHolen(i); } });
-gab = false; rundeHolen(0); K.start({ schritt, malen, tipp, nochmal: () => { gab = false; rundeHolen(0); } });
+gab = false; rundeHolen(Math.max(0, Math.min(SPIELE.length - 1, (+new URLSearchParams(location.search).get('spiel') || 1) - 1))); K.start({ schritt, malen, tipp, nochmal: () => { gab = false; rundeHolen(0); } });
 </script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
 </body>
