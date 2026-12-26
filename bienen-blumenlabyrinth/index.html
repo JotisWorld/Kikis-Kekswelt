@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blumenlabyrinth · Kikis Kekswelt</title>
+<!--
+  Bienenrennen durch ein Blumenlabyrinth (Teas Idee, 26.12.2026): versteckte Wege finden, zurückkommen, weitersuchen, weiterfinden.
+  Antippen, wohin die Biene fliegen soll (oder Pfeiltasten): sie fliegt bis zur nächsten Kreuzung. Jedes Labyrinth ist jedes Mal neu.
+    Man fliegt durch das GANZE Labyrinth, der Bienenstock öffnet sich erst, wenn alles gefunden ist (Tea, 26.12.2026: vorher war es nach zwei Reihen vorbei und an einer Hecke ging es nicht weiter).
+    1 Pollen von allen Blüten holen, 2 die kleinen Bienenkinder finden (sie fliegen hinterher), 3 größer: Bienenkinder, zwei davon hinter einem Blumentor, das die passende Blüte öffnet.
+    Versteckte Wege (Schmetterling an der weißen Blüte) sind immer nur Abkürzungen, nie eine Sperre.
+  Eine zweite Biene fliegt um die Wette, macht aber gern ein Nickerchen. Wer später kommt, verliert nichts.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=5"></script>
+<script src="../bienenstock/bienen.js?v=7"></script>
+<script>
+const K = SpielKern({ haus: 'regenbogen', bild: '../bilder/lolli-garten/lolli-1.webp', hinten: '../bilder/bienen/welt.webp',
+  titel: { de: 'Blumenlabyrinth', en: 'Flower maze', el: 'Λαβύρινθος λουλουδιών' },
+  spiel: { de: 'Blumenlabyrinth: Fliege mit der Biene durch die Hecken nach Hause und finde versteckte Wege.', en: 'Flower maze: fly the bee home through the hedges and find hidden paths.', el: 'Λαβύρινθος λουλουδιών: πέτα με τη μέλισσα ανάμεσα στους θάμνους ως το σπίτι και βρες κρυφά μονοπάτια.' } });
+const { g, W, H } = K, B = Bienen(K), wahl = (l) => l[Math.floor(Math.random() * l.length)];
+const GROESSE = [[10, 5], [12, 6], [14, 7]], ANZAHL = [6, 7, 8], FARBEN = [['#ff6fb8', '#c92f80'], ['#8f6bf0', '#5a35b8'], ['#ff7a4f', '#cc4418'], ['#4fa8ff', '#1c66bd']], R = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+let runde, phase, pz, N, M, P, OX, OY, offen, weg, start, haus, sperren, schluessel, hatBluete, kekse, biene, freundin, bild, letzterTipp, gab, erste, drueckt, falter, gesehen, funde, spur, tour, blase, frage;
+const nr = (x, y) => y * N + x, kante = (a, b) => Math.min(a, b) + '-' + Math.max(a, b), mitte = (r) => [OX + (r % N + .5) * P, OY + (Math.floor(r / N) + .5) * P];
+function nachbarn(r) { const x = r % N, y = Math.floor(r / N); return R.map(([a, b], d) => { const u = x + a, v = y + b; return u < 0 || v < 0 || u >= N || v >= M ? null : { r: nr(u, v), d }; }).filter(Boolean); }
+const frei = (a, b) => offen.has(kante(a, b)) && !sperren.some((s) => !s.auf && s.k === kante(a, b));
+function suche(von, nach, darf = frei) { const vor = new Map([[von, null]]), q = [von]; while (q.length) { const r = q.shift(); if (r === nach) { const l = []; for (let k = r; k !== null; k = vor.get(k)) l.unshift(k); return l; } nachbarn(r).forEach((n) => { if (!vor.has(n.r) && darf(r, n.r)) { vor.set(n.r, r); q.push(n.r); } }); } return null; }
+function erreichbar(von) { const s = new Set([von]), q = [von]; while (q.length) { const r = q.pop(); nachbarn(r).forEach((n) => { if (!s.has(n.r) && frei(r, n.r)) { s.add(n.r); q.push(n.r); } }); } return s; }
+function bauen(i) {
+  [N, M] = GROESSE[i]; P = Math.min(1360 / N, 682 / M); OX = (W - N * P) / 2; OY = 194 + (690 - M * P) / 2;
+  for (let versuch = 0; versuch < 200; versuch++) {
+    offen = new Set(); sperren = []; schluessel = null; start = nr(0, M - 1); haus = nr(N - 1, 0); const da = new Set([start]), st = [start];
+    while (st.length) { const r = st[st.length - 1], f = nachbarn(r).filter((n) => !da.has(n.r)); if (!f.length) { st.pop(); continue; } const n = wahl(f); offen.add(kante(r, n.r)); da.add(n.r); st.push(n.r); }
+    for (let k = 0, m = 0; k < 300 && m < [1, 2, 3][i]; k++) { const a = Math.floor(Math.random() * N * M), n = wahl(nachbarn(a)); if (offen.has(kante(a, n.r)) || suche(a, n.r).length < 9) continue; offen.add(kante(a, n.r)); m++; }   // ein paar Rundwege
+    const enden = (l) => l.filter((q) => q !== start && q !== haus && nachbarn(q).filter((n) => offen.has(kante(q, n.r))).length === 1);
+    if (i === 2) {   // Blumentor: dahinter ein kleiner Teil mit Bienenkindern
+      let gut = null; for (let k = 0; k < 400 && !gut; k++) { const a = Math.floor(Math.random() * N * M), n = wahl(nachbarn(a)); if (!offen.has(kante(a, n.r))) continue; sperren = [{ art: 'tor', a, b: n.r, k: kante(a, n.r), auf: 0, stoss: 0, f: Math.floor(Math.random() * 4) }]; const e = erreichbar(start); if (e.has(haus) && N * M - e.size >= 6 && N * M - e.size <= 40) gut = e; } if (!gut) continue;
+      const l = enden([...gut]); if (!l.length) continue; schluessel = { r: wahl(l), f: sperren[0].f };
+    }
+    if (i > 0) for (let k = 0, m = 0; k < 500 && m < 2; k++) { const a = Math.floor(Math.random() * N * M), n = wahl(nachbarn(a)); if (offen.has(kante(a, n.r)) || sperren.some((q) => q.k === kante(a, n.r))) continue; const w = suche(a, n.r); if (!w || w.length < 10) continue; sperren.push({ art: 'geheim', a, b: n.r, k: kante(a, n.r), auf: 0, stoss: 0, f: 0 }); m++; }
+    // Fundstellen über das ganze Labyrinth verteilt: immer die Stelle, die am weitesten von allen anderen weg ist
+    const drin = erreichbar(start), hinten = i === 2 ? Array.from({ length: N * M }, (_, q) => q).filter((q) => !drin.has(q)) : [], tief = (l) => (enden(l).length ? enden(l) : l); funde = [];
+    if (i === 2) { const e = tief(hinten); funde.push(e[0]); const f = hinten.filter((q) => q !== e[0]).sort((a, b) => Math.hypot(b % N - e[0] % N, b / N - e[0] / N) - Math.hypot(a % N - e[0] % N, a / N - e[0] / N)); funde.push(f[0]); }
+    while (funde.length < ANZAHL[i]) { const l = [...drin].filter((q) => q !== start && q !== haus && !funde.includes(q) && !(schluessel && schluessel.r === q)), wert = (q) => Math.min(...[start, haus, ...funde].map((f) => Math.abs(f % N - q % N) + Math.abs(Math.floor(f / N) - Math.floor(q / N)))) + (nachbarn(q).filter((n) => offen.has(kante(q, n.r))).length === 1 ? 1.6 : 0) + Math.random(); l.sort((a, b) => wert(b) - wert(a)); funde.push(l[0]); }
+    funde = funde.map((q, k) => ({ r: q, f: k % 4, da: true })); break;
+  }
+  tour = [start]; { const l = funde.map((q) => q.r).filter((q) => suche(start, q)); while (l.length) { const a = tour[tour.length - 1]; l.sort((x, y) => suche(a, x).length - suche(a, y).length); tour.push(...suche(a, l.shift()).slice(1)); } tour.push(...suche(tour[tour.length - 1], haus).slice(1)); } weg = tour;
+  kekse = []; for (let r = 0; r < N * M; r++) if (r !== start && r !== haus && !funde.some((q) => q.r === r) && !(schluessel && schluessel.r === r) && nachbarn(r).filter((n) => offen.has(kante(r, n.r))).length === 1) kekse.push({ r, art: Math.random() < .2 ? 'bonbon' : 'keks', da: true });
+  { const e = erreichbar(start), l = [...e].filter((q) => q !== start && q !== haus && !funde.some((f) => f.r === q) && !kekse.some((f) => f.r === q) && !(schluessel && schluessel.r === q)); while (kekse.length < [8, 10, 12][i] && l.length) kekse.push({ r: l.splice(Math.floor(Math.random() * l.length), 1)[0], art: Math.random() < .2 ? 'bonbon' : 'keks', da: true }); }
+}
+function zufall(n) { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
+function heckenBild() {   // die Hecken werden einmal gemalt: runde Büsche mit Blüten
+  bild = B.leinen((c) => {
+    const D = P * .3; c.fillStyle = '#d9f0a8'; c.strokeStyle = '#fff'; c.lineWidth = 10; c.beginPath(); c.roundRect(OX - D * .6, OY - D * .6, N * P + D * 1.2, M * P + D * 1.2, 40); c.fill(); c.stroke(); c.save(); c.clip();
+    for (let k = 0; k < 260; k++) { const x = OX + zufall(k) * N * P, y = OY + zufall(k + 500) * M * P; c.strokeStyle = 'rgba(90,150,60,.4)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - 9); c.moveTo(x + 5, y); c.lineTo(x + 7, y - 8); c.stroke(); } c.restore();
+    const w = []; for (let y = 0; y <= M; y++) for (let x = 0; x < N; x++) if (y === 0 || y === M || !offen.has(kante(nr(x, y - 1), nr(x, y)))) w.push([OX + x * P, OY + y * P, OX + (x + 1) * P, OY + y * P]); for (let x = 0; x <= N; x++) for (let y = 0; y < M; y++) if (x === 0 || x === N || !offen.has(kante(nr(x - 1, y), nr(x, y)))) w.push([OX + x * P, OY + y * P, OX + x * P, OY + (y + 1) * P]);
+    const rund = []; w.forEach(([a, b, u, v], q) => { const n = Math.max(3, Math.round(P / (D * .62))); for (let k = 0; k <= n; k++) rund.push([a + (u - a) * k / n + (zufall(q * 9 + k) - .5) * 5, b + (v - b) * k / n + (zufall(q * 5 + k + 90) - .5) * 5, D * (.46 + zufall(q * 3 + k + 40) * .1), q * 31 + k]); }); rund.sort((a, b) => a[1] - b[1]);
+    c.fillStyle = 'rgba(50,90,30,.32)'; rund.forEach(([x, y, r]) => { c.beginPath(); c.arc(x + 4, y + 11, r, 0, 7); c.fill(); }); rund.forEach(([x, y, r]) => { c.fillStyle = '#2f7f3a'; c.beginPath(); c.arc(x, y + 3, r, 0, 7); c.fill(); }); rund.forEach(([x, y, r, z]) => { c.fillStyle = z % 2 ? '#4fae4a' : '#5cbd55'; c.beginPath(); c.arc(x - 1, y - 2, r * .84, 0, 7); c.fill(); c.fillStyle = 'rgba(190,240,130,.5)'; c.beginPath(); c.arc(x - r * .25, y - r * .35, r * .32, 0, 7); c.fill(); });
+    rund.forEach(([x, y, r, z]) => { if (zufall(z + 7) > .27) return; const f = FARBEN[z % 4]; for (let i = 0; i < 5; i++) { c.fillStyle = f[0]; c.beginPath(); c.arc(x + Math.cos(i * 1.257) * r * .34, y + Math.sin(i * 1.257) * r * .34, r * .27, 0, 7); c.fill(); } c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(x, y, r * .2, 0, 7); c.fill(); });
+  });
+}
+function rundeHolen(i) { runde = i; phase = 'spiel'; pz = 0; bauen(i); heckenBild(); const [x, y] = mitte(start); biene = { r: start, x, y, d: 0, blick: 1, ziel: null, route: [], kurz: 0, stupst: 0 }; freundin = { k: 0, x, y, nick: 3, seit: 0, da: 0, blick: 1 }; spur = []; blase = 0; frage = 0; hatBluete = false; letzterTipp = K.zeit; erste = null; drueckt = null; gesehen = new Set([start]); falter = Array.from({ length: 5 }, (_, k) => ({ ph: k * 1.9, f: k % 4 })); }
+function neu() { gab = false; rundeHolen(0); }
+// ---------- Fliegen: immer bis zur nächsten Kreuzung ----------
+function losfliegen(d) {
+  if (biene.ziel !== null || phase !== 'spiel') return false; const n = nachbarn(biene.r).find((q) => q.d === d); if (d === 2) biene.blick = -1; if (d === 0) biene.blick = 1; if (!n) return false;
+  if (frei(biene.r, n.r)) { biene.ziel = n.r; biene.d = d; B.summ(.18); return true; }
+  const s = sperren.find((q) => !q.auf && q.k === kante(biene.r, n.r)); if (!s) return false; s.stoss = 1; const [x, y] = [(mitte(s.a)[0] + mitte(s.b)[0]) / 2, (mitte(s.a)[1] + mitte(s.b)[1]) / 2];
+  if (s.art === 'geheim' || hatBluete) { s.auf = .01; if (s.art === 'tor') hatBluete = false; B.gut(3); K.konfetti(x, y, 40, .8); B.funkeln(x, y, 16, '#ff9fd0'); K.rauschen(.3, 1800, .3); for (let q = 0; q < 2; q++) K.raus(x, y, 'keks'); biene.warte = .45; } else { K.klang(330, .14, 'triangle', .1, 250); s.zeigt = 2.6; schluessel.ruft = 3; }
+  return true;
+}
+function richtung(x, y) {   // der offene Weg, der am besten zur angetippten Stelle passt, auch wenn man schräg in eine Ecke tippt (Tea, 26.12.2026)
+  const dx = x - biene.x, dy = y - biene.y, l = Math.hypot(dx, dy); if (l < P * .3) return; const zu = (n) => sperren.some((q) => !q.auf && q.k === kante(biene.r, n.r));
+  const w = nachbarn(biene.r).filter((n) => frei(biene.r, n.r) || zu(n)).map((n) => ({ d: n.d, w: (R[n.d][0] * dx + R[n.d][1] * dy) / l })).sort((a, b) => b.w - a.w)[0];
+  if (w && w.w > .2) { losfliegen(w.d); return; } biene.stupst = .35; K.klang(300, .08, 'sine', .08, 240);
+}
+function dorthin(x, y) {   // nahe Stellen direkt antippen: die Biene findet den kurzen Weg selbst; weiter weg fliegt sie nur in die Richtung
+  if (biene.r === haus && !funde.some((q) => q.da) && Math.hypot(mitte(haus)[0] - x, mitte(haus)[1] - y) < P * .6) { frage = .001; return; }
+  const u = Math.floor((x - OX) / P), v = Math.floor((y - OY) / P); biene.route = []; if (u >= 0 && v >= 0 && u < N && v < M) { const s = sperren.find((q) => !q.auf && (biene.r === q.a || biene.r === q.b) && Math.hypot((mitte(q.a)[0] + mitte(q.b)[0]) / 2 - x, (mitte(q.a)[1] + mitte(q.b)[1]) / 2 - y) < P * .5); if (s) { losfliegen(nachbarn(biene.r).find((n) => n.r === (biene.r === s.a ? s.b : s.a)).d); return; } const w = suche(biene.r, nr(u, v)); if (w && w.length > 1 && w.length < 6) { biene.route = w.slice(1); biene.kurz = 1; weiterRoute(); return; } }
+  richtung(x, y);
+}
+function weiterRoute() { const n = biene.route.shift(), q = nachbarn(biene.r).find((m) => m.r === n); if (q) losfliegen(q.d); }
+function heimkommen() { frage = 0; phase = 'pause'; pz = 0; B.gut(3); K.konfetti(500, 300, 60, 1.2); K.konfetti(1100, 300, 60, 1.2); }
+function angekommen() {
+  biene.r = biene.ziel; biene.ziel = null; gesehen.add(biene.r); const [x, y] = mitte(biene.r); const k = kekse.find((q) => q.da && q.r === biene.r); let halt = false; if (k) { k.da = false; K.raus(x, y, k.art); B.plopp(1.3); halt = true; }
+  if (schluessel && biene.r === schluessel.r && !hatBluete && !schluessel.weg) { schluessel.weg = true; hatBluete = true; B.gut(3); B.funkeln(x, y, 18, FARBEN[schluessel.f][0]); halt = true; }
+  const fund = funde.find((q) => q.da && q.r === biene.r); if (fund) { fund.da = false; const rest = funde.filter((q) => q.da).length; if (runde === 0) B.funkeln(x, y, 16, '#ffd23f'); else B.herzen(x, y, 4); [659, 784, 988].forEach((h, i) => K.klang(h * (1 + (funde.length - rest) * .03), .16, 'triangle', .11, null, i * .07)); if ((funde.length - rest) % 2) K.raus(x, y, 'keks'); if (!rest) { B.gut(3); K.konfetti(...mitte(haus), 60, 1); } }
+  const leer = !funde.some((q) => q.da) && !kekse.some((q) => q.da); if (leer && !biene.leer) { biene.leer = true; K.fanfare(); K.konfetti(800, 350, 100, 1.5); K.konfetti(...mitte(haus), 60, 1); }   // Spielfeld abgeräumt
+  if (biene.r === haus && !leer) { blase = 4; K.klang(523, .14, 'triangle', .1, 660); }   // am Bienenstock sieht man, was noch fehlt, und die Fehlenden winken
+  if (biene.r === haus && leer) { if (!erste) erste = 'spielerin'; K.raus(x, y, 'bonbon'); frage = .001; biene.route = []; return; }   // erst jetzt die Frage: nochmal oder nächstes Labyrinth. Vorher ist der Bienenstock nur ein Ort auf dem Weg (Tea, 26.12.2026)
+  if (biene.wunsch) { const q = biene.wunsch; if (K.zeit > q.bis) biene.wunsch = null; else if (q.d === undefined) { biene.wunsch = null; dorthin(q.x, q.y); return; } else { const n = nachbarn(biene.r).find((m) => m.d === q.d); if (n && frei(biene.r, n.r)) { biene.wunsch = null; losfliegen(q.d); return; } } }   // Taste oder Tipp während des Flugs: abbiegen, sobald es geht
+  if (biene.route.length) { weiterRoute(); return; } if (biene.kurz) { biene.kurz = 0; return; }
+  const wege = nachbarn(biene.r).filter((n) => frei(biene.r, n.r)), zu = sperren.some((s) => !s.auf && (s.a === biene.r || s.b === biene.r)), weiter = wege.filter((n) => n.d !== (biene.d + 2) % 4);
+  if (!halt && !zu && wege.length === 2 && weiter.length === 1) { losfliegen(weiter[0].d); return; } if (drueckt) richtung(...drueckt);
+}
+// ---------- Eingabe ----------
+const leinwand = document.getElementById('leinwand'), ort = (e) => { const r = leinwand.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+leinwand.addEventListener('pointermove', (e) => { if (drueckt) drueckt = ort(e); }); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => { drueckt = null; }));
+addEventListener('keydown', (e) => { const d = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 }[e.key]; if (d === undefined) return; e.preventDefault(); letzterTipp = K.zeit; biene.route = []; biene.kurz = 0; frage = 0; if (biene.ziel !== null) biene.wunsch = { d, bis: K.zeit + 1.5 }; else losfliegen(d); });
+function naechster() {   // was als Nächstes dran wäre
+  const rest = funde.filter((q) => q.da).map((q) => suche(biene.r, q.r)).filter(Boolean).sort((a, b) => a.length - b.length); let z = rest[0];
+  if (!z && funde.some((q) => q.da)) { const t = sperren.find((q) => q.art === 'tor' && !q.auf); if (t && !hatBluete) z = suche(biene.r, schluessel.r); else if (t) { const a = suche(biene.r, t.a) || suche(biene.r, t.b); z = [...a, a[a.length - 1] === t.a ? t.b : t.a]; } }
+  if (!z) z = kekse.filter((q) => q.da).map((q) => suche(biene.r, q.r)).filter(Boolean).sort((a, b) => a.length - b.length)[0]; if (!z) z = suche(biene.r, haus); return z && z[1];
+}
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); return; } if (phase !== 'spiel') return;
+  if (frage) { if (taste) { if (kekse.some((q) => q.da)) frage = 0; else heimkommen(); return; } if (Math.hypot(x - 1000, y - 500) < 125) { heimkommen(); return; } if (Math.hypot(x - 600, y - 500) < 125) { frage = 0; if (!kekse.some((q) => q.da)) rundeHolen(runde); else B.plopp(1.2); return; } frage = 0; }
+  if (taste) { const n = naechster(), q = n !== null && nachbarn(biene.r).find((m) => m.r === n); biene.route = []; biene.kurz = 0; if (q) losfliegen(q.d); return; } if (biene.ziel === null) dorthin(x, y); else { biene.route = []; biene.kurz = 0; drueckt = [x, y]; biene.wunsch = { x, y, bis: K.zeit + 1.5 }; }
+}
+function schritt(dt) {
+  pz += dt; B.teilchenSchritt(dt); sperren.forEach((s) => { s.stoss = Math.max(0, s.stoss - dt * 1.5); s.zeigt = Math.max(0, (s.zeigt || 0) - dt); if (s.auf) s.auf = Math.min(1, s.auf + dt * 2); }); biene.warte = Math.max(0, (biene.warte || 0) - dt); biene.stupst = Math.max(0, biene.stupst - dt); blase = Math.max(0, blase - dt); if (frage) frage = Math.min(1, frage + dt * 4); if (schluessel) schluessel.ruft = Math.max(0, (schluessel.ruft || 0) - dt); const vorn = spur[0]; if (!vorn || Math.hypot(vorn[0] - biene.x, vorn[1] - biene.y) > P * .06) { spur.unshift([biene.x, biene.y]); if (spur.length > 140) spur.length = 140; }
+  if (biene.ziel !== null && !biene.warte) { const [zx, zy] = mitte(biene.ziel), dx = zx - biene.x, dy = zy - biene.y, d = Math.hypot(dx, dy), v = 5.2 * P * dt; if (d <= v) { biene.x = zx; biene.y = zy; angekommen(); } else { biene.x += dx / d * v; biene.y += dy / d * v; } }
+  if (phase === 'spiel' && !freundin.da && weg.length > 1) {   // die zweite Biene: fliegt den richtigen Weg, schläft aber zwischendurch auf einer Blüte ein und wartet vor geschlossenen Hecken
+    if (freundin.nick > 0) freundin.nick -= dt; else { const n = weg[freundin.k + 1], zu = [0, 1, 2].some((q) => weg[freundin.k + q + 1] !== undefined && !frei(weg[freundin.k + q], weg[freundin.k + q + 1])); if (zu) freundin.nick = 1.5; else { const [zx, zy] = mitte(n), dx = zx - freundin.x, dy = zy - freundin.y, d = Math.hypot(dx, dy), v = 1.15 * P * dt; if (Math.abs(dx) > 5) freundin.blick = Math.sign(dx); if (d <= v) { freundin.x = zx; freundin.y = zy; freundin.k++; if (n === haus) { freundin.da = 1; if (!erste) erste = 'freundin'; } else if (freundin.k % 5 === 0) freundin.nick = 2.6; } else { freundin.x += dx / d * v; freundin.y += dy / d * v; } } } }
+  if (phase === 'pause' && pz > 1.3) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; pz = 0; } }
+  if (phase === 'fest') { if (pz > .3 && !gab) { gab = true; bienenGeschafft('bienen-blumenlabyrinth'); B.belohnen(800, 330); } if (pz > 3 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+// ---------- Malen ----------
+function schmetterling(x, y, s, f) { const q = Math.abs(Math.sin(K.zeit * 7 + x)); g.save(); g.translate(x, y); g.scale(s, s); [-1, 1].forEach((d) => { g.save(); g.scale(d * (.35 + q * .65), 1); g.fillStyle = FARBEN[f][0]; g.strokeStyle = FARBEN[f][1]; g.lineWidth = 2; g.beginPath(); g.ellipse(15, -9, 15, 12, -.5, 0, 7); g.ellipse(12, 10, 11, 9, .5, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(17, -10, 4, 0, 7); g.fill(); g.restore(); }); g.strokeStyle = '#4a2d17'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -11); g.lineTo(0, 13); g.stroke(); g.restore(); }
+function sperreMalen(s) {
+  const [ax, ay] = mitte(s.a), [bx, by] = mitte(s.b), x = (ax + bx) / 2, y = (ay + by) / 2, hoch = Math.abs(ax - bx) > 1, D = P * .3, a = s.auf; g.save(); g.translate(x, y); if (!hoch) g.rotate(Math.PI / 2);   // Hecke steht quer zum Weg
+  const w = Math.sin(K.zeit * (s.stoss ? 34 : 2.2)) * (s.stoss ? 5 : 1.6); [-1, 1].forEach((d) => { for (let k = 0; k < 3; k++) { const q = d * (k * .17 + .06) * P * (1 - a * .1) + d * a * P * .34, gr = D * .5 * (1 - a * .75); if (gr < 3) return; g.fillStyle = '#2f7f3a'; g.beginPath(); g.arc(w, q + 3, gr, 0, 7); g.fill(); g.fillStyle = s.art === 'tor' ? '#77c96a' : k % 2 ? '#4fae4a' : '#5cbd55'; g.beginPath(); g.arc(w - 1, q - 2, gr * .84, 0, 7); g.fill(); } }); g.restore();
+  if (a >= 1) return; if (s.art === 'geheim') { B.bluete(x + w, y, P * .13 * (1 - a), '#fff', '#ffd0e6', K.zeit * .3, 1); if (!a) schmetterling(x + Math.sin(K.zeit * 1.3) * P * .16, y - P * .16 + Math.cos(K.zeit * 1.7) * P * .07, P / 170, 2); } else { B.bluete(x + w, y, P * .27 * (1 - a), ...FARBEN[s.f], 0, 1); if (s.zeigt) { g.globalAlpha = Math.min(1, s.zeigt); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - P * .62, P * .3, 0, 7); g.fill(); B.bluete(x, y - P * .62, P * .2, ...FARBEN[s.f]); g.globalAlpha = 1; } }
+}
+const WORTE = { de: ['Weiter sammeln', 'Nochmal', 'Nächstes Labyrinth', 'Fertig'], en: ['Keep collecting', 'Again', 'Next maze', 'Done'], el: ['Μάζεψε κι άλλα', 'Ξανά', 'Επόμενος λαβύρινθος', 'Τέλος'] };
+function frageMalen() {   // zwei große Knöpfe: der Spieler entscheidet
+  const u = glatt(frage), w = WORTE[localStorage.getItem('kekswelt-sprache')] || WORTE.de, ke = kekse.filter((q) => q.da).length; g.save(); g.globalAlpha = u; g.fillStyle = 'rgba(255,255,255,.93)'; g.strokeStyle = '#ffc928'; g.lineWidth = 9; g.shadowColor = 'rgba(60,30,90,.35)'; g.shadowBlur = 30; g.beginPath(); g.roundRect(390, 335, 820, 390, 60); g.fill(); g.shadowBlur = 0; g.stroke();
+  [[600, ['#ff9fd0', '#e0438f']], [1000, ['#6fe0dc', '#1f9a98']]].forEach(([x, f], k) => { const q = 108 + Math.sin(K.zeit * 4 + k * 2) * 4, v = g.createRadialGradient(x - 30, 440, 8, x, 480, 130); v.addColorStop(0, f[0]); v.addColorStop(1, f[1]); g.fillStyle = v; g.beginPath(); g.arc(x, 490, q, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 9; g.stroke(); g.fillStyle = '#4b2f86'; g.font = '800 38px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k ? w[runde < 2 ? 2 : 3] : w[ke ? 0 : 1], x, 655, 385); });
+  if (ke) { K.keks(585, 480, 2.4, Math.sin(K.zeit * 2) * .2); g.fillStyle = '#fff'; g.font = '800 54px "Segoe UI", system-ui, sans-serif'; g.fillText(ke, 660, 535); } else { g.strokeStyle = '#fff'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.arc(600, 490, 44, .4, 5.4); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(612, 440); g.lineTo(656, 436); g.lineTo(648, 480); g.fill(); }
+  g.strokeStyle = '#fff'; g.lineWidth = 17; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(952, 490); g.lineTo(1044, 490); g.moveTo(1006, 450); g.lineTo(1046, 490); g.lineTo(1006, 530); g.stroke(); g.restore();
+}
+const glatt = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+function kindMalen(x, y, f, winkt) {   // kleines Bienenkind mit Schleife
+  const s = P / 260; B.bieneMalen(x, y, s, 1); g.save(); g.translate(x + 30 * s, y - 40 * s); g.scale(s * 1.5, s * 1.5); g.fillStyle = FARBEN[f][0]; g.strokeStyle = FARBEN[f][1]; g.lineWidth = 2; [-1, 1].forEach((d) => { g.beginPath(); g.moveTo(0, 0); g.lineTo(d * 17, -10); g.lineTo(d * 17, 10); g.closePath(); g.fill(); g.stroke(); }); g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.stroke(); g.restore();
+  if (winkt && Math.sin(K.zeit * 1.1 + x) > .5) { g.fillStyle = '#e0438f'; g.font = `800 ${Math.round(P * .22)}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'center'; g.fillText('♪', x + P * .26, y - P * .2); }
+}
+function malen() {
+  const s = P / 150; K.ebene('szene', () => { K.tuch(bild);
+  gesehen.forEach((r) => { if (r === start || r === haus) return; const [x, y] = mitte(r); g.fillStyle = 'rgba(255,190,40,.55)'; g.beginPath(); g.arc(x, y + P * .16, P * .035, 0, 7); g.fill(); });   // Pollenspur: hier war ich schon
+  { const [x, y] = mitte(start); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(x, y + P * .1, P * .26, 0, 7); g.fill(); B.bluete(x, y + P * .1, P * .24, ...FARBEN[0]); }
+  { const [x, y] = mitte(haus); g.save(); g.translate(x, y); g.scale(P / 460, P / 460); const b = [70, 112, 138, 142, 122, 80]; g.shadowColor = '#fff6b0'; g.shadowBlur = 26 + Math.sin(K.zeit * 4) * 12; b.forEach((q, i) => { g.fillStyle = i % 2 ? '#ffd257' : '#f5b52c'; g.beginPath(); g.roundRect(-q, -165 + i * 52, q * 2, 58, 29); g.fill(); }); g.shadowBlur = 0; g.fillStyle = '#4a2508'; g.beginPath(); g.ellipse(0, 30, 52, 50, 0, 0, 7); g.fill(); g.strokeStyle = '#fff3b8'; g.lineWidth = 10; g.stroke(); g.restore(); if (freundin.da) B.bieneMalen(x - P * .2, y + P * .24, s * .42, -1); }
+  kekse.forEach((k) => { if (!k.da) return; const [x, y] = mitte(k.r), q = y + Math.sin(K.zeit * 3 + k.r) * 4; k.art === 'keks' ? K.keks(x, q, P / 110) : K.bonbon(x, q, P / 95, '#9a6bf0'); }); if (schluessel && !schluessel.weg) { const [x, y] = mitte(schluessel.r); g.fillStyle = `rgba(255,255,255,${.5 + Math.sin(K.zeit * 4) * .25})`; g.beginPath(); g.arc(x, y, P * .33, 0, 7); g.fill(); B.bluete(x, y, P * .28, ...FARBEN[schluessel.f], Math.sin(K.zeit) * .2); }
+  sperren.forEach(sperreMalen);
+    funde.forEach((q) => { if (!q.da) { if (runde === 0) { const [x, y] = mitte(q.r); B.bluete(x, y, P * .24, '#e9e2f2', '#c9bfda', 0, 1); } return; } const [x, y] = mitte(q.r); g.fillStyle = `rgba(255,255,255,${.45 + Math.sin(K.zeit * 3 + q.r) * .2})`; g.beginPath(); g.arc(x, y, P * .33, 0, 7); g.fill(); if (runde === 0) { B.bluete(x, y, P * .28, ...FARBEN[q.f], Math.sin(K.zeit * 1.4 + q.r) * .12); for (let k = 0; k < 5; k++) { const a = k * 1.26 + K.zeit; g.fillStyle = '#fff07a'; g.beginPath(); g.arc(x + Math.cos(a) * P * .2, y + Math.sin(a) * P * .2, P * .028, 0, 7); g.fill(); } } else kindMalen(x, y + Math.abs(Math.sin(K.zeit * 4 + q.r)) * -P * .06, q.f, 1); });
+  });
+  if (!freundin.da) { B.bieneMalen(freundin.x - (freundin.k ? 0 : P * .1), freundin.y + P * .1, s * .5, freundin.blick); g.fillStyle = '#ff6fb8'; B.stern(freundin.x + freundin.blick * s * 22 - (freundin.k ? 0 : P * .1), freundin.y + P * .1 - s * 26, s * 13); if (freundin.nick > 0 && freundin.k) { g.fillStyle = '#7049b8'; g.font = `800 ${Math.round(P * .2)}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'left'; g.fillText('z', freundin.x + s * 40, freundin.y - s * 40 - (K.zeit * 18) % 22); } }
+  if (runde > 0) funde.filter((q) => !q.da).forEach((q, k, l) => { const o = spur[Math.min(spur.length - 1, (l.length - k) * 5)]; if (o) kindMalen(o[0], o[1] + Math.sin(K.zeit * 6 + k) * P * .04, q.f, 0); });
+  if (schluessel && schluessel.ruft && !schluessel.weg) { const [x, y] = mitte(schluessel.r), q = (K.zeit * 1.4) % 1; g.strokeStyle = `rgba(224,67,143,${1 - q})`; g.lineWidth = 9; g.beginPath(); g.arc(x, y, P * (.3 + q * .6), 0, 7); g.stroke(); }
+  if (blase) { const q = (K.zeit * 1.1) % 1; [...funde, ...kekse].filter((m) => m.da).forEach((m) => { const [x, y] = mitte(m.r); g.strokeStyle = `rgba(224,67,143,${(1 - q) * Math.min(1, blase)})`; g.lineWidth = 8; g.beginPath(); g.arc(x, y, P * (.3 + q * .45), 0, 7); g.stroke(); }); }
+  if (biene.ziel !== null && Math.random() < .4) B.teilchen.push({ x: biene.x, y: biene.y + 8, vx: 0, vy: -90, r: 2 + Math.random() * 3, f: '#ffc928', t: .5 }); if (phase === 'spiel' || pz < .3) { B.bieneMalen(biene.x + (biene.stupst ? Math.sin(K.zeit * 40) * 7 * s : 0), biene.y, s * .72, biene.blick, 0); if (hatBluete) B.bluete(biene.x, biene.y + s * 52, s * 26, ...FARBEN[schluessel.f]); }
+  falter.forEach((f) => { const x = ((K.zeit * 34 + f.ph * 420) % 1800) - 100, y = 150 + Math.sin(K.zeit * .8 + f.ph) * 26; if (x > 330 && x < 1560) schmetterling(x, y, .8, f.f); }); B.teilchenMalen();
+  const n = funde.length, voll = funde.filter((q) => !q.da).length, zeichen = (x, y, q, an) => { if (!an) g.globalAlpha = .25; if (runde === 0) B.bluete(x, y, 20, ...FARBEN[q.f], 0, 0); else { const alt = P; P = 112; kindMalen(x - 4, y, q.f, 0); P = alt; } g.globalAlpha = 1; };
+  { const ke = kekse.filter((q) => q.da).length; if (!funde.some((q) => q.da) && !ke && phase === 'spiel') { const [x, y] = mitte(haus); g.strokeStyle = `rgba(255,255,255,${.6 + Math.sin(K.zeit * 7) * .35})`; g.lineWidth = 9; g.beginPath(); g.arc(x, y, P * .46, 0, 7); g.stroke(); } if (ke) { const px = 360 + n * 50 + 48; K.pille(px, 18, 128); K.keks(px + 40, 52, 1.05); g.fillStyle = '#7049b8'; g.font = '800 36px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(ke, px + 70, 54); } }
+  K.pille(360, 18, n * 50 + 34); [...funde].sort((a, b) => a.da - b.da).forEach((q, k) => zeichen(402 + k * 50, 53, q, !q.da)); if (hatBluete) { K.pille(24, 18, 84); B.bluete(66, 52, 27, ...FARBEN[schluessel.f]); }
+  if (blase) { const [x, y] = mitte(haus), u = Math.min(1, blase * 2); g.globalAlpha = u; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - P * 1.75, y + P * .42, P * 1.95, P * .72, P * .3); g.moveTo(x - P * .2, y + P * .46); g.lineTo(x + P * .05, y + P * .2); g.lineTo(x + P * .1, y + P * .5); g.fill(); const q = funde.find((m) => m.da), ke = kekse.filter((m) => m.da).length; if (!q) { K.keks(x - P * 1.27, y + P * .78, P / 95); g.fillStyle = '#7049b8'; g.font = `800 ${Math.round(P * .44)}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('× ' + ke, x - P * .85, y + P * .8); } if (q) { runde === 0 ? B.bluete(x - P * 1.25, y + P * .78, P * .24, ...FARBEN[q.f]) : kindMalen(x - P * 1.3, y + P * .8, q.f, 0); g.fillStyle = '#7049b8'; g.font = `800 ${Math.round(P * .44)}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('× ' + (n - voll), x - P * .85, y + P * .8); } g.globalAlpha = 1; }
+  if (frage) frageMalen();
+  if (!frage && phase === 'spiel' && biene.ziel === null && K.zeit - letzterTipp > (runde ? 9 : 6)) { const n = naechster(); if (n) K.hand(...mitte(n)); }
+}
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; rundeHolen(i); } });
+bienenReiter('bienen-blumenlabyrinth'); neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

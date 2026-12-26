@@ -43,8 +43,10 @@ function SpielKern(o) {
   <button class="ende" id="heim"><svg viewBox="0 0 24 24"><path d="M11 5 L4 12 L11 19 M4.5 12 H20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <button class="ende" id="nochmal"><svg viewBox="0 0 24 24"><path d="M19 12 a7 7 0 1 1 -2.2 -5.1" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M20 2.5 v6 h-6Z" fill="#fff"/></svg></button>
 </div></div>`);
-  const $ = (id) => document.getElementById(id), W = 1600, H = 900, leinwand = $('leinwand'), g = leinwand.getContext('2d');
+  const $ = (id) => document.getElementById(id), W = 1600, H = 900, leinwand = $('leinwand'), g = leinwand.getContext('2d', { alpha: false });
   $('buehne').style.backgroundImage = `url(${o.hinten})`;
+
+  { const ordner = location.pathname.split('/').slice(-2)[0], l = (() => { try { return JSON.parse(localStorage.getItem('kekswelt-geoeffnet')) || []; } catch (e) { return []; } })(); if (!l.includes(ordner)) { l.push(ordner); localStorage.setItem('kekswelt-geoeffnet', JSON.stringify(l)); } }   // geöffnete Spiele stehen im Zimmer auf der Kommode (Tea, 26.12.2026)
 
   // ---------- Sprache ----------
   let sprache = localStorage.getItem('kekswelt-sprache') || 'de';
@@ -76,7 +78,27 @@ function SpielKern(o) {
 
   // ---------- Größe ----------
   let massstab = 1;
-  function groesse() { const r = $('buehne').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), b = Math.round(r.width * d), h = Math.round(r.height * d); if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; } massstab = b / W; }
+// Leicht für kleine Laptops (26.12.2026): das Hintergrundbild wird einmal passend verkleinert, große Flächen werden bei langsamen Rechnern etwas gröber gemalt.
+  let feiner = +(localStorage.getItem('kekswelt-feiner') || 1);
+  function groesse() { const r = $('buehne').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), voll = Math.round(r.width * d), b = Math.max(1, Math.round(Math.max(Math.min(voll, 900), voll * feiner))), h = Math.max(1, Math.round(b * r.height / (r.width || 1))); if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; hinten.alt = ''; ebenen.clear(); tuecher.clear(); } massstab = b / W; }
+  const hinten = { alt: '', url: '', bild: null, tuch: document.createElement('canvas') }, ebenen = new Map();
+  function hintenMalen() {
+    const url = $('buehne').style.backgroundImage; if (url !== hinten.url) { hinten.url = url; hinten.bild = new Image(); hinten.bild.src = url.slice(4, -1).replace(/["']/g, ''); hinten.alt = ''; }
+    const q = hinten.bild, t = hinten.tuch, da = q && q.complete && q.naturalWidth > 0; if (!da) { g.fillStyle = '#d9ecf5'; g.fillRect(0, 0, leinwand.width, leinwand.height); return; }
+    if (!hinten.alt) { hinten.alt = 'ja'; ebenen.clear(); t.width = leinwand.width; t.height = leinwand.height; const c = t.getContext('2d', { alpha: false }), f = Math.max(t.width / q.naturalWidth, t.height / q.naturalHeight), w = q.naturalWidth * f, h = q.naturalHeight * f; c.imageSmoothingQuality = 'high'; c.drawImage(q, (t.width - w) / 2, (t.height - h) / 2, w, h); }
+    g.drawImage(t, 0, 0);
+  }
+  // großes gemaltes Bild (1600 breit oder mehr) einmal passend verkleinern und dann 1:1 hinlegen: viel schneller als jedes Mal verkleinern
+  const tuecher = new Map();
+  function tuch(q, x = 0, y0 = 0, y1 = H) {
+    const k = massstab, o = Math.floor(y0 * k); let t = tuecher.get(q); if (!t) { t = document.createElement('canvas'); t.width = Math.ceil(q.width * k); t.height = Math.ceil(y1 * k) - o; const c = t.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(q, 0, -o, q.width * k, q.height * k); if (tuecher.size > 6) tuecher.clear(); tuecher.set(q, t); }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(t, Math.round(x * k), o); g.restore();
+  }
+  // Ebene, die nicht in jedem Bild neu gemalt wird (Hintergrund und Mitte): K.ebene('name', () => malen, .08) muss als Erstes in malen stehen
+  function ebene(name, malen, abstand = .08) {
+    let e = ebenen.get(name); if (!e) { ebenen.clear(); e = { tuch: document.createElement('canvas'), zeit: -9 }; e.tuch.width = leinwand.width; e.tuch.height = leinwand.height; e.c = e.tuch.getContext('2d', { alpha: false }); ebenen.set(name, e); }
+    if (Math.abs(K.zeit - e.zeit) >= abstand) { e.zeit = K.zeit; malen(); e.c.drawImage(leinwand, 0, 0); } else { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(e.tuch, 0, 0); g.restore(); }
+  }
   addEventListener('resize', groesse); groesse();
 
   // ---------- Süßes: Kekse, Bonbons, Lollis (die Währung der Kekswelt) ----------
@@ -120,9 +142,11 @@ function SpielKern(o) {
   }
 
   // ---------- Ablauf ----------
-  let letzte = performance.now(), schrittF, malenF;
+  let letzte = performance.now(), schrittF, malenF; const messung = [];
   function runde(jetzt) {
-    const dt = Math.min(.05, (jetzt - letzte) / 1000); letzte = jetzt; K.zeit += dt; schrittF(dt);
+    const roh = Math.max(0, Math.min(.2, (jetzt - letzte) / 1000)), dt = Math.min(.05, roh);   // nie negativ: sonst blieb ein Spiel manchmal gleich beim Öffnen stehen (26.12.2026)
+    letzte = jetzt; const teile = Math.max(1, Math.ceil(roh / .034)); for (let q = 0; q < teile; q++) { K.zeit += roh / teile; schrittF(roh / teile); }   // auch auf langsamen Laptops in echter Geschwindigkeit
+    if (roh > 0 && roh < .2) { messung.push(roh); if (messung.length >= 30) { const m = messung.sort((a, b) => a - b)[15]; messung.length = 0; if (m > .024 && feiner > .55) { feiner = Math.round((feiner - .15) * 100) / 100; localStorage.setItem('kekswelt-feiner', feiner); groesse(); } } }
     for (let i = suesses.length - 1; i >= 0; i--) {
       const k = suesses[i]; k.t += dt; k.dreh += dt * 5;
       if (k.t < .7) { k.vy += 800 * dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
@@ -131,7 +155,7 @@ function SpielKern(o) {
     }
     for (const a in huepf) huepf[a] = Math.max(0, huepf[a] - dt * 4);
     for (let i = konfetti.length - 1; i >= 0; i--) { const k = konfetti[i]; k.vx *= .985; k.vy = Math.min(k.vy + 380 * dt, 170); k.x += (k.vx + Math.sin(K.zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt; if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1); }
-    g.setTransform(massstab, 0, 0, massstab, 0, 0); g.clearRect(0, 0, W, H); malenF(); zaehler(); suesses.forEach((k) => suess(k, k.art === 'keks' ? 1.1 : 1.5));
+    g.setTransform(1, 0, 0, 1, 0, 0); hintenMalen(); g.setTransform(massstab, 0, 0, massstab, 0, 0); malenF(); zaehler(); suesses.forEach((k) => suess(k, k.art === 'keks' ? 1.1 : 1.5));
     rundenZeigen(); konfetti.forEach((k) => { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben); g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h); g.restore(); });
     requestAnimationFrame(runde);
   }
@@ -145,7 +169,7 @@ function SpielKern(o) {
     while (rundenBox.children.length > n) rundenBox.lastChild.remove(); while (rundenBox.children.length < n) { const i = rundenBox.children.length, b = document.createElement('button'); b.textContent = i + 1; b.addEventListener('click', () => { tonAn(); K.ende(false); klang(520, .12, 'triangle', .1, 780); rundenF.gehe(i); b.blur(); }); rundenBox.appendChild(b); }
     [...rundenBox.children].forEach((b, i) => { b.classList.toggle('fertig', f[i]); b.setAttribute('aria-current', i === a); b.setAttribute('aria-label', { de: 'Spiel', en: 'Game', el: 'Παιχνίδι' }[sprache] + ' ' + (i + 1)); });
   }
-  const K = { runden(r) { rundenF = r; }, g, W, H, zeit: 0, klang, rauschen, fanfare, raus, keks, bonbon, lolli, konfetti: konfettiRegen, hand, pille, unterwegs: () => suesses.length,
+  const K = { ebene, tuch, runden(r) { rundenF = r; }, g, W, H, zeit: 0, klang, rauschen, fanfare, raus, keks, bonbon, lolli, konfetti: konfettiRegen, hand, pille, unterwegs: () => suesses.length,
     bild(url) { const b = new Image(); b.src = url; b.da = () => b.complete && b.naturalWidth > 0; return b; },
     ende(an) { ['heim', 'nochmal'].forEach((n) => $(n).classList.toggle('da', an)); },
     start({ schritt, malen, tipp, nochmal }) {

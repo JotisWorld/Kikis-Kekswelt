@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teas Mahjong · Kikis Kekswelt</title>
+<!--
+  Teas zweites Mahjong mit ihren eigenen Motiven (26.12.2026), drei Sorten zum Auswählen (Knöpfe neben der Überschrift, „nochmal“ bringt die nächste):
+    Kaffee und Tee: wenige/viele Kaffeebohnen, ein/zwei Teebeutel, liegend und stehend, Kaffeetasse, Mokkatasse, Mokkakanne, Löffelchen, Zuckerstick, Zuckerwürfel
+    Süßes: Schokodrops, Bonbons, Zuckerstangen, angebissener Schokokeks und die Bonbonwelt
+    Unsere Avatare: Kiki, Biskoti, Mick, Rio, Joti, Joanna, Alfi, Savas, Nala, Tea und Percy, allein und zusammen
+  Die gemalten Motive stehen in motive.js, die Avatar-Bilder in bilder/mahjong/. Das erste Mahjong (mahjong-mit-keksen/) bleibt, wie es ist.
+  Ein Keks ist frei, wenn keiner auf ihm liegt und links oder rechts Platz ist. Freie Kekse sind hell, die anderen etwas dunkler.
+  Zwei gleiche freie antippen: sie fliegen zusammen, krümeln und landen in der Keksdose. Ein gesperrter Keks wackelt, und man sieht, was ihn festhält.
+  Jeder Stapel ist lösbar. Gibt es trotzdem kein Paar mehr, mischen sich die übrigen Kekse von selbst neu. Man kann nicht verlieren.
+  In jeder Runde ist ein goldenes Paar versteckt, das bringt ein Bonbon. Runde 1: 24 Kekse, Runde 2: 48, Runde 3: 72.
+  Zum Schluss Pokal, 3 Bonbons, 1 Lolli. Keine Schrift im Spiel. Leertaste nimmt ein Paar.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=2"></script>
+<script src="motive.js?v=2"></script>
+<script>
+const K = SpielKern({ haus: 'regenbogen', bild: '../bilder/mahjong/kiki-biskoti.webp', hinten: '../bilder/gaestehaus-spiele/zimmer-weich.webp',
+  titel: { de: 'Teas Mahjong', en: 'Tea’s Mahjong', el: 'Το ματζόνγκ της Τέα' },
+  spiel: { de: 'Mahjong: Tippe zwei gleiche Kekse an, die frei liegen.', en: 'Mahjong: tap two matching cookies that are free.', el: 'Ματζόνγκ: πάτα δύο ίδια ελεύθερα μπισκότα.' } });
+const { g, W, H } = K;
+const AVATARE = ['kiki', 'kiki-mint', 'kiki-flieder', 'kiki-biskoti', 'kiki-mick-rio', 'mick', 'mick-rio', 'biskoti', 'joti', 'joanna', 'joanna-alfi', 'alfi', 'savas', 'savas-nala', 'nala', 'percy', 'tea-percy'].map((n) => [n, K.bild(`../bilder/mahjong/${n}.webp?v=2`)]);
+AVATARE.forEach(([, b]) => b.addEventListener('load', () => vorrat.clear()));
+const SORTEN = [MOTIVE.kaffee, MOTIVE.suesses, AVATARE]; let sorte = Math.min(2, Math.max(0, Number(localStorage.getItem('kekswelt-mahjong-sorte')) || 0));
+const feld = (n, m, z, x0 = 0, y0 = 0) => Array.from({ length: n * m }, (_, i) => ({ x: x0 + i % n, y: y0 + Math.floor(i / n), z }));
+const RUNDEN = [{ s: 1.42, b: 6, h: 3, orte: [...feld(6, 3, 0), ...feld(3, 2, 1, 1.5, .5)] }, { s: 1.12, b: 8, h: 4, orte: [...feld(8, 4, 0), ...feld(4, 3, 1, 2, .5), ...feld(2, 2, 2, 3, 1)] }, { s: .95, b: 10, h: 5, orte: [...feld(10, 5, 0), ...feld(6, 3, 1, 2, 1), ...feld(2, 2, 2, 4, 1.5)] }];
+const BR = 88, HO = 100, DOSE = { x: 1465, y: 640 };
+let runde, phase, phasenZeit, steine, wahl, fliegt, kruemel, letzterTipp, gab, dose, mischt;
+const deckt = (a, b) => Math.abs(a.x - b.x) < .99 && Math.abs(a.y - b.y) < .99;
+const auf = (s, l = steine) => l.filter((q) => q.z === s.z + 1 && deckt(q, s)), neben = (s, d, l = steine) => l.filter((q) => q.z === s.z && Math.abs(q.x - s.x - d) < .01 && Math.abs(q.y - s.y) < .99);
+const frei = (s, l = steine) => !auf(s, l).length && (!neben(s, -1, l).length || !neben(s, 1, l).length);
+const mischen = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Bilder so verteilen, dass der Stapel sicher aufgeht: rückwärts immer zwei freie Plätze mit demselben Bild belegen
+function verteilen(l, paare) {
+  for (let v = 0; v < 300; v++) { let rest = [...l]; const p = [...paare]; mischen(p); let ok = true; for (const b of p) { const f = mischen(rest.filter((s) => frei(s, rest))); if (f.length < 2) { ok = false; break; } f[0].n = f[1].n = b; rest = rest.filter((s) => s !== f[0] && s !== f[1]); } if (ok) return true; } return false;
+}
+function paarDa() { const f = steine.filter((s) => frei(s)); for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) if (f[i].n === f[j].n) return [f[i], f[j]]; return null; }
+function rundeHolen(i) {
+  runde = i; phase = 'spiel'; phasenZeit = 0; const R = RUNDEN[i]; steine = R.orte.map((o) => ({ ...o, wackelt: 0, rot: 0, da: -.15 - o.z * .5 - (o.x + o.y) * .03 })); const n = steine.length / 2, sorten = mischen(SORTEN[sorte].map((_, k) => k)), wieviel = Math.min(sorten.length, [9, 14, 18][i]);
+  verteilen(steine, [99, ...Array.from({ length: n - 1 }, (_, k) => sorten[k % wieviel])]); wahl = null; fliegt = []; kruemel = []; dose = 0; mischt = 0; letzterTipp = K.zeit; for (let k = 0; k < 8; k++) K.klang(420 + k * 50, .05, 'square', .03, 260, k * .08);
+}
+function neu() { gab = false; rundeHolen(0); }
+const ort = (s) => { const R = RUNDEN[runde]; return { x: 735 + (s.x - (R.b - 1) / 2) * BR * R.s - s.z * 8, y: 520 + (s.y - (R.h - 1) / 2) * HO * R.s - s.z * 13 }; };
+function treffer(x, y) { const R = RUNDEN[runde]; return [...steine].sort((a, b) => b.z - a.z || b.y - a.y).find((s) => { const p = ort(s); return Math.abs(x - p.x) < BR * R.s / 2 && Math.abs(y - p.y) < HO * R.s / 2; }); }
+function knusper() { for (let i = 0; i < 4; i++) K.klang(1500 - i * 220, .03, 'square', .035, 800, i * .03); K.rauschen(.12, 2800, .5); }
+function nehmen(a, b) {
+  steine = steine.filter((s) => s !== a && s !== b); [a, b].forEach((s, i) => { const p = ort(s); fliegt.push({ s, x: p.x, y: p.y, t: 0, seite: i ? 1 : -1, mx: (ort(a).x + ort(b).x) / 2, my: Math.max(230, (ort(a).y + ort(b).y) / 2 - 60) }); }); wahl = null; [659, 880].forEach((f, i) => K.klang(f, .16, 'triangle', .11, null, i * .08));
+  if (steine.length && !paarDa()) mischt = 1.1;
+}
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); K.klang(700 + Math.random() * 500, .12, 'triangle', .08); return; } if (phase !== 'spiel' || mischt) return; if (taste) { const p = paarDa(); if (p) nehmen(...p); return; }
+  const s = treffer(x, y); if (!s) { wahl = null; return; }
+  if (!frei(s)) { s.wackelt = .45; const o = auf(s); (o.length ? o : [...neben(s, -1), ...neben(s, 1)]).forEach((q) => { q.rot = 1; }); K.klang(250, .1, 'triangle', .1, 200); return; }
+  if (wahl === s) { wahl = null; return; } if (wahl && wahl.n === s.n) { nehmen(wahl, s); return; } wahl = s; K.klang(560, .09, 'triangle', .1, 760);
+}
+function schritt(dt) {
+  phasenZeit += dt; steine.forEach((s) => { s.wackelt = Math.max(0, s.wackelt - dt); s.rot = Math.max(0, s.rot - dt); if (s.da < 1) s.da = Math.min(1, s.da + dt * 2.4); });
+  for (let i = fliegt.length - 1; i >= 0; i--) { const f = fliegt[i], v = f.t; f.t += dt / .85; if (v < .45 && f.t >= .45 && f.seite > 0) { knusper(); const gold = f.s.n === 99; for (let k = 0; k < 16; k++) kruemel.push({ x: f.mx, y: f.my, vx: (Math.random() - .5) * 420, vy: -Math.random() * 300, r: 3 + Math.random() * 5, t: 1 }); if (gold) { K.konfetti(f.mx, f.my, 70, 1.3); K.raus(f.mx, f.my, 'bonbon'); K.klang(1319, .3, 'triangle', .12, null, .1); } else K.raus(f.mx, f.my, 'keks'); } if (f.t >= 1) { fliegt.splice(i, 1); dose++; } }
+  for (let i = kruemel.length - 1; i >= 0; i--) { const k = kruemel[i]; k.t -= dt * 1.3; k.vy += 900 * dt; k.x += k.vx * dt; k.y += k.vy * dt; if (k.t <= 0) kruemel.splice(i, 1); }
+  if (mischt > 0) { const v = mischt; mischt = Math.max(0, mischt - dt); if (v > .5 && mischt <= .5) { const p = []; const zahl = {}; steine.forEach((s) => { zahl[s.n] = (zahl[s.n] || 0) + 1; if (zahl[s.n] % 2 === 0) p.push(s.n); }); if (!verteilen(steine, p)) { steine.forEach((s, i) => { s.z = 0; s.x = (i % RUNDEN[runde].b); s.y = Math.floor(i / RUNDEN[runde].b); }); verteilen(steine, p); } K.rauschen(.3, 1800, .4); [523, 659, 784].forEach((f, i) => K.klang(f, .1, 'triangle', .1, null, i * .07)); } }
+  if (phase === 'spiel' && !steine.length && !fliegt.length) { phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(400, 250, 90, 1.5); K.konfetti(1200, 250, 90, 1.5); }
+  if (phase === 'pause' && phasenZeit > 2.3) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; phasenZeit = 0; K.fanfare(); } }
+  if (phase === 'fest') { if (phasenZeit > .7 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(680 + i * 55, 330, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); } if (phasenZeit > 3 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+
+// ---------- Zeichnen ----------
+// Jeder Keks wird einmal vorgemalt und dann nur noch hingestempelt, damit es auf jedem Gerät flüssig läuft
+const vorrat = new Map(), STEMPEL = 2;
+function keksBild(n, dunkel) {
+  const k = sorte + '-' + n + (dunkel ? 'd' : ''); if (vorrat.has(k)) return vorrat.get(k); const c = document.createElement('canvas'); c.width = 116 * STEMPEL; c.height = 134 * STEMPEL; const h = c.getContext('2d'); h.scale(STEMPEL, STEMPEL); h.translate(56, 58); const gold = n === 99;
+  const form = (dy) => { h.beginPath(); const b = 82, o = 94, a = 6, m = 7, r = 3; for (let i = 0; i < a; i++) h.arc(-b / 2 + (i + .5) * b / a, -o / 2 + r + dy, b / a / 2, Math.PI, 0); for (let i = 0; i < m; i++) h.arc(b / 2 - r, -o / 2 + (i + .5) * o / m + dy, o / m / 2, -Math.PI / 2, Math.PI / 2); for (let i = 0; i < a; i++) h.arc(b / 2 - (i + .5) * b / a, o / 2 - r + dy, b / a / 2, 0, Math.PI); for (let i = 0; i < m; i++) h.arc(-b / 2 + r, o / 2 - (i + .5) * o / m + dy, o / m / 2, Math.PI / 2, -Math.PI / 2); h.closePath(); };
+  h.fillStyle = 'rgba(60,25,5,.28)'; h.save(); h.translate(6, 15); form(0); h.fill(); h.restore(); h.fillStyle = gold ? '#c98600' : '#a8692c'; form(10); h.fill(); form(5); h.fill(); const v = h.createLinearGradient(0, -50, 0, 50); v.addColorStop(0, gold ? '#fff0a8' : '#f9d794'); v.addColorStop(1, gold ? '#ffc21a' : '#e6ae5c'); h.fillStyle = v; form(0); h.fill(); h.strokeStyle = gold ? '#e09a00' : '#c4843a'; h.lineWidth = 2; h.stroke();
+  const innen = () => { h.beginPath(); h.roundRect(-35, -40, 70, 80, 13); }; h.fillStyle = '#fffaf2'; innen(); h.fill(); const m = gold ? null : SORTEN[sorte][n];
+  if (gold) { h.font = '50px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; h.textAlign = 'center'; h.textBaseline = 'middle'; h.fillStyle = '#d6334f'; h.fillText('👑', 0, 3); } else if (sorte === 2) { h.save(); innen(); h.clip(); if (m[1].da()) h.drawImage(m[1], -37.2, -40, 74.4, 80); h.restore(); } else { h.save(); h.scale(.92, .95); m[1](h); h.restore(); }
+  h.strokeStyle = gold ? '#ff5fae' : '#f2b8d2'; h.lineWidth = 2.5; innen(); h.stroke(); if (dunkel) { h.globalCompositeOperation = 'source-atop'; h.fillStyle = 'rgba(80,40,30,.3)'; h.fillRect(-60, -60, 130, 150); } vorrat.set(k, c); return c;
+}
+function keksMalen(s, x, y, gr, dunkel, dreh = 0) { g.save(); g.translate(x, y); g.rotate(dreh); g.scale(gr, gr); g.drawImage(keksBild(s.n, dunkel), -56, -58, 116, 134); g.restore(); }
+function doseMalen() {
+  const { x, y } = DOSE; g.save(); g.translate(x, y); g.fillStyle = 'rgba(40,15,30,.3)'; g.beginPath(); g.ellipse(4, 142, 104, 22, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(215,240,255,.72)'; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.roundRect(-96, -92, 192, 232, 44); g.fill(); g.save(); g.clip(); for (let i = 0; i < Math.min(18, Math.ceil(dose / 2)); i++) { const r = Math.floor(i / 3); K.keks(-56 + (i % 3) * 56 + (r % 2) * 14 - 7, 112 - r * 36, 1.35, i); } g.restore(); g.stroke();
+  g.fillStyle = '#ff6fb8'; g.beginPath(); g.roundRect(-104, -128, 208, 42, 18); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -138, 16, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.roundRect(-78, -66, 18, 160, 9); g.fill(); g.restore();
+}
+function tablettMalen() { const R = RUNDEN[runde], b = R.b * BR * R.s + 110, h = R.h * HO * R.s + 96; g.fillStyle = 'rgba(40,15,30,.32)'; g.beginPath(); g.roundRect(735 - b / 2 + 8, 524 - h / 2 + 16, b, h, 54); g.fill(); const v = g.createLinearGradient(0, 520 - h / 2, 0, 520 + h / 2); v.addColorStop(0, '#eafcff'); v.addColorStop(1, '#bfe6ef'); g.fillStyle = v; g.beginPath(); g.roundRect(735 - b / 2, 524 - h / 2, b, h, 54); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 12; g.stroke(); g.strokeStyle = '#2bb3b1'; g.lineWidth = 4; g.setLineDash([3, 14]); g.lineCap = 'round'; g.beginPath(); g.roundRect(735 - b / 2 + 18, 524 - h / 2 + 18, b - 36, h - 36, 40); g.stroke(); g.setLineDash([]); }
+function malen() {
+  const R = RUNDEN[runde]; if (phase !== 'fest' && phase !== 'fertig') { tablettMalen(); doseMalen(); }
+  [...steine].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x).forEach((s) => { if (s.da <= 0) return; const p = ort(s), an = wahl === s, f = frei(s), u = 1 - (1 - s.da) ** 3, m = mischt ? Math.sin(Math.min(1, (1.1 - mischt) / 1.1) * Math.PI) : 0; const y = p.y - (an ? 22 : 0) - (1 - u) * 600, x = p.x + Math.sin(s.wackelt * 45) * 6 + Math.sin(s.x * 9 + K.zeit * 20) * m * 26;
+    if (an || s.rot) { g.fillStyle = an ? 'rgba(112,73,184,.85)' : `rgba(255,40,80,${s.rot * .75})`; g.beginPath(); g.roundRect(x - BR * R.s / 2 - 4, y - HO * R.s / 2 - 4, BR * R.s + 6, HO * R.s + 16, 16); g.fill(); } keksMalen(s, x, y, R.s, !f, m * Math.sin(s.y * 7 + K.zeit * 14) * .3); });
+  fliegt.forEach((f) => { const t = f.t; if (t < .45) { const u = t / .45, e = u * u * (3 - 2 * u); keksMalen(f.s, f.x + (f.mx + f.seite * 34 - f.x) * e, f.y + (f.my - f.y) * e, R.s * (1 + .15 * e), false, f.seite * .1 * e); } else { const u = (t - .45) / .55, e = u * u; keksMalen(f.s, f.mx + (DOSE.x - f.mx) * e, f.my + (DOSE.y - 90 - f.my) * e - Math.sin(u * Math.PI) * 130, R.s * (1.15 - .75 * e), false, f.seite * u * 2); } });
+  kruemel.forEach((k) => { g.globalAlpha = Math.max(0, k.t); g.fillStyle = '#c98a3e'; g.beginPath(); g.arc(k.x, k.y, k.r, 0, 7); g.fill(); }); g.globalAlpha = 1;
+  if (phase !== 'fest' && phase !== 'fertig') { K.pille(24, 18, 210); keksMalen({ n: 0 }, 74, 50, .52, false); g.fillStyle = '#7049b8'; g.font = '800 40px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(steine.length, 120, 54); }
+  else { const y = 500 - (1 - Math.min(1, phasenZeit * 1.6 + (phase === 'fertig' ? 1 : 0))) * 560; g.save(); g.translate(800, y); g.scale(1.6, 1.6); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); }); g.fillStyle = v; g.beginPath(); g.moveTo(-92, -150); g.lineTo(92, -150); g.bezierCurveTo(92, -40, 60, 6, 18, 18); g.lineTo(18, 56); g.lineTo(64, 72); g.lineTo(64, 96); g.lineTo(-64, 96); g.lineTo(-64, 72); g.lineTo(-18, 56); g.lineTo(-18, 18); g.bezierCurveTo(-60, 6, -92, -40, -92, -150); g.fill(); keksMalen({ n: 1 }, 0, -84, .85, false, Math.sin(K.zeit * 3) * .1); g.restore(); }
+  if (phase === 'spiel' && !mischt && K.zeit - letzterTipp > 7) { const p = paarDa(); if (p) { const o = ort(p[Math.floor(K.zeit / 1.4) % 2]); K.hand(o.x, o.y); } }
+}
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; rundeHolen(i); } });
+// ---------- Sorten-Knöpfe ----------
+const NAMEN = { de: ['Kaffee und Tee', 'Süßes', 'Avatare'], en: ['Coffee and tea', 'Sweets', 'Avatars'], el: ['Καφές και τσάι', 'Γλυκά', 'Φιγούρες'] }, KURZ = ['☕', '🍬', '👧'], gruppe = document.createElement('div'); gruppe.style.cssText = 'display:flex;gap:6px';
+for (let i = 0; i < 3; i++) { const b = document.createElement('button'); b.className = 'knopf'; b.style.cssText = 'border:0;cursor:pointer;font-family:inherit'; b.addEventListener('click', () => sorteWaehlen(i)); gruppe.appendChild(b); }
+document.getElementById('titel').after(gruppe);
+function knoepfe() { const w = NAMEN[localStorage.getItem('kekswelt-sprache')] || NAMEN.de; [...gruppe.children].forEach((b, i) => { b.textContent = innerHeight < 480 ? KURZ[i] : w[i]; b.setAttribute('aria-label', w[i]); b.setAttribute('aria-pressed', i === sorte); b.style.background = i === sorte ? '#e0438f' : '#fff'; b.style.color = i === sorte ? '#fff' : '#a02468'; b.style.boxShadow = 'inset 0 0 0 2px #e0438f'; }); }
+function sorteWaehlen(i) { sorte = i; localStorage.setItem('kekswelt-mahjong-sorte', i); K.ende(false); knoepfe(); neu(); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knoepfe, 0)); addEventListener('resize', knoepfe); knoepfe();
+neu();
+K.start({ schritt, malen, tipp, nochmal: () => sorteWaehlen((sorte + 1) % 3) });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

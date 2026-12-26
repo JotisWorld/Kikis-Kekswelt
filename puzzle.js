@@ -72,7 +72,7 @@
   const box = hg.querySelector('.pz-box'), zahl = hg.querySelector('.pz-zahl');
   const weiterKnopf = hg.querySelector('.pz-weiter');
   let weiterZiel = '';
-  weiterKnopf.addEventListener('click', () => { if (!weiterZiel) return; if (window.SpielFenster) { zu(); SpielFenster.oeffnen(weiterZiel); } else location.href = weiterZiel; });
+  weiterKnopf.addEventListener('click', () => { if (!weiterZiel) return; try { const n = weiterZiel.replace(/^(\.\.\/)+|\/$/g, ''), l = JSON.parse(localStorage.getItem('kekswelt-geoeffnet')) || []; if (!l.includes(n)) { l.push(n); localStorage.setItem('kekswelt-geoeffnet', JSON.stringify(l)); } dispatchEvent(new Event('spiel-geoeffnet')); } catch (e) { /* nur eine Merkhilfe */ } if (window.SpielFenster) { zu(); SpielFenster.oeffnen(weiterZiel); } else location.href = weiterZiel; });
   function weiterZeigen() {
     if (!weiterZiel) return;
     const sp = localStorage.getItem('kekswelt-sprache') || 'de';

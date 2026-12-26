@@ -39,18 +39,14 @@
   .bildrahmen:focus-visible { outline: none; }
   /* Gelöstes Überraschungspuzzle: der Rahmen leuchtet golden */
   /* Rahmen mit Überraschungspuzzle: ein goldener Stern blinkt an der Ecke, der Rahmen schimmert kurz */
-  .bildrahmen.raetsel { animation: schimmern 3.4s ease-in-out infinite; border-radius: .5cqw; }
-  .bildrahmen.raetsel::after { content: ""; position: absolute; right: -2.4cqw; top: -2.4cqw; width: 5.4cqw; aspect-ratio: 1; pointer-events: none;
-    clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
-    background: radial-gradient(circle, #fff 0 14%, #ffe14d 32%, #ffb300 70%);
-    animation: sternchen 3.4s ease-in-out infinite; }
-  .bildrahmen.raetsel::before { content: ""; position: absolute; right: -3cqw; top: -3cqw; width: 6.4cqw; aspect-ratio: 1; pointer-events: none; border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 240, 160, .95) 0, rgba(255, 200, 40, .45) 35%, transparent 68%); animation: sternchen 3.4s ease-in-out infinite; }
-  .bildrahmen.raetsel.geloest::after, .bildrahmen.raetsel.geloest::before { display: none; }
-  @keyframes schimmern { 0%, 40%, 100% { box-shadow: 0 0 0 0 rgba(255, 214, 80, 0); } 60%, 75% { box-shadow: 0 0 2.2cqw .8cqw rgba(255, 200, 40, .95), 0 0 0 .25cqw rgba(255, 230, 120, .9); } }
-  @keyframes sternchen { 0%, 35%, 100% { transform: scale(0) rotate(0); opacity: 0; } 55% { transform: scale(1.2) rotate(45deg); opacity: 1; } 80% { transform: scale(.9) rotate(90deg); opacity: 1; } }
-  .bildrahmen.geloest { animation: leuchten 2.4s ease-in-out infinite; border-radius: .5cqw; }
-  @keyframes leuchten { 0%, 100% { box-shadow: 0 0 .6cqw .2cqw rgba(255, 220, 80, .55); } 50% { box-shadow: 0 0 1.6cqw .6cqw rgba(255, 220, 80, .95); } }
+  /* Leicht für kleine Laptops (26.12.2026): vorher liefen 30 Animationen gleichzeitig und das Zimmer hing. Jetzt blinkt immer nur ein Rahmen, reihum (rahmenBlinken im Skript) */
+  .bildrahmen.raetsel { border-radius: .5cqw; }
+  .bildrahmen.raetsel::after { content: ""; position: absolute; right: -2.4cqw; top: -2.4cqw; width: 5.4cqw; aspect-ratio: 1; pointer-events: none; opacity: 0;
+    clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%); background: radial-gradient(circle, #fff 0 14%, #ffe14d 32%, #ffb300 70%); }
+  .bildrahmen.raetsel.blinkt { box-shadow: 0 0 1.5cqw .5cqw rgba(255, 205, 50, .9), 0 0 0 .25cqw rgba(255, 230, 120, .9); }
+  .bildrahmen.raetsel.blinkt::after, .bildrahmen.raetsel.fest::after { opacity: 1; display: block; }
+  .bildrahmen.raetsel.geloest::after { display: none; }
+  .bildrahmen.geloest { box-shadow: 0 0 1.1cqw .4cqw rgba(255, 220, 80, .8); border-radius: .5cqw; }
   /* Aufgehängte Bilder (wo im Zimmerbild keine Rahmen gemalt sind) */
   .bildrahmen.gehaengt { background: linear-gradient(135deg, #fff695, #b45308 19%, #ffcd48 32%, #fff3ad 43%, #c36a13 58%, #ffcf51 70%, #994003);
                          border: .16cqw solid #793009; border-radius: .42cqw; box-shadow: .17cqw .35cqw .34cqw #30120095, inset 0 0 0 .11cqw #ffe27a; }
@@ -81,7 +77,7 @@
   .fensterfunke { position: absolute; width: .9%; aspect-ratio: 1; pointer-events: none; z-index: 3; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
                   background: radial-gradient(circle, #fff 0 30%, #fff6b0 70%); }
   .kiki { position: absolute; aspect-ratio: 234 / 420; transform: translate(-50%, -97%); pointer-events: none; will-change: left, top; }
-  .kiki img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 4px 5px rgba(0, 0, 0, .4)); }
+  .kiki img { width: 100%; height: 100%; display: block;  }
   .kiki.links img { transform: scaleX(-1); }
   .kiki::after { content: ""; position: absolute; left: 50%; bottom: -2%; width: 80%; height: 6%; transform: translateX(-50%);
                  background: rgba(0, 0, 0, .25); border-radius: 50%; z-index: -1; }
@@ -98,6 +94,22 @@
                filter: drop-shadow(0 .3cqw .4cqw rgba(0, 0, 0, .35)); pointer-events: none; }
   .matte:hover svg, .matte:focus-visible svg, .matte.drauf svg { opacity: 1; }
   .matte:focus-visible { outline: none; }
+
+  /* Schubladen in der gemalten Kommode: kleines goldenes Namensschild, antippen: die Schublade geht auf, etwas fliegt heraus und das Spiel startet, ohne Puzzle (Tea, 26.12.2026) */
+  .loch { position: absolute; z-index: 1; background: linear-gradient(180deg, #1c0d04, #4a2a10); border-radius: .3cqw; }
+  .schublade { position: absolute; z-index: 2; border: 0; padding: 0; cursor: pointer; background-repeat: no-repeat; background-size: 100cqw auto; border-radius: .3cqw; transition: transform .35s cubic-bezier(.3, 1.5, .5, 1), box-shadow .35s; }
+  .schublade::after { content: ""; position: absolute; inset: -.9cqw -.2cqw; }
+  .schublade:hover, .schublade:focus-visible { transform: translateY(9%) scale(1.03); box-shadow: 0 .5cqw .7cqw rgba(30, 12, 0, .5); outline: none; }
+  .schublade.auf { transform: translateY(38%) scale(1.09); box-shadow: 0 1cqw 1.3cqw rgba(30, 12, 0, .6); }
+  .schild { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; white-space: nowrap; pointer-events: none; padding: .12em .75em .2em; border-radius: 999px; font: 800 max(10.5px, 1.18cqw)/1.25 "Segoe UI", system-ui, sans-serif; color: #5b2f08;
+            background: linear-gradient(180deg, #fff6c9, #ffd76a 45%, #e9a92c 55%, #ffe08a); box-shadow: 0 0 0 .1cqw #a8691a, 0 .2cqw .35cqw rgba(40, 15, 0, .5), inset 0 .08cqw .1cqw #fff; }
+  .schild.unter { z-index: 2; }
+  .flieger { position: absolute; z-index: 140; width: 4.6cqw; pointer-events: none; animation: herausfliegen 1s ease-out both; }
+  @keyframes herausfliegen { 0% { transform: translate(-50%, 0) scale(.2); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(1) rotate(var(--dreh)); opacity: 1; } }
+  .auswahl { position: absolute; z-index: 141; display: flex; gap: 1.2cqw; transform: translate(-50%, -100%); animation: aufklappen .35s ease-out; }
+  .auswahl button { width: max(84px, 13cqw); padding: .7cqw .5cqw; border: .3cqw solid #c98a3d; border-radius: 1.4cqw; background: #fff4de; cursor: pointer; font: 800 max(11px, 1.3cqw)/1.15 "Segoe UI", system-ui, sans-serif; color: #5b2f08; box-shadow: 0 .5cqw 1.2cqw rgba(40, 15, 0, .45); }
+  .auswahl button img, .auswahl button svg { display: block; width: 62%; margin: 0 auto .4cqw; border-radius: .8cqw; } .auswahl button:hover { background: #ffe9b8; }
+  .auswahl { transform-origin: 50% 100%; } @media (prefers-reduced-motion: reduce) { .flieger { animation-duration: .01s; } }
 
   /* Großes Bild, ohne Schrift */
   .gross-hg { position: fixed; inset: 0; display: none; place-items: center; background: rgba(43, 35, 64, .6); z-index: 300; padding: 16px; }
@@ -142,7 +154,7 @@
   </div>
 </div>
 
-<script src="../puzzle.js?v=4"></script>
+<script src="../puzzle.js?v=5"></script>
 <script>
 // ---------- Die Zimmer ----------
 // boden: wo Kiki laufen darf (o = hintere Bodenkante); kiki: Breite von Kiki hinten und vorne (Prozent)
@@ -188,49 +200,8 @@ const ZIMMER = {
   flieder: {
     name: { de: 'Im Shop', en: 'In the Shop', el: 'Στο μαγαζί' },
     boden: { o: 60, u: 97, l: 2, r: 98 }, kiki: [9, 12.8],
-    moebel: [[0, 57, 20.5, 65], [20, 64, 40, 70.5], [72.5, 62, 100, 69], [1.5, 90, 10, 97.5], [9.5, 91, 21, 99]],
-    // Shop: links zwei kleine Regale (Sitzecke bleibt frei), rechts die großen (Kommode halb sichtbar), Statuen links vorne.
-    sitzt: [{ bild: '../bilder/shop/regal-blumen.webp', x: 25, unten: 69.5, hoehe: 20, z: 70 },
-            { bild: '../bilder/shop/regal-zwerge.webp', x: 35.5, unten: 69.5, hoehe: 20, z: 70 },
-            { bild: '../bilder/shop/regal-buesche.webp', x: 80, unten: 67, hoehe: 34, z: 67 },
-            { bild: '../bilder/shop/regal-pflanzen.webp', x: 93, unten: 67.5, hoehe: 40, z: 68 },
-            { bild: '../bilder/shop/statue-frau.webp', x: 5.5, unten: 95, hoehe: 36, antippen: 'statueFrau', z: 95, gross: '../bilder/shop/statue-frau.webp' },
-            { bild: '../bilder/shop/statue-poseidon.webp', x: 15, unten: 96.5, hoehe: 40, antippen: 'statuePoseidon', z: 97, gross: '../bilder/shop/statue-poseidon.webp' }],
-    // jede Sache im Regal einzeln antippbar (k = Bild in bilder/shop/einzeln/, l/o/b/h = Lage im Zimmer in Prozent)
-    waren: [{ k: 'hortensie', l: 21.96, o: 51.93, b: 2.05, h: 4.01, z: 71 },
-            { k: 'rose', l: 26.12, o: 51.93, b: 1.78, h: 4.01, z: 71 },
-            { k: 'lavendel', l: 22.12, o: 56.3, b: 1.72, h: 3.75, z: 71 },
-            { k: 'hortensie', l: 26.06, o: 56.3, b: 1.9, h: 3.75, z: 71 },
-            { k: 'rose', l: 22.16, o: 60.42, b: 1.61, h: 3.64, z: 71 },
-            { k: 'lavendel', l: 26.18, o: 60.46, b: 1.66, h: 3.6, z: 71 },
-            { k: 'zwerg-giesskanne', l: 32.54, o: 51.93, b: 1.88, h: 4.01, z: 71 },
-            { k: 'zwergin-blumentopf', l: 36.6, o: 51.93, b: 1.84, h: 4.01, z: 71 },
-            { k: 'zwerg-gemuese', l: 32.54, o: 56.3, b: 1.86, h: 3.75, z: 71 },
-            { k: 'zwerg-giesskanne', l: 36.64, o: 56.3, b: 1.76, h: 3.75, z: 71 },
-            { k: 'zwergin-blumentopf', l: 32.64, o: 60.42, b: 1.66, h: 3.64, z: 71 },
-            { k: 'zwerg-gemuese', l: 36.62, o: 60.42, b: 1.8, h: 3.64, z: 71 },
-            { k: 'rosenbusch', l: 76.09, o: 35.96, b: 2.65, h: 5.53, z: 68 },
-            { k: 'wandelroeschen', l: 81.12, o: 35.96, b: 2.9, h: 5.53, z: 68 },
-            { k: 'flieder', l: 76.2, o: 41.97, b: 2.46, h: 5.29, z: 68 },
-            { k: 'rosenbusch', l: 81.28, o: 41.97, b: 2.54, h: 5.29, z: 68 },
-            { k: 'wandelroeschen', l: 76.12, o: 47.79, b: 2.62, h: 4.95, z: 68 },
-            { k: 'flieder', l: 81.39, o: 47.74, b: 2.32, h: 5.0, z: 68 },
-            { k: 'hortensie', l: 76.18, o: 53.23, b: 2.51, h: 4.95, z: 68 },
-            { k: 'lavendel', l: 81.42, o: 53.23, b: 2.27, h: 4.95, z: 68 },
-            { k: 'rosenbusch', l: 76.45, o: 58.66, b: 1.94, h: 4.03, z: 68 },
-            { k: 'flieder', l: 81.61, o: 58.66, b: 1.88, h: 4.03, z: 68 },
-            { k: 'monstera', l: 88.79, o: 30.61, b: 3.0, h: 5.94, z: 69 },
-            { k: 'hortensie-topf', l: 94.26, o: 30.61, b: 2.79, h: 5.94, z: 69 },
-            { k: 'bogenhanf', l: 89.43, o: 37.02, b: 1.72, h: 5.61, z: 69 },
-            { k: 'monstera', l: 94.23, o: 37.02, b: 2.84, h: 5.61, z: 69 },
-            { k: 'hortensie-topf', l: 89.09, o: 43.09, b: 2.44, h: 5.23, z: 69 },
-            { k: 'bogenhanf', l: 94.87, o: 43.09, b: 1.59, h: 5.23, z: 69 },
-            { k: 'monstera', l: 89.01, o: 48.8, b: 2.6, h: 5.14, z: 69 },
-            { k: 'hortensie-topf', l: 94.45, o: 48.8, b: 2.41, h: 5.14, z: 69 },
-            { k: 'bogenhanf', l: 89.56, o: 54.4, b: 1.46, h: 4.76, z: 69 },
-            { k: 'monstera', l: 94.47, o: 54.4, b: 2.39, h: 4.76, z: 69 },
-            { k: 'hortensie-topf', l: 89.41, o: 59.63, b: 1.78, h: 3.82, z: 69 },
-            { k: 'bogenhanf', l: 95.08, o: 59.63, b: 1.17, h: 3.82, z: 69 }],
+    // Regale, Statuen, Pflanzen und Tiere stellt haus/einkaufen.js auf: links Garten, rechts drinnen (Tea, 26.12.2026)
+    moebel: [[0, 50, 37, 64.5], [37, 50, 56, 63.5], [56, 50, 100, 64.5], [0, 65.5, 43, 100], [57, 65.5, 100, 100]],
     rahmen: [[37, 20.8, 46.6, 37.7], [48.1, 20.8, 57.6, 37.7], [59.1, 18.7, 69.7, 29], [71.1, 18.7, 79.5, 29], [81.1, 18.7, 90, 29],
              [58.3, 31.6, 64.3, 42.8], [65.3, 32, 71.3, 42.8], [72.3, 34.8, 78.3, 42.8], [79.3, 34.1, 85.3, 42.8], [86.3, 33.4, 92.3, 42.8]],
   },
@@ -291,8 +262,9 @@ const ZIMMER = {
   },
   regenbogen: {
     name: { de: 'Im Gästehaus', en: 'In the Guest House', el: 'Στον Ξενώνα' },
+    raumbild: 'regenbogen-moebel',   // Teas altes Zimmer mit Himmelbett, Koffer, Tisch und Hocker (26.12.2026): dekoriert wird nur mit Pflanzen und Tieren; zwei gemalte Sterne herausgenommen: ein Stern heißt immer „antippbar“ (Tea, 26.12.2026)
     boden: { o: 70, u: 97, l: 2, r: 98 }, kiki: [10, 12.8],
-    moebel: [[45, 44, 90.5, 66]],
+    moebel: [[45, 44, 90.5, 66], [13, 20, 47.8, 71], [0, 58, 21, 95], [89, 40, 100, 69]],
     rahmen: [[42.1, 17.2, 51.1, 32.9], [52.3, 18.1, 61.3, 31.6], [62.6, 18.1, 71.6, 31.6], [72.9, 18.1, 81.9, 31.6],
              [47.5, 35.5, 53.3, 45.8], [54.5, 35.5, 60.3, 45.8], [61.4, 35.5, 67.2, 45.8], [68.4, 35.5, 74.2, 45.8], [75.4, 35.5, 81.2, 45.8], [82.4, 35.5, 88.2, 45.8]],
   },
@@ -346,7 +318,7 @@ function texteSetzen() {
 document.querySelector('.sprache').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sprache]');
   if (!b) return;
-  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen();
+  sprache = b.dataset.sprache; localStorage.setItem('kekswelt-sprache', sprache); texteSetzen(); kommodeZeigen();
 });
 
 // ---------- Aufbau ----------
@@ -794,37 +766,83 @@ Z.rahmen.forEach((r, i) => {
 });
 
 // Jedes Familienbild an der Wand hat ein Puzzle, und bei jedem Antippen kommt ein anderes Bild (Tea, 25.12.2026)
+// In diesen Häusern sind nur die Bilder antippbar, hinter denen ein eigenes Spiel steckt (Tea, 26.12.2026): Nummern der Rahmen, in der Reihenfolge der Spiele
+const NUR_SPIELE = { regenbogen: [0, 1, 2] };
 const ueberraschung = new Map(); // Rahmen-Nummer -> Bildname
 {
-  const nummern = mischen(Z.rahmen.map((_, i) => i));
+  const nummern = NUR_SPIELE[hausId] ? [...NUR_SPIELE[hausId]] : mischen(Z.rahmen.map((_, i) => i));
   const bilder = mischen(PUZZLEBILDER[hausId]);
   nummern.forEach((n, k) => ueberraschung.set(n, Z.rahmen[n][4] || bilder[k % bilder.length]));
   // Rahmen ohne Puzzle reagieren nicht (sie werden nie unscharf vergrößert)
   document.querySelectorAll('.bildrahmen').forEach((b, i) => {
-    if (!ueberraschung.has(i)) { b.style.pointerEvents = 'none'; b.tabIndex = -1; }
-    else { b.classList.add('raetsel'); b.style.animationDelay = (i % 3) * 1.1 + 's'; }   // man sieht, welches Bild ein Puzzle ist
+    if (!ueberraschung.has(i)) { b.style.pointerEvents = 'none'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+    else { b.classList.add('raetsel'); if (NUR_SPIELE[hausId]) b.classList.add('fest'); }   // man sieht, welches Bild ein Puzzle ist
   });
 }
 // Hinter den Puzzle-Rahmen wartet ein Spiel: nach dem gelösten Puzzle startet es mit dem rosa Knopf
+// Die großen Bilder in den kleinen Rahmen werden einmal passend verkleinert, sonst rechnet der Laptop sie bei jedem Blinken neu klein
+document.querySelectorAll('.bildrahmen img').forEach((b) => { const klein = () => { if (b.dataset.klein || b.naturalWidth < 420) return; b.dataset.klein = 1; const c = document.createElement('canvas'), f = Math.max(320 / b.naturalWidth, 320 / b.naturalHeight); c.width = Math.round(b.naturalWidth * f); c.height = Math.round(b.naturalHeight * f); const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(b, 0, 0, c.width, c.height); b.src = c.toDataURL('image/webp', .9); }; if (b.complete && b.naturalWidth) klein(); else b.addEventListener('load', klein, { once: true }); });
+{ let n = -1; const rahmenBlinken = () => { document.querySelectorAll('.bildrahmen.blinkt').forEach((b) => b.classList.remove('blinkt')); const l = [...document.querySelectorAll('.bildrahmen.raetsel:not(.geloest)')]; if (document.hidden || !l.length) return; n = (n + 1 + Math.floor(Math.random() * Math.max(1, l.length - 1))) % l.length; l[n].classList.add('blinkt'); }; setInterval(rahmenBlinken, 1500); }
 const SPIELE = '../spiele/';
 const HAUS_SPIELE = {
-  schoko: ['../ballon-zwille/', SPIELE + 'solitaer/', SPIELE + 'figuren-quiz/', SPIELE + 'puzzle/'],
+  schoko: ['../ballon-zwille/', SPIELE + 'figuren-quiz/', SPIELE + 'puzzle/'],
   villa: ['../salzstangen-mikado/', '../tortenturm/', SPIELE + 'solitaer-savas/'],
-  keks: ['../savas-zitronen/', '../savas-kastanienkanone/'],
+  keks: ['../savas-zitronen/', '../savas-kastanienkanone/', '../savas-popcorn/', '../savas-maisfeld/'],
   erdbeer: ['../boxen/', '../basketball/', '../wasserbomben/'],
-  lolli: ['../jotis-dart/', '../jotis-saeckchenspiel/'],
-  cafe: ['../lebkuchen-domino/'],
+  lolli: ['../jotis-dart/', '../jotis-saeckchenspiel/', SPIELE + 'solitaer/'],
+  cafe: ['../lebkuchen-domino/', '../cafe-saefte/', '../cafe-kaffee/'],
+  regenbogen: ['../mahjong-kaffee-suesses-avatare/', '../mahjong-mit-keksen/', '../bienenstock/'],
 };
 const rahmenSpiel = new Map();
-{
-  const spiele = mischen([...(HAUS_SPIELE[hausId] || [])]);
-  [...ueberraschung.keys()].forEach((n, k) => { if (spiele.length) rahmenSpiel.set(n, spiele[k % spiele.length]); });
+{   // jeder Rahmen behält sein Spiel, damit man weiß, wo was steckt (Tea, 26.12.2026); neue Spiele bekommen einen freien Rahmen
+  const spiele = [...(HAUS_SPIELE[hausId] || [])], fach = 'kekswelt-rahmen-' + hausId, nummern = [...ueberraschung.keys()]; let alt = {}; try { alt = JSON.parse(localStorage.getItem(fach)) || {}; } catch (e) { /* dann neu verteilen */ }
+  if (NUR_SPIELE[hausId]) spiele.forEach((q, k) => { if (NUR_SPIELE[hausId][k] !== undefined) rahmenSpiel.set(NUR_SPIELE[hausId][k], q); });
+  nummern.forEach((n) => { if (!rahmenSpiel.has(n) && spiele.includes(alt[n]) && ![...rahmenSpiel.values()].includes(alt[n])) rahmenSpiel.set(n, alt[n]); });
+  mischen(spiele.filter((q) => ![...rahmenSpiel.values()].includes(q))).forEach((q) => { const n = mischen(nummern.filter((m) => !rahmenSpiel.has(m)))[0]; if (n !== undefined) rahmenSpiel.set(n, q); });
+  nummern.filter((n) => !rahmenSpiel.has(n)).forEach((n, k) => { if (spiele.length) rahmenSpiel.set(n, spiele.includes(alt[n]) ? alt[n] : spiele[k % spiele.length]); });
+  localStorage.setItem(fach, JSON.stringify(Object.fromEntries(rahmenSpiel)));
 }
+const SPIELNAMEN = {
+  'ballon-zwille': ['Ballons mit der Zwille', 'Balloon Slingshot', 'Μπαλόνια με τη σφεντόνα'], 'spiele/solitaer': ['Solitär', 'Solitaire', 'Πασιέντζα'], 'spiele/figuren-quiz': ['Welche Figur bist du?', 'Which character are you?', 'Ποια φιγούρα είσαι;'], 'spiele/puzzle': ['Puzzle', 'Puzzle', 'Παζλ'],
+  'salzstangen-mikado': ['Salzstangen-Mikado', 'Pretzel Stick Mikado', 'Μικάντο με κριτσίνια'], tortenturm: ['Tortenturm', 'Cake Tower', 'Πύργος από τούρτα'], 'spiele/solitaer-savas': ['Solitär mit Savas und Alfi', 'Solitaire with Savas and Alfi', 'Πασιέντζα με τον Σάββα και τον Άλφι'],
+  'savas-zitronen': ['Savas Zitronen', 'Savas Lemons', 'Τα λεμόνια του Σάββα'], 'savas-kastanienkanone': ['Savas Kastanienkanone', 'Savas Chestnut Cannon', 'Το κανόνι με τα κάστανα'], boxen: ['Micks Boxstudio', 'Mick’s Boxing Gym', 'Το γυμναστήριο του Μικ'], basketball: ['Micks Basketball', 'Mick’s Basketball', 'Το μπάσκετ του Μικ'], wasserbomben: ['Micks Wasserbomben', 'Mick’s Water Balloons', 'Οι νερόμπομπες του Μικ'],
+  'savas-popcorn': ['Savas Popcorn', 'Savas Popcorn', 'Το ποπ κορν του Σάββα'], 'savas-maisfeld': ['Savas Maisfeld', 'Savas Cornfield', 'Το χωράφι του Σάββα'],
+  'jotis-dart': ['Jotis Dart', 'Joti’s Darts', 'Τα βελάκια του Τζότι'], 'jotis-saeckchenspiel': ['Jotis Säckchenspiel', 'Joti’s Bean Bag Toss', 'Τα σακουλάκια του Τζότι'], 'lebkuchen-domino': ['Lebkuchen-Domino', 'Gingerbread Dominoes', 'Ντόμινο από μελόψωμο'], 'cafe-saefte': ['Säfte im Café Krümelchen', 'Juices at the Crumbs Café', 'Χυμοί στο Καφέ Ψιχουλάκι'], 'cafe-kaffee': ['Frappé im Café Krümelchen', 'Frappé at the Crumbs Café', 'Φραπέ στο Καφέ Ψιχουλάκι'],
+  'mahjong-kaffee-suesses-avatare': ['Teas Mahjong', 'Tea’s Mahjong', 'Το ματζόνγκ της Τέα'], 'mahjong-mit-keksen': ['Mahjong mit Keksen', 'Cookie Mahjong', 'Ματζόνγκ με μπισκότα'], bienenstock: ['Bienenstock', 'Beehive', 'Η κυψέλη'], 'bienen-tautropfen': ['Tautropfen', 'Dewdrops', 'Δροσοσταλίδες'], 'bienen-blumenlabyrinth': ['Blumenlabyrinth', 'Flower maze', 'Λαβύρινθος λουλουδιών'], 'bienen-nachtwache': ['Nachtwache', 'Night watch', 'Νυχτερινή βάρδια'],
+};
+const ordnerVon = (adresse) => adresse.replace(/^(\.\.\/)+|\/$/g, ''), schonOffen = (adresse) => { try { return (JSON.parse(localStorage.getItem('kekswelt-geoeffnet')) || []).includes(ordnerVon(adresse)); } catch (e) { return false; } };
+// Wo die gemalten Schubladen sind (links, oben, rechts, unten in Prozent). Mick hat keine Kommode: dort hängt das Schild unter dem Bilderrahmen.
+const SCHUBLADEN = {
+  schoko: [[65.8, 49.2, 78.1, 54.6], [65.8, 54.9, 78.1, 59.8], [53.1, 49.2, 65.5, 54.6], [53.1, 54.9, 65.5, 59.8]], villa: [[65.5, 48, 77.5, 52.9], [78.3, 48, 90.2, 52.9], [65.5, 53.3, 77.5, 58], [78.3, 53.3, 90.2, 58]],
+  keks: [[61.6, 49.1, 74.3, 53.9], [75, 49.1, 87.4, 53.9], [61.6, 54.4, 74.3, 59.7], [75, 54.4, 87.4, 59.7]], regenbogen: [[61.6, 49.4, 74.3, 54.4], [75.1, 49.4, 87.4, 54.4], [61.6, 54.9, 74.3, 60], [75.1, 54.9, 87.4, 60]],
+  cafe: [[82.3, 34.7, 88.7, 42.3], [89, 35.7, 96, 43.6], [76.2, 33.4, 82, 40]], lolli: [[35.6, 45.2, 41.6, 49], [42.2, 45.2, 49.4, 49], [38.2, 49.6, 46.6, 53.2]], flieder: [[58, 46.5, 69.8, 51], [70, 46.5, 80, 51]] };
+const GRUPPEN = [   // mehrere Spiele in einer Schublade
+  { name: ['Mahjong', 'Mahjong', 'Ματζόνγκ'], spiele: ['../mahjong-kaffee-suesses-avatare/', '../mahjong-mit-keksen/'], frage: true }, { name: ['Bienenstock', 'Beehive', 'Κυψέλη'], spiele: ['../bienenstock/'], auch: ['../bienen-tautropfen/', '../bienen-blumenlabyrinth/', '../bienen-nachtwache/', '../bienen-honigrennbahn/', '../bienen-insektenfreundschaften/'], biene: true } ];
+const KURZ = { 'salzstangen-mikado': ['Mikado', 'Mikado', 'Μικάντο'], 'lebkuchen-domino': ['Domino', 'Dominoes', 'Ντόμινο'], 'cafe-saefte': ['Säfte', 'Juices', 'Χυμοί'], 'cafe-kaffee': ['Frappé', 'Frappé', 'Φραπέ'], 'spiele/solitaer-savas': ['Solitär', 'Solitaire', 'Πασιέντζα'], 'ballon-zwille': ['Ballons', 'Balloons', 'Μπαλόνια'], 'spiele/figuren-quiz': ['Figuren-Quiz', 'Character Quiz', 'Κουίζ'], 'savas-kastanienkanone': ['Kastanienkanone', 'Chestnut Cannon', 'Κανόνι'], 'jotis-dart': ['Dart', 'Darts', 'Βελάκια'], 'jotis-saeckchenspiel': ['Säckchen', 'Bean Bags', 'Σακουλάκια'], boxen: ['Boxen', 'Boxing', 'Μποξ'], basketball: ['Basketball', 'Basketball', 'Μπάσκετ'], wasserbomben: ['Wasserbomben', 'Water Balloons', 'Νερόμπομπες'] };
+const BIENE = '<svg viewBox="0 0 60 48"><g stroke="#7a4a12" stroke-width="2"><ellipse cx="24" cy="12" rx="8" ry="12" fill="#e4f6ff" transform="rotate(-20 24 12)"/><ellipse cx="34" cy="11" rx="8" ry="12" fill="#e4f6ff" transform="rotate(12 34 11)"/><ellipse cx="25" cy="29" rx="19" ry="14" fill="#ffc62e"/><circle cx="45" cy="26" r="11" fill="#ffdf6b"/></g><path d="M17 17v24M26 15v28" stroke="#4a2d17" stroke-width="5"/><circle cx="43" cy="24" r="2" fill="#2b1a0d"/><circle cx="50" cy="24" r="2" fill="#2b1a0d"/><path d="M43 29q3.5 3 7 0" stroke="#2b1a0d" stroke-width="1.7" fill="none"/></svg>';
+const KEKS = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#e2a85f" stroke="#b5762f" stroke-width="3"/><g fill="#5b3420"><circle cx="16" cy="16" r="3.6"/><circle cx="31" cy="14" r="3.6"/><circle cx="34" cy="28" r="3.6"/><circle cx="20" cy="27" r="3.6"/><circle cx="26" cy="37" r="3.6"/></g></svg>';
+function kommodeZeigen() {
+  const nr = { de: 0, en: 1, el: 2 }[sprache] || 0, zimmerEl = document.getElementById('zimmer'); zimmerEl.querySelectorAll('.loch, .schublade, .schild, .flieger, .auswahl').forEach((e) => e.remove());
+  const eintraege = []; (HAUS_SPIELE[hausId] || []).forEach((adresse) => { const gr = GRUPPEN.find((q) => q.spiele.includes(adresse)); if (gr) { if (!eintraege.some((q) => q.gr === gr) && [...gr.spiele, ...(gr.auch || [])].some(schonOffen)) eintraege.push({ gr, name: gr.name[nr], voll: gr.name[nr], ziel: gr.spiele[0] }); } else if (schonOffen(adresse)) { const o = ordnerVon(adresse), voll = (SPIELNAMEN[o] || [o, o, o])[nr]; eintraege.push({ name: KURZ[o] ? KURZ[o][nr] : voll, voll, ziel: adresse }); } });
+  const plaetze = SCHUBLADEN[hausId]; eintraege.forEach((q, k) => {
+    if (!plaetze || !plaetze[k]) { const n = [...rahmenSpiel].find((e) => e[1] === q.ziel); if (!n) return; const [l, , re, u] = Z.rahmen[n[0]], b = document.createElement('button'); b.className = 'schild unter'; b.style.cssText = `left:${(l + re) / 2}%;top:${k % 2 ? Z.rahmen[n[0]][1] - .6 : u + 1.4}%;border:0;pointer-events:auto;cursor:pointer`; b.textContent = q.name; b.setAttribute('aria-label', q.voll); b.addEventListener('click', (e) => { e.stopPropagation(); oeffnen(b, q, (l + re) / 2, u); }); zimmerEl.appendChild(b); return; }
+    const [l, o, re, u] = plaetze[k], lage = `left:${l}%;top:${o}%;width:${re - l}%;height:${u - o}%`, loch = document.createElement('div'); loch.className = 'loch'; loch.style.cssText = lage; const b = document.createElement('button'); b.className = 'schublade'; b.style.cssText = `${lage};background-image:url(${document.getElementById('raum').src});background-position:-${l}cqw -${(o * .563125).toFixed(3)}cqw`; b.setAttribute('aria-label', q.voll);
+    const t = document.createElement('span'); t.className = 'schild'; t.textContent = q.name; b.appendChild(t); b.addEventListener('click', (e) => { e.stopPropagation(); oeffnen(b, q, (l + re) / 2, o); }); zimmerEl.append(loch, b); });
+  function los(adresse) { if (window.SpielFenster) SpielFenster.oeffnen(adresse); else location.href = adresse; }
+  function oeffnen(b, q, x, y) {
+    if (b.classList.contains('auf')) return; zimmerEl.querySelectorAll('.auf').forEach((e) => e.classList.remove('auf')); zimmerEl.querySelectorAll('.auswahl, .flieger').forEach((e) => e.remove()); b.classList.add('auf');
+    if (q.gr && q.gr.frage) { const d = document.createElement('div'); d.className = 'auswahl'; d.style.cssText = `left:${Math.min(x, 80)}%;top:${y - 1}%`; q.gr.spiele.forEach((adresse, k) => { const c = document.createElement('button'); c.innerHTML = k ? KEKS : '<img src="../bilder/mahjong/kiki-mint.webp" alt="">'; c.append(SPIELNAMEN[ordnerVon(adresse)][nr]); c.addEventListener('click', (e) => { e.stopPropagation(); los(adresse); }); d.appendChild(c); }); zimmerEl.appendChild(d); return; }
+    [[-7, -9, -14], [1, -13, 6], [8, -8, 16]].forEach(([dx, dy, dreh], k) => { const f = document.createElement('div'); f.className = 'flieger'; f.innerHTML = q.gr && q.gr.biene ? BIENE : KEKS; f.style.cssText = `left:${x}%;top:${y}%;--dx:${dx}cqw;--dy:${dy}cqw;--dreh:${dreh}deg;animation-delay:${k * .09}s`; zimmerEl.appendChild(f); });
+    setTimeout(() => { los(q.ziel); setTimeout(kommodeZeigen, 600); }, 850);
+  }
+}
+document.getElementById('zimmer').addEventListener('click', () => { document.querySelectorAll('.auswahl').forEach((e) => e.remove()); document.querySelectorAll('.schublade.auf').forEach((e) => e.classList.remove('auf')); });
+kommodeZeigen(); addEventListener('spiel-geoeffnet', kommodeZeigen); addEventListener('pageshow', kommodeZeigen);
 const geloest = new Set();
 function rahmenGetippt(i) {
   if (!ueberraschung.has(i)) return;
   const knopf = document.querySelectorAll('.bildrahmen')[i];
-  KeksPuzzle.start(KeksPuzzle.bild(), () => { geloest.add(i); knopf.classList.add('geloest'); }, geloest.has(i), rahmenSpiel.get(i) || '');
+  KeksPuzzle.start(KeksPuzzle.bild(), () => { geloest.add(i); knopf.classList.add('geloest'); }, geloest.has(i) || schonOffen(rahmenSpiel.get(i) || ''), rahmenSpiel.get(i) || '');
 }
 
 // ---------- Möbel: Kiki läuft außen herum ----------
@@ -979,6 +997,7 @@ texteSetzen();
 setTimeout(() => gehen(freierPunkt(50, 84)), 300);
 </script>
 <script src="../spielfenster.js"></script>
+<script src="einkaufen.js?v=2"></script>
 <script src="../kiki-schritte.js?v=3"></script>
 </body>
 </html>

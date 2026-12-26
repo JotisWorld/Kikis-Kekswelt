@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tautropfen · Kikis Kekswelt</title>
+<!--
+  Tautropfen (Teas Idee, 26.12.2026): früh am Morgen, die Sonne geht auf. In der LINKEN Bildhälfte sammelt eine Biene Tautropfen auf ihrem Blatt.
+  In der MITTE steht das Glas, dort kommt das Wasser hinein. In der RECHTEN Hälfte gießen die anderen Bienen damit die durstigen Blumen, bis alle blühen.
+  Tropfen antippen: Biene holt ihn. Mit vollem Blatt fliegt sie von allein zum Glas. Es gibt genau so viele Tropfen, wie die Blumen brauchen. Durstige Blume antippen: eine Gießbiene kommt (sie fangen auch von allein an).
+    1 ruhiger Morgen, 2 mit Wind, 3 Tropfen fallen von den Zweigen. Wenn die Wiese blüht, entscheidet der Spieler: nochmal oder nächste Wiese.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=5"></script>
+<script src="../bienenstock/bienen.js?v=7"></script>
+<script>
+const K = SpielKern({ haus: 'regenbogen', bild: '../bilder/lolli-garten/lolli-1.webp', hinten: '../bilder/bienen/welt.webp',
+  titel: { de: 'Tautropfen', en: 'Dewdrops', el: 'Δροσοσταλίδες' },
+  spiel: { de: 'Tautropfen: Sammle Tropfen auf dem Blatt und bringe sie zum Bienenstock, ohne etwas zu verschütten.', en: 'Dewdrops: collect drops on the leaf and carry them to the beehive without spilling.', el: 'Δροσοσταλίδες: μάζεψε σταγόνες στο φύλλο και πήγαινέ τες στην κυψέλη χωρίς να χυθούν.' } });
+const { g, W, H } = K, B = Bienen(K), ZUF = (a, b) => a + Math.random() * (b - a), grenze = (v, a, b) => Math.max(a, Math.min(b, v));
+const BLUMEN = [7, 8, 9], VOLL = 4, STOCK = { x: 1385, y: 330 }, GLAS = { x: 800, y: 715 };
+let runde, phase, pz, geholt, biene, ziel, sanft, last, kippt, kippZeit, pause, blaetter, fallend, bluemchen, wind, windZeit, tag, letzterTipp, gab, gelegt, wellen, zweige, durst, giesser, wasser, frage, falter;
+let fertigZeit = 0;
+function rundeHolen(i) {
+  runde = i; phase = 'spiel'; pz = 0; geholt = 0; fertigZeit = 0; biene = { x: 640, y: 330, vx: 0, vy: 0, blick: -1 }; ziel = null; sanft = false; last = 0; kippt = 0; kippZeit = 0; pause = 0; fallend = []; bluemchen = []; wind = 0; windZeit = 3; letzterTipp = K.zeit; gelegt = 0; wellen = 0;
+  const orte = [[130, 560, 1], [285, 690, -1], [400, 520, 1], [560, 690, 1], [640, 540, -1], [240, 440, 1], [150, 800, 1]];
+  wasser = 0; frage = 0; falter = []; const beet = [[975, 640], [1100, 640], [1225, 640], [1350, 640], [1475, 640], [1040, 805], [1290, 805], [1165, 805], [1415, 805]].slice(0, BLUMEN[i]);
+  durst = beet.map(([x, y], k) => ({ x, y, f: (k + i) % 4, nass: 0, kommt: 0, hoch: 0, ph: ZUF(0, 6) })); giesser = [0, 1, 2].map((k) => ({ k, x: 1010 + k * 120, y: 330 + (k % 2) * 40, modus: 'wartet', t: ZUF(.5, 1.5), b: null, blick: -1 }));
+  blaetter = i === 2 ? [] : orte.map(([x, y, d]) => ({ x, y, d, voll: 1, reift: 0, wippt: 0, ph: ZUF(0, 6) }));
+  zweige = i === 2 ? [90, 215, 340, 465, 590, 700].map((x, k) => ({ x, y: 232 + (k % 2) * 26, r: 0, warte: .5 + k * .5 })) : [];
+}
+function neu() { gab = false; tag = 0; rundeHolen(0); }
+const AMGLAS = { x: GLAS.x - 84, y: GLAS.y - 232 }, amGlas = () => Math.hypot(biene.x - AMGLAS.x, biene.y - AMGLAS.y) < 26;   // genau über dem Glas: Blatt kippen und einfüllen (Tea, 26.12.2026)
+// ---------- Führen: Finger/Maus zieht die Biene, antippen geht auch ----------
+const leinwand = document.getElementById('leinwand'); let gedrueckt = false;
+const ort = (e) => { const r = leinwand.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+let unten = null; leinwand.addEventListener('pointerdown', (e) => { unten = ort(e); });   // antippen: Biene fliegt hin. Gedrückt halten und ziehen: Biene folgt. Sonst klebt sie nie an der Maus (Tea, 26.12.2026)
+leinwand.addEventListener('pointermove', (e) => { if (phase !== 'spiel' || !gedrueckt || !unten) return; const [x, y] = ort(e); if (Math.hypot(x - unten[0], y - unten[1]) < 45 && sanft) return; sanft = false; ziel = x > 700 ? { ...AMGLAS } : { x: grenze(x, 60, 740), y: grenze(y - 100, 130, 720) }; letzterTipp = K.zeit; });
+['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => { gedrueckt = false; }));
+function hinfliegen(x, y) {
+  letzterTipp = K.zeit; sanft = true; const b = blaetter.map((q) => ({ q, d: Math.hypot(q.x - x, q.y - 25 - y) - (q.voll ? 40 : 0) })).filter((m) => m.d < 95).sort((a, c) => a.d - c.d)[0];
+  const d = durst.filter((q) => q.nass < 2).map((q) => ({ q, d: Math.hypot(q.x - x, q.y - 20 - y) })).filter((m) => m.d < 95).sort((a, c) => a.d - c.d)[0]; if (d) { d.q.wunsch = 1; B.plopp(1.2); if (!wasser) { d.q.zeigt = 1.8; } return; }
+  if (x > 690) { if (last) ziel = { ...AMGLAS }; }
+  else if (b) { ziel = { x: b.q.x, y: b.q.y - 112 }; if (last >= VOLL) ziel = { ...AMGLAS }; }
+  else ziel = { x: grenze(x, 60, 740), y: runde === 2 ? grenze(y - 60, 420, 640) : grenze(y - 60, 130, 700) };
+}
+const fehlt = () => durst.reduce((n, q) => n + 2 - q.nass - q.kommt, 0) - wasser;   // so viele Tropfen brauchen die Blumen noch; genau so viele gibt es, danach glitzert keiner mehr (Tea, 26.12.2026)
+function hinweis() {
+  if (last >= VOLL || last && last >= fehlt()) return [GLAS.x, GLAS.y];
+  if (runde === 2) { const z = [...zweige].sort((a, b) => b.r - a.r)[0]; return [z.x, 560]; }
+  const b = blaetter.filter((q) => q.voll).sort((a, c) => Math.hypot(a.x - biene.x, a.y - biene.y) - Math.hypot(c.x - biene.x, c.y - biene.y))[0]; return b ? [b.x, b.y - 20] : null;
+}
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); return; } if (phase !== 'spiel') return;
+  if (frage) { const w = taste ? 'rechts' : B.wahlTipp(x, y); if (w === 'links') { rundeHolen(runde); } else if (w === 'rechts') { frage = 0; phase = 'pause'; pz = 0; B.gut(3); } return; }
+  if (taste) { const z = hinweis(); if (z) hinfliegen(...z); } else { gedrueckt = true; hinfliegen(x, y); } B.summ(.2);
+}
+// ---------- Ablauf ----------
+function aufsBlatt(x, y) { last++; pause = .5; wellen = 1; B.plopp(1 + last * .15); B.funkeln(x, y, 7, '#bfeaff'); if (last === VOLL) B.gut(2); }
+function verschuettet() { last--; pause = 1.1; kippZeit = 0; fallend.push({ x: biene.x + Math.sin(kippt) * 70, y: biene.y + 96, vx: biene.vx * .4, vy: 40, weg: 1 }); K.klang(700, .22, 'sine', .1, 260); }
+const DRIN = .3;
+function giessen(dt) {   // die anderen Bienen: Wasser aus dem Glas holen, zur durstigen Blume fliegen, gießen
+  durst.forEach((q) => { q.zeigt = Math.max(0, (q.zeigt || 0) - dt); q.hoch += (q.nass / 2 - q.hoch) * Math.min(1, dt * 2.6); if (q.nass >= 2 && q.hoch > .98) q.hoch = 1; });
+  giesser.forEach((h) => {
+    const hin = (x, y, v) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (Math.abs(dx) > 12) h.blick = Math.sign(dx); if (d < 6) return true; const w = Math.min(d, v * dt); h.x += dx / d * w; h.y += dy / d * w; return d - w < 6; }; h.t -= dt;
+    if (h.modus === 'wartet') { hin(1010 + h.k * 120, 330 + (h.k % 2) * 40, 260); if (h.t > 0 || wasser <= 0) return; const l = durst.filter((q) => q.nass + q.kommt < 2).sort((a, b) => (b.wunsch || 0) - (a.wunsch || 0) || b.nass + b.kommt - a.nass - a.kommt); if (!l.length) return; h.b = l[0]; h.b.kommt++; h.b.wunsch = 0; wasser--; h.modus = 'holt'; B.summ(.15); }
+    else if (h.modus === 'holt') { if (hin(GLAS.x + 64, GLAS.y - 150, 430)) { h.modus = 'trinkt'; h.t = .45; B.funkeln(GLAS.x + 20, GLAS.y - 80, 5, '#8fd8ff'); B.plopp(.9); } }
+    else if (h.modus === 'trinkt') { if (h.t <= 0) h.modus = 'bringt'; }
+    else if (h.modus === 'bringt') { if (hin(h.b.x - 74, h.b.y - 165, 400)) { h.modus = 'giesst'; h.t = 1.1; h.blick = 1; K.rauschen(.8, 2600, .1); } }
+    else if (h.modus === 'giesst') { h.blick = 1; if (Math.random() < dt * 30) B.teilchen.push({ x: h.x + 78 + Math.random() * 26, y: h.y + 62, vx: 20, vy: 60, r: 5, f: '#6cc6f5', t: .42 }); if (h.t <= 0) { const q = h.b; q.nass++; q.kommt--; h.b = null; h.modus = 'wartet'; h.t = ZUF(.2, .8); if (q.nass >= 2) { B.gut(3); B.herzen(q.x, q.y - 40, 4); K.raus(q.x, q.y - 40, 'keks'); } else B.gut(1); } }
+  });
+}
+function schritt(dt) {
+  pz += dt; B.teilchenSchritt(dt); wellen = Math.max(0, wellen - dt); pause = Math.max(0, pause - dt); const fort = (runde + durst.reduce((a, q) => a + q.hoch, 0) / durst.length) / 3; tag += (Math.min(1, phase === 'spiel' ? fort : fort + .1) - tag) * Math.min(1, dt * .8);
+  // Wind in Spiel 2: erst sieht man ihn, dann schiebt er
+  if (runde === 1 && phase === 'spiel') { windZeit -= dt; if (windZeit <= 0) { if (wind) { wind = 0; windZeit = ZUF(3, 4.5); } else { wind = Math.random() < .5 ? 1 : -1; windZeit = 2; K.rauschen(1.6, 420, .25); } } } else wind = 0;
+  const stark = wind ? wind * Math.min(1, (2 - windZeit) * 1.6, windZeit * 2) : 0;
+  let zx = 0, zy = 0; if (ziel && phase === 'spiel') { const dx = ziel.x - biene.x, dy = ziel.y - biene.y, d = Math.hypot(dx, dy) || 1, v = Math.min(sanft ? (last ? 430 : 800) : 720, d * 4); zx = dx / d * v; zy = dy / d * v; if (Math.abs(dx) > 30) biene.blick = Math.sign(dx); }
+  const ax = (zx - biene.vx) * Math.min(1, dt * 5); biene.vx += ax; biene.vy += (zy - biene.vy) * Math.min(1, dt * 5); biene.x = grenze(biene.x + (biene.vx + stark * 70) * dt, 60, 760); biene.y = grenze(biene.y + biene.vy * dt, 130, 720);
+  if (phase === 'spiel' && !frage && last && !gedrueckt && !pause && (last >= VOLL || last >= fehlt()) && !amGlas() && (!ziel || ziel.x !== AMGLAS.x)) { ziel = { ...AMGLAS }; sanft = true; letzterTipp = K.zeit; }   // bringt das Wasser von allein weg (Tea, 26.12.2026)
+  const giesst = phase === 'spiel' && amGlas() && (last || pause > .1); if (giesst) biene.blick = 1;
+  const soll = giesst ? .55 : grenze(biene.vx / 720 * .72 + stark * .2, -.8, .8); kippt += (soll - kippt) * Math.min(1, dt * 6);
+  if (phase === 'spiel') {
+    if (last && !amGlas() && Math.abs(kippt) > .46) { kippZeit += dt; if (kippZeit > DRIN && !pause) verschuettet(); } else kippZeit = Math.max(0, kippZeit - dt * 2);
+    if (last < VOLL && !pause) { const b = blaetter.find((q) => q.voll && Math.abs(q.x - biene.x) < 95 && Math.abs(q.y - 30 - (biene.y + 70)) < 85); if (b) { b.voll = 0; b.reift = 2.5; b.wippt = 1; aufsBlatt(b.x, b.y - 30); pause = .25; } }
+    if (last && amGlas()) { gelegt -= dt; if (gelegt <= 0) { last--; geholt++; wasser++; gelegt = .38; pause = .6; fallend.push({ x: biene.x + 80, y: biene.y + 128, vx: 6, vy: 60, glas: 1 }); K.klang(520 + geholt * 45, .16, 'triangle', .12); if (geholt % 2 === 0) K.raus(GLAS.x, GLAS.y - 40, 'keks'); } } else gelegt = .35;
+  }
+  blaetter.forEach((b) => { b.wippt = Math.max(0, b.wippt - dt * 1.4); if (!b.voll && (b.reift -= dt) <= 0 && blaetter.filter((q) => q.voll).length + last < fehlt()) { b.voll = 1; b.reift = 0; } });
+  if (phase === 'spiel') zweige.forEach((z) => { if (last + fallend.filter((q) => q.fang).length + zweige.filter((q) => q.r > 0 && q !== z).length >= fehlt()) { z.r = Math.max(0, z.r - dt); return; } if (z.warte > 0) { z.warte -= dt; return; } z.r += dt * .7; if (z.r >= 1) { fallend.push({ x: z.x, y: z.y + 24, vx: 0, vy: 30, fang: 1 }); z.r = 0; z.warte = ZUF(1.2, 3.6); K.klang(1100, .07, 'sine', .05, 800); } });
+  for (let i = fallend.length - 1; i >= 0; i--) { const q = fallend[i], alt = q.y; q.vy = Math.min(q.vy + 420 * dt, q.fang ? 300 : 700); q.x += q.vx * dt; q.y += q.vy * dt;
+    if (q.fang && phase === 'spiel' && last < VOLL && Math.abs(q.x - biene.x) < 92 && alt <= biene.y + 92 && q.y >= biene.y + 58) { fallend.splice(i, 1); aufsBlatt(q.x, q.y); continue; }
+    if (q.glas && q.y > GLAS.y + 40) { fallend.splice(i, 1); B.funkeln(GLAS.x, GLAS.y - 40, 6, '#8fd8ff'); B.plopp(.8); continue; }
+    if (!q.glas && q.y > (q.boden || (q.boden = ZUF(720, 850)))) { fallend.splice(i, 1); if (bluemchen.length < 26) bluemchen.push({ x: q.x, y: q.boden, t: 0, f: Math.floor(Math.random() * 4) }); K.klang(300, .1, 'sine', .08, 600); } }
+  bluemchen.forEach((b) => { b.t = Math.min(1, b.t + dt * 1.3); });
+  giessen(dt); if (frage) frage = Math.min(1, frage + dt * 3);
+  if (phase === 'spiel' && !frage && durst.every((q) => q.hoch >= .98)) { if (!fertigZeit) { fertigZeit = .001; K.fanfare(); K.konfetti(400, 250, 80, 1.4); K.konfetti(1200, 250, 80, 1.4); falter = Array.from({ length: 6 }, (_, k) => ({ ph: k * 1.05, f: k % 4 })); } else if ((fertigZeit += dt) > 1.8) { frage = .001; fertigZeit = 0; } }
+  if (phase === 'pause' && pz > .9) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; pz = 0; } }
+  if (phase === 'fest') { if (pz > .6 && !gab) { gab = true; bienenGeschafft('bienen-tautropfen'); B.belohnen(800, 330); } if (pz > 3.4 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+// ---------- Malen ----------
+const FARBEN = [['#ff6fb8', '#c92f80'], ['#8f6bf0', '#5a35b8'], ['#ff7a4f', '#cc4418'], ['#4fa8ff', '#1c66bd']];
+function sonneMalen() {   // Sonnenaufgang: am Anfang rosa und dämmrig, mit jedem Tropfen heller
+  const n = 1 - tag, y = 330 - tag * 215; let v = g.createLinearGradient(0, 0, 0, 480); v.addColorStop(0, `rgba(96,62,150,${.62 * n})`); v.addColorStop(.55, `rgba(255,120,120,${.5 * n})`); v.addColorStop(1, `rgba(255,190,90,${.42 * n})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  v = g.createRadialGradient(170, y, 20, 170, y, 330); v.addColorStop(0, 'rgba(255,240,170,.95)'); v.addColorStop(.25, 'rgba(255,205,90,.6)'); v.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = v; g.fillRect(0, 0, 520, 700); g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(170, y, 58, 0, 7); g.fill(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(170, y, 50, 0, 7); g.fill();
+}
+function durstBlume(q) {   // hängt erst durstig den Kopf, richtet sich beim Gießen auf und blüht
+  const h = q.hoch, w = Math.sin(K.zeit * 1.4 + q.ph) * .05, unten = q.y + 80, kx = q.x + (1 - h) * 58, ky = q.y - 62 + (1 - h) * 92, grau = (a, b) => `color-mix(in srgb, ${a} ${Math.round(18 + h * 82)}%, ${b})`; g.strokeStyle = h > .4 ? '#3f8f3a' : '#93a05a'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(q.x, unten); g.bezierCurveTo(q.x - 6, q.y + 10, q.x - 4, q.y - 70 + (1 - h) * 34, kx, ky); g.stroke();
+  g.fillStyle = h > .4 ? '#5fb04a' : '#a9b36a'; [-1, 1].forEach((d) => { g.save(); g.translate(q.x, q.y + 44); g.rotate(d * (.35 + (1 - h) * .5)); g.beginPath(); g.ellipse(d * 32, 0, 32, 12, 0, 0, 7); g.fill(); g.restore(); });
+  const r = 42 + h * 20; g.save(); g.translate(kx, ky); g.rotate((1 - h) * 1.1 + w); B.bluete(0, 0, r, grau(FARBEN[q.f][0], '#cbbfa8'), grau(FARBEN[q.f][1], '#9d8f78'), 0, 0); g.rotate(-(1 - h) * .6); g.strokeStyle = '#7a3b12'; g.lineWidth = 3.5; if (h > .9) { g.fillStyle = '#7a3b12'; g.beginPath(); g.arc(-8, -4, 3.4, 0, 7); g.arc(8, -4, 3.4, 0, 7); g.fill(); g.beginPath(); g.arc(0, 2, 9, .15, Math.PI - .15); g.stroke(); } else { [-8, 8].forEach((a) => { g.beginPath(); g.arc(a, -5, 4.5, .2, Math.PI - .2); g.stroke(); }); g.beginPath(); if (h > .3) { g.moveTo(-6, 9); g.lineTo(6, 9); } else g.arc(0, 14, 7, Math.PI + .3, -.3); g.stroke(); } g.restore();
+  if (q.nass < 2 && (q.zeigt || Math.sin(K.zeit * 1.1 + q.ph) > .35)) { const a = 1 + Math.sin(K.zeit * 5) * .05; g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.arc(q.x - 34, q.y - 96, 29 * a, 0, 7); g.fill(); g.beginPath(); g.arc(q.x - 12, q.y - 62, 7, 0, 7); g.fill(); B.tropfen(q.x - 34, q.y - 92, 14); }
+}
+function giesserMalen(h) {
+  const kipp = h.modus === 'giesst' ? .55 : 0, voll = h.modus === 'bringt' || h.modus === 'giesst'; B.bieneMalen(h.x, h.y, .72, h.blick, 0); g.save(); g.translate(h.x + h.blick * 34, h.y + 52 + Math.sin(K.zeit * 5) * 4); g.scale(h.blick, 1); g.rotate(kipp); const f = ['#ff8fc6', '#9a78f5', '#4fc3ff'][h.k]; g.strokeStyle = '#4a2d17'; g.lineWidth = 3; g.beginPath(); g.moveTo(-34, -30); g.lineTo(-6, -16); g.stroke(); g.strokeStyle = f; g.lineWidth = 7; g.beginPath(); g.arc(-6, -10, 17, Math.PI, 0); g.stroke(); g.fillStyle = f; g.strokeStyle = 'rgba(60,20,80,.4)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(16, 8); g.lineTo(44, -14); g.lineTo(50, -7); g.lineTo(18, 22); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.ellipse(48, -11, 6, 11, .7, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.roundRect(-26, -10, 44, 38, 8); g.fill(); g.stroke(); if (voll) { g.fillStyle = '#bfeaff'; g.beginPath(); g.ellipse(-4, -9, 18, 5, 0, 0, 7); g.fill(); } g.fillStyle = '#fff'; B.herz(-4, 9, 8); g.restore();
+}
+function falterMalen(x, y, f) { const q = Math.abs(Math.sin(K.zeit * 8 + x * .02)); g.save(); g.translate(x, y); [-1, 1].forEach((d) => { g.save(); g.scale(d * (.35 + q * .65), 1); g.fillStyle = FARBEN[f][0]; g.strokeStyle = FARBEN[f][1]; g.lineWidth = 2.5; g.beginPath(); g.ellipse(20, -12, 20, 16, -.5, 0, 7); g.ellipse(16, 13, 14, 12, .5, 0, 7); g.fill(); g.stroke(); g.restore(); }); g.strokeStyle = '#4a2d17'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -15); g.lineTo(0, 17); g.stroke(); g.restore(); }
+function grossesBlatt(b) {
+  const w = Math.sin(K.zeit * 1.2 + b.ph) * .03 + Math.sin(b.wippt * 16) * .12 * b.wippt; g.save(); g.translate(b.x, 880); g.rotate(w * .5); g.strokeStyle = '#3f8f3a'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(b.d * 40, 20); g.quadraticCurveTo(b.d * 60, (b.y - 880) * .5, b.d * 30, b.y - 880 + 16); g.stroke(); g.translate(0, b.y - 880); g.rotate(w); g.scale(b.d, 1);
+  const v = g.createLinearGradient(0, -30, 0, 40); v.addColorStop(0, '#9fe06a'); v.addColorStop(1, '#3c9a3c'); g.fillStyle = v; g.strokeStyle = '#2f7a30'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-105, -14); g.quadraticCurveTo(-60, 44, 20, 32); g.quadraticCurveTo(78, 22, 98, -26); g.quadraticCurveTo(40, -20, 0, -4); g.quadraticCurveTo(-46, 6, -105, -14); g.fill(); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(-88, -8); g.quadraticCurveTo(0, 34, 88, -18); g.stroke(); g.restore();
+  if (b.voll) { B.tropfen(b.x, b.y - 20 + Math.sin(K.zeit * 3 + b.ph) * 2, 22); if (Math.sin(K.zeit * 2.5 + b.ph) > .6) { g.fillStyle = '#fff'; B.stern(b.x + 24, b.y - 46, 13); } }
+}
+function traegerin() {
+  const { x, y } = biene, hoch = Math.sin(K.zeit * 5) * 5, warnt = last && !amGlas() && Math.abs(kippt) > .4; g.strokeStyle = '#4a2d17'; g.lineWidth = 4; g.lineCap = 'round'; const c = Math.cos(kippt), s = Math.sin(kippt);
+  [-1, 1].forEach((d) => { g.beginPath(); g.moveTo(x + d * 18, y + 34 + hoch); g.lineTo(x + d * 52 * c - s * 4, y + 86 + hoch + d * 52 * s); g.stroke(); });
+  g.save(); g.translate(x, y + 88 + hoch); g.rotate(kippt + (warnt ? Math.sin(K.zeit * 40) * .04 : 0)); const v = g.createLinearGradient(0, -14, 0, 28); v.addColorStop(0, '#b5ec7c'); v.addColorStop(1, '#3f9f3f');
+  for (let i = 0; i < last; i++) { const q = (i - (last - 1) / 2) * 38 + kippt * 46, zu = Math.abs(Math.sin(K.zeit * 9 + i)) * wellen * 6; B.tropfen(grenze(q, -84, 84), -8 - zu - Math.abs(q) * .06, 18); }
+  g.fillStyle = v; g.strokeStyle = warnt ? '#ff5f4a' : '#2f7a30'; g.lineWidth = warnt ? 6 : 3.5; g.beginPath(); g.moveTo(-104, -16); g.quadraticCurveTo(0, 26, 104, -16); g.quadraticCurveTo(70, 34, 0, 34); g.quadraticCurveTo(-70, 34, -104, -16); g.fill(); g.stroke(); g.restore();
+  B.bieneMalen(x, y, .95, biene.blick, biene.vx / 720 * .3 * biene.blick);
+}
+let pegel = 0;
+function glasMalen() {
+  pegel += (Math.min(6, wasser) - pegel) * .08;
+  const { x, y } = GLAS, voll = pegel / 6; g.fillStyle = 'rgba(30,80,30,.28)'; g.beginPath(); g.ellipse(x, y + 86, 110, 18, 0, 0, 7); g.fill(); g.save(); g.beginPath(); g.roundRect(x - 78, y - 70, 156, 152, 34); g.fillStyle = 'rgba(235,250,255,.62)'; g.fill(); g.clip(); const o = y + 82 - voll * 134, v = g.createLinearGradient(0, o, 0, y + 82); v.addColorStop(0, '#a8e4ff'); v.addColorStop(1, '#3da5e6'); g.fillStyle = v; g.beginPath(); g.moveTo(x - 80, y + 90); for (let k = 0; k <= 10; k++) g.lineTo(x - 80 + k * 16, o + (voll > .02 ? Math.sin(K.zeit * 3 + k) * 3 : 0)); g.lineTo(x + 80, y + 90); g.fill(); g.restore();
+  g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.roundRect(x - 78, y - 70, 156, 152, 34); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.roundRect(x - 60, y - 46, 14, 88, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.roundRect(x - 68, y - 82, 136, 18, 9); g.fill(); g.fillStyle = '#c98a4a'; g.strokeStyle = '#8f5a26'; g.lineWidth = 3; g.beginPath(); g.ellipse(x + 128, y + 82, 44, 13, 0, 0, 7); g.fill(); g.stroke();
+  if (phase === 'spiel' && (last >= VOLL || last && last >= fehlt())) { g.strokeStyle = `rgba(255,255,255,${.5 + Math.sin(K.zeit * 7) * .4})`; g.lineWidth = 12; g.beginPath(); g.roundRect(x - 94, y - 96, 188, 194, 44); g.stroke(); }
+}
+function malen() {
+  K.ebene('szene' + runde, () => {
+  sonneMalen(); B.wandMalen(); K.tuch(B.WIESE, 0, 580); const n = 1 - tag; g.fillStyle = `rgba(255,120,110,${.16 * n})`; g.fillRect(0, 380, W, 520);
+  B.stock(STOCK.x, STOCK.y); 
+  bluemchen.forEach((b) => { g.strokeStyle = '#3f8f3a'; g.lineWidth = 5; g.beginPath(); g.moveTo(b.x, b.y + 20); g.lineTo(b.x, b.y + 20 - 44 * b.t); g.stroke(); if (b.t > .3) B.bluete(b.x, b.y - 24 * b.t, 26 * b.t, ...FARBEN[b.f]); });
+  if (runde === 2) { g.strokeStyle = '#7a4a22'; g.lineWidth = 24; g.lineCap = 'round'; g.beginPath(); g.moveTo(-20, 190); g.quadraticCurveTo(380, 214, 780, 196); g.stroke(); zweige.forEach((z) => { g.fillStyle = '#5fb04a'; g.strokeStyle = '#2f7a30'; g.lineWidth = 3; g.beginPath(); g.moveTo(z.x, z.y + 10); g.quadraticCurveTo(z.x - 52, z.y - 26, z.x - 24, 190); g.quadraticCurveTo(z.x + 40, z.y - 34, z.x, z.y + 10); g.fill(); g.stroke(); if (z.r > 0) B.tropfen(z.x, z.y + 18 + z.r * 5, 5 + z.r * 13); }); }
+  [...blaetter].sort((a, b) => a.y - b.y).forEach(grossesBlatt); [...durst].sort((a, b) => a.y - b.y).forEach(durstBlume); });
+  glasMalen(); fallend.forEach((q) => B.tropfen(q.x, q.y, 18));
+  if (wind) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 6; g.lineCap = 'round'; for (let k = 0; k < 7; k++) { const u = (K.zeit * .8 + k * .29) % 1, x = wind > 0 ? u * 1900 - 200 : 1800 - u * 1900, y = 240 + (k * 83) % 480; g.globalAlpha = Math.sin(u * Math.PI); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + wind * 90, y - 26, x + wind * 150, y + 20, x + wind * 215, y - 6); g.arc(x + wind * 212, y - 26, 20, Math.PI / 2, wind > 0 ? -Math.PI * .8 : Math.PI * 1.8, wind > 0); g.stroke(); } g.globalAlpha = 1; }
+  giesser.forEach(giesserMalen); traegerin(); falter.forEach((q) => falterMalen(1230 + Math.cos(K.zeit * .9 + q.ph) * (250 - q.ph * 12), 560 + Math.sin(K.zeit * 1.5 + q.ph * 2) * 90, q.f)); B.teilchenMalen(); B.balken(durst.reduce((a, q) => a + q.hoch, 0) / durst.length, (x, y) => B.bluete(x, y, 24, ...FARBEN[runde], 0, 0)); K.pille(560, 18, 250); for (let i = 0; i < VOLL; i++) { if (i < last) B.tropfen(608 + i * 51, 54, 16); else { g.fillStyle = 'rgba(150,130,170,.35)'; g.beginPath(); g.arc(608 + i * 51, 52, 15, 0, 7); g.fill(); } }
+  if (frage) { const w = { de: ['Nochmal', runde < 2 ? 'Nächste Wiese' : 'Fertig'], en: ['Again', runde < 2 ? 'Next meadow' : 'Done'], el: ['Ξανά', runde < 2 ? 'Επόμενο λιβάδι' : 'Τέλος'] }; B.wahlMalen(frage, ...(w[localStorage.getItem('kekswelt-sprache')] || w.de)); }
+  if (phase === 'spiel' && !frage && (last || fehlt() > 0) && K.zeit - letzterTipp > 3) { const z = hinweis(); if (z) K.hand(...z); }
+}
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; tag = i / 3; rundeHolen(i); } });
+bienenReiter('bienen-tautropfen'); neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>
