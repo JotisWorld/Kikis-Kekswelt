@@ -13,7 +13,7 @@
 <script src="../cafe-saefte/theke.js?v=2"></script>
 <script src="../cafe-saefte/gemuese.js?v=4"></script>
 <script src="../cafe-saefte/gemueseschneiden.js?v=4"></script>
-<script src="hockey2.js?v=4"></script>
+<script src="hockey2.js?v=6"></script>
 <script>
 const K = SpielKern({ haus: 'cafe', bild: '../bilder/biskoti-steht.webp', hinten: '../bilder/cafe-spiele/cafe-weich.webp', titel: { de: 'Airhockey', en: 'Air Hockey', el: 'Επιτραπέζιο χόκεϊ' },
   spiel: { de: 'Airhockey: Schieß den Eiswürfel ins rechte Tor.', en: 'Air hockey: shoot the ice cube into the right goal.', el: 'Επιτραπέζιο χόκεϊ: σούταρε το παγάκι στο δεξί τέρμα.' } });
@@ -22,7 +22,7 @@ let runde, phase, pz, frage, gab, modul;
 function rundeHolen(i) { runde = i; phase = 'spiel'; pz = 0; frage = 0; modul = SPIELE[i]; modul.neu(); }
 function schritt(dt) { pz += dt; B.teilchenSchritt(dt); if (frage) frage = Math.min(1, frage + dt * 3); if (phase === 'spiel' && !frage) { modul.schritt(dt); if (modul.fertig()) frage = .001; } if (phase === 'fest') { if (pz > .3 && !gab) { gab = true; B.belohnen(800, 330); } if (pz > 2.6 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } } }
 let satz = '', satzSeit = 0;
-function malen() { modul.malen(); if (!frage && phase === 'spiel') { const t = modul.hinweis ? modul.hinweis() : ''; if (t !== satz) { satz = t; satzSeit = K.zeit; } SAFT.hinweis(g, satz, K.zeit - satzSeit); } if (frage) { const s = localStorage.getItem('kekswelt-sprache') || 'de', letzte = runde === SPIELE.length - 1; B.wahlMalen(frage, { de: 'Nochmal', en: 'Again', el: 'Ξανά' }[s], letzte ? { de: 'Fertig', en: 'Done', el: 'Τέλος' }[s] : NAMEN[s][runde + 1]); } }
+function malen() { const zeiger = frage || phase !== 'spiel' ? 'pointer' : 'none'; if (leinwand.style.cursor !== zeiger) leinwand.style.cursor = zeiger; modul.malen(); if (!frage && phase === 'spiel') { const t = modul.hinweis ? modul.hinweis() : ''; if (t !== satz) { satz = t; satzSeit = K.zeit; } SAFT.hinweis(g, satz, K.zeit - satzSeit); } if (frage) { const s = localStorage.getItem('kekswelt-sprache') || 'de', letzte = runde === SPIELE.length - 1; B.wahlMalen(frage, { de: 'Nochmal', en: 'Again', el: 'Ξανά' }[s], letzte ? { de: 'Fertig', en: 'Done', el: 'Τέλος' }[s] : NAMEN[s][runde + 1]); } }
 function tipp(x, y, taste) { if (phase !== 'spiel') { K.konfetti(x, y, 24, .8); return; } if (frage) { const w = taste ? 'rechts' : B.wahlTipp(x, y); if (w === 'links') rundeHolen(runde); else if (w === 'rechts') { if (runde < SPIELE.length - 1) rundeHolen(runde + 1); else { phase = 'fest'; pz = 0; frage = 0; } } return; } modul.tipp(x, y, taste); }
 const leinwand = document.getElementById('leinwand'), ort = (e) => { const b = leinwand.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
 leinwand.style.touchAction = 'none'; leinwand.addEventListener('pointermove', (e) => { if (phase === 'spiel' && !frage) (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach((q) => modul.bewegt(...ort(q))); }); ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => modul.losgelassen()));
