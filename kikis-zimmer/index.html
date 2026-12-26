@@ -171,7 +171,7 @@ const RAHMEN = [
 ].map(([l, o, r, u]) => ({ l, o, r, u, spiel: '' }));
 // Hinter diesen Kommoden-Rahmen startet ein Spiel aus dem Ordner spiele/ (Kopien von Teas Webseite, 25.12.2026)
 const SPIELE = '../spiele/';
-[[0, 'biskoti-sucht/'], [2, 'blitzblank/'], [5, 'profi-puzzle/'], [7, 'zahlenraetsel/'], [10, 'huehner/']]
+[[0, 'biskoti-sucht/'], [5, 'profi-puzzle/'], [10, 'huehner/']]   // Blitzblank und Zahlenrätsel sind in den Shop umgezogen (Tea, 26.12.2026)
   .forEach(([i, ordner]) => { RAHMEN[i].spiel = SPIELE + ordner; });
 
 // Bilderrahmen und Hocker, die im Zimmer stehen.
