@@ -224,7 +224,7 @@ function feiern() {
 function weiter() {
   if (zustand !== 'fertig') return;
   torte++;
-  if (gebacken.length >= 3) { festBeginnt(); return; }
+  if (runde >= 2) { festBeginnt(); return; }
   runde++; neueTorte(); klang(659, .2, 'triangle', .1);
 }
 // ---------- Festtafel: alle drei Torten, Kerzen auspusten ----------
@@ -548,6 +548,10 @@ function zeichnen() {
 
 neueTorte();
 requestAnimationFrame(schritt);
+</script>
+<script src="../rundenknoepfe.js"></script>
+<script>
+RundenKnoepfe({ anzahl: 3, aktiv: () => (zustand === 'spielt' || zustand === 'fertig' ? runde : -1), fertig: (i) => i < runde || zustand !== 'spielt' && i === runde, gehe: (i) => { tonAn(); neuAnfangen(); runde = i; neueTorte(); } });
 </script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
 </body>

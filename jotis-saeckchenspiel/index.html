@@ -10,72 +10,102 @@
   Das Säckchen landet genau dort und rutscht noch ein Stück das Brett hinauf. Loch = 3 Punkte, auf dem Brett = 1 Punkt, daneben = nichts.
   Runde 1: ein großes Loch. Runde 2: drei bunte Löcher, das Brett fährt; nur das Loch in der gerufenen Farbe bringt 3 Punkte, ein anderes 1.
   Runde 3: das Brett fährt schneller, und Smiley-Deckel gehen auf und zu. Man kann nicht verlieren, aber ohne Zielen trifft man auch nicht.
+  Das ist Serie 1. Vier Serien (Knöpfe neben der Überschrift, „nochmal“ bringt die nächste; Tea, 25.12.2026: unterschiedliche Sachen):
+  Serie 2 „Punkte-Löcher“: Löcher mit 1, 3 und 5 Punkten, je kleiner, desto mehr. Das Brett steht / fährt / die Löcher wandern im Kreis.
+  Serie 3 „Farben merken“: Joti ruft erst 2, dann 3, dann 4 Farben hintereinander, man wirft sie in dieser Reihenfolge ins Loch.
+  Serie 4 „Bunte Eimer“: statt Brett stehen bunte Eimer im Gras: still / sie fahren / sie hüpfen.
   Zum Schluss Pokal, 3 Bonbons und 1 Lolli. Keine Schrift im Spiel. Leertaste: erst Säckchen nehmen, dann werfen.
 -->
 </head>
 <body>
-<script src="../spielkern.js"></script>
+<script src="../spielkern.js?v=2"></script>
 <script>
 const K = SpielKern({ haus: 'lolli', bild: '../bilder/avatare/junge-gruen-sitzt.webp', hinten: '../bilder/joti/garten.webp',
   titel: { de: 'Jotis Säckchenspiel', en: 'Joti’s Bean Bag Toss', el: 'Τα σακουλάκια του Τζότι' },
   spiel: { de: 'Säckchenspiel: Nimm das Säckchen in der gerufenen Farbe und tippe dann auf das Loch im Brett.', en: 'Bean bag toss: pick the bag in the called colour, then tap the hole in the board.', el: 'Πάρε το σακουλάκι με το χρώμα που φωνάζει ο Τζότι και πάτα στην τρύπα.' } });
 const { g, W, H } = K, jotiBild = K.bild('../bilder/avatare/junge-gruen-sitzt.webp');
 const FARBE = { rot: ['#ff5a5a', '#b3202c'], blau: ['#4c9bff', '#1b4fa8'], gelb: ['#ffd23f', '#c08a00'], gruen: ['#53c46a', '#1f7a37'] };
-const WORT = { de: { rot: 'Rot!', blau: 'Blau!', gelb: 'Gelb!', gruen: 'Grün!' }, en: { rot: 'Red!', blau: 'Blue!', gelb: 'Yellow!', gruen: 'Green!' }, el: { rot: 'Κόκκινο!', blau: 'Μπλε!', gelb: 'Κίτρινο!', gruen: 'Πράσινο!' } };
+// Farben als feste Tonaufnahmen in drei Sprachen (die Stimmen des Geräts können oft kein Griechisch oder Englisch)
+const STIMME = {}; ['de', 'en', 'el'].forEach((s) => Object.keys(FARBE).forEach((f) => { const a = STIMME[s + f] = new Audio(`../toene/farben/${s}-${f}.mp3`); a.preload = 'auto'; }));
 // Loch: u = links/rechts (-1 bis 1), v = oben/unten auf dem Brett (0 bis 1), r = Größe
-const RUNDEN = [
+const V4 = ['rot', 'blau', 'gelb', 'gruen'];
+const SERIEN = [[
   { ziel: 9, faehrt: 0, tempo: 0, deckel: false, farben: ['rot', 'blau', 'gelb', 'gruen'], loch: [{ u: 0, v: .3, r: 58 }] },
   { ziel: 12, faehrt: 150, tempo: .7, deckel: false, farben: ['rot', 'blau', 'gelb'], loch: [{ u: -.5, v: .27, r: 47, f: 'rot' }, { u: .5, v: .27, r: 47, f: 'blau' }, { u: 0, v: .66, r: 50, f: 'gelb' }] },
-  { ziel: 15, faehrt: 210, tempo: .95, deckel: true, farben: ['rot', 'blau', 'gelb'], loch: [{ u: -.5, v: .27, r: 46, f: 'blau' }, { u: .5, v: .27, r: 46, f: 'gelb' }, { u: 0, v: .66, r: 48, f: 'rot' }] }];
+  { ziel: 15, faehrt: 210, tempo: .95, deckel: true, farben: ['rot', 'blau', 'gelb'], loch: [{ u: -.5, v: .27, r: 46, f: 'blau' }, { u: .5, v: .27, r: 46, f: 'gelb' }, { u: 0, v: .66, r: 48, f: 'rot' }] }],
+  [{ ziel: 20, faehrt: 0, tempo: 0, deckel: false, farben: V4, loch: [{ u: -.5, v: .28, r: 48, n: 3 }, { u: .52, v: .26, r: 36, n: 5 }, { u: 0, v: .68, r: 60, n: 1 }] },
+    { ziel: 25, faehrt: 170, tempo: .8, deckel: false, farben: V4, loch: [{ u: .5, v: .28, r: 48, n: 3 }, { u: -.52, v: .26, r: 36, n: 5 }, { u: 0, v: .68, r: 58, n: 1 }] },
+    { ziel: 30, faehrt: 0, tempo: 0, deckel: false, kreis: true, farben: V4, loch: [{ u: 0, v: 0, r: 54, n: 1 }, { u: 0, v: 0, r: 46, n: 3 }, { u: 0, v: 0, r: 37, n: 5 }] }],
+  [{ ziel: 6, merken: 2, faehrt: 0, tempo: 0, deckel: false, farben: V4, loch: [{ u: 0, v: .3, r: 58 }] },
+    { ziel: 9, merken: 3, faehrt: 150, tempo: .7, deckel: false, farben: V4, loch: [{ u: -.45, v: .32, r: 52 }, { u: .45, v: .32, r: 52 }] },
+    { ziel: 12, merken: 4, faehrt: 170, tempo: .8, deckel: true, farben: V4, loch: [{ u: -.5, v: .27, r: 49 }, { u: .5, v: .27, r: 49 }, { u: 0, v: .66, r: 50 }] }],
+  [{ ziel: 12, eimer: 'still', faehrt: 0, tempo: 0, deckel: false, farben: ['rot', 'blau', 'gelb'], loch: [{ r: 66, f: 'gelb' }, { r: 66, f: 'rot' }, { r: 66, f: 'blau' }] },
+    { ziel: 15, eimer: 'faehrt', faehrt: 0, tempo: 0, deckel: false, farben: V4, loch: [{ r: 60, f: 'gruen' }, { r: 60, f: 'gelb' }, { r: 60, f: 'rot' }, { r: 60, f: 'blau' }] },
+    { ziel: 18, eimer: 'huepft', faehrt: 0, tempo: 0, deckel: false, farben: V4, loch: [{ r: 56, f: 'blau' }, { r: 56, f: 'rot' }, { r: 56, f: 'gruen' }, { r: 56, f: 'gelb' }] }]];
+let serie = Math.min(3, Math.max(0, Number(localStorage.getItem('kekswelt-saeckchen-serie')) || 0)), RUNDEN = SERIEN[serie];
 const BRETT = { x: 900, oben: 455, h: 290, bo: 175, bu: 245 }, FLUG = .72;
-let runde, phase, phasenZeit, uhr, punkte, zeigtPunkte, ruf, rufZeit, hand, flug, liegt, zahlen, letzterTipp, falsch, gab, wackeln, regal;
+let folge = [], pos = 0, zeigen = 0, runde, phase, phasenZeit, uhr, punkte, zeigtPunkte, ruf, rufZeit, hand, flug, liegt, zahlen, letzterTipp, falsch, gab, wackeln, regal;
 // phase: 'spiel', 'pause', 'fest', 'fertig'; hand = gewähltes Säckchen; liegt = Säckchen auf dem Brett oder im Gras
 const brettX = (t = 0) => BRETT.x + Math.sin((uhr + t) * RUNDEN[runde].tempo) * RUNDEN[runde].faehrt;
 const punkt = (u, v, t = 0) => ({ x: brettX(t) + u * (BRETT.bo + (BRETT.bu - BRETT.bo) * v), y: BRETT.oben + v * BRETT.h });
 const aufBrett = (x, y) => { const v = (y - BRETT.oben) / BRETT.h; return { v, u: (x - brettX()) / (BRETT.bo + (BRETT.bu - BRETT.bo) * v) }; };
+// Wo ist Loch oder Eimer Nummer i (jetzt oder in t Sekunden)?
+function ort(i, t = 0) {
+  const R = RUNDEN[runde], l = R.loch[i], n = R.loch.length, z = uhr + t; if (R.kreis) { const w = z * .75 + i * 2.094; return punkt(Math.cos(w) * .58, .47 + Math.sin(w) * .27, t); }
+  if (!R.eimer) return punkt(l.u, l.v, t); const x = 900 + (i - (n - 1) / 2) * (n > 3 ? 195 : 245);
+  if (R.eimer === 'faehrt') return { x: x + Math.sin(z * .9) * 150, y: 610 + Math.sin(z * 1.8 + i * 1.3) * 26 }; if (R.eimer === 'huepft') return { x: x + Math.sin(z * .6) * 90, y: 640 - Math.max(0, Math.sin(z * 2 + i * 1.7)) * 130 }; return { x, y: 620 - (i % 2) * 40 };
+}
 const offen = (i, t = 0) => !RUNDEN[runde].deckel || Math.sin((uhr + t) * 1.1 + i * 2.1) > -.4;
 const regalX = (i) => 900 + (i - (RUNDEN[runde].farben.length - 1) / 2) * 150;
-function rufen() {
-  const f = RUNDEN[runde].farben.filter((q) => q !== ruf); ruf = f[Math.floor(Math.random() * f.length)]; rufZeit = 0; hand = null; K.klang(660, .1, 'triangle', .1, 880); K.klang(880, .14, 'triangle', .1, 1100, .1);
-  if (localStorage.getItem('kekswelt-ton') !== 'aus' && window.speechSynthesis && K.zeit > .5) { const s = localStorage.getItem('kekswelt-sprache') || 'de', t = new SpeechSynthesisUtterance(WORT[s][ruf]); t.lang = { de: 'de-DE', en: 'en-US', el: 'el-GR' }[s]; t.rate = 1.05; t.pitch = 1.15; speechSynthesis.cancel(); speechSynthesis.speak(t); }
+function sprechen(f) {
+  if (localStorage.getItem('kekswelt-ton') === 'aus' || K.zeit < .5) return; Object.values(STIMME).forEach((a) => a.pause()); const a = STIMME[(localStorage.getItem('kekswelt-sprache') || 'de') + f]; a.currentTime = 0; setTimeout(() => a.play().catch(() => {}), 120);
 }
-function rundeHolen(i) { runde = i; uhr = 0; punkte = zeigtPunkte = 0; phase = 'spiel'; phasenZeit = 0; flug = null; liegt = []; falsch = {}; wackeln = 0; RUNDEN[i].loch.forEach((l) => { l.glanz = 0; l.auf = 1; }); ruf = null; letzterTipp = K.zeit; rufen(); }
+const TAKT = () => (localStorage.getItem('kekswelt-sprache') === 'el' ? 1.7 : 1.05);   // so lange ist beim Merken jede Farbe zu sehen und zu hören
+function rufen(getroffen = true) {
+  const R = RUNDEN[runde]; hand = null; rufZeit = 0; const andere = (v) => { const f = R.farben.filter((q) => q !== v); return f[Math.floor(Math.random() * f.length)]; };
+  if (R.merken) { if (!getroffen) return; pos++; if (pos >= folge.length) { folge = []; for (let i = 0; i < R.merken; i++) folge.push(andere(folge[i - 1])); pos = 0; vorsagen(); } ruf = folge[pos]; return; }
+  ruf = andere(ruf); K.klang(660, .1, 'triangle', .1, 880); K.klang(880, .14, 'triangle', .1, 1100, .1); sprechen(ruf);
+}
+function vorsagen() { zeigen = 0; gesagt = -1; sagt = true; hand = null; }
+let sagt = false, gesagt = -1;
+function rundeHolen(i) { runde = i; folge = []; pos = 0; sagt = false; uhr = 0; punkte = zeigtPunkte = 0; phase = 'spiel'; phasenZeit = 0; flug = null; liegt = []; falsch = {}; wackeln = 0; RUNDEN[i].loch.forEach((l) => { l.glanz = 0; l.auf = 1; }); ruf = null; letzterTipp = K.zeit; rufen(); }
 function neu() { zahlen = []; gab = false; rundeHolen(0); }
 const plumps = () => { K.klang(150, .14, 'sine', .3, 70); K.rauschen(.09, 500, .35); };
 function zielPunkt() {   // für Leertaste und zeigende Hand: das richtige Loch, dort wo es gleich ist
-  const R = RUNDEN[runde], i = Math.max(0, R.loch.findIndex((l) => l.f === ruf)); return offen(i, FLUG) ? punkt(R.loch[i].u, R.loch[i].v, FLUG) : null;
+  const R = RUNDEN[runde], i = R.loch.findIndex((l, k) => (!l.f || l.f === ruf) && offen(k, FLUG)); return i >= 0 ? ort(i, FLUG) : null;
 }
 function tipp(x, y, taste) {
   letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); K.klang(700 + Math.random() * 500, .12, 'triangle', .08); return; }
-  if (phase !== 'spiel' || flug) return; const R = RUNDEN[runde];
+  if (phase !== 'spiel' || flug || sagt) return; const R = RUNDEN[runde];
   if (taste) { if (!hand) { hand = ruf; K.klang(520, .1, 'triangle', .1, 700); return; } const z = zielPunkt(); if (!z) return; x = z.x; y = z.y; }
   if (y > 790 && !taste) { const i = R.farben.findIndex((_, k) => Math.abs(x - regalX(k)) < 75); if (i < 0) return; const f = R.farben[i];
-    if (f === ruf) { hand = f; K.klang(520, .1, 'triangle', .12, 760); } else { falsch[f] = .5; K.klang(240, .12, 'triangle', .12, 190); K.klang(200, .16, 'triangle', .12, 150, .12); } return; }
-  if (!hand) { falsch[ruf] = .8; K.klang(440, .1, 'triangle', .09); return; }   // erst das richtige Säckchen nehmen: es hüpft
+    if (f === ruf) { hand = f; K.klang(520, .1, 'triangle', .12, 760); } else { falsch[f] = .5; K.klang(240, .12, 'triangle', .12, 190); K.klang(200, .16, 'triangle', .12, 150, .12); if (R.merken) setTimeout(vorsagen, 450); } return; }   // beim Merken falsch: Joti sagt die Reihe noch einmal
+  if (!hand) { if (!R.merken) falsch[ruf] = .8; K.klang(440, .1, 'triangle', .09); return; }   // erst das richtige Säckchen nehmen: es hüpft
   const i = R.farben.indexOf(hand); flug = { f: hand, x0: regalX(i), y0: 800, zx: x, zy: Math.max(300, Math.min(780, y)), t: 0, dreh: (Math.random() - .5) * 9 }; hand = null; K.rauschen(.2, 1500, .14); K.klang(260, .22, 'triangle', .1, 560);
 }
 function wert(n, x, y) { zahlen.push({ n, x, y, t: 1.3 }); punkte = Math.min(RUNDEN[runde].ziel, punkte + n); }
-function lochBei(u, v) {   // Nummer des offenen Lochs an dieser Stelle oder -1
-  const R = RUNDEN[runde], p = punkt(u, v); return R.loch.findIndex((l, i) => { const q = punkt(l.u, l.v); return offen(i) && Math.hypot(p.x - q.x, (p.y - q.y) / .66) < l.r * .86; });
+function lochBei(x, y) {   // Nummer des offenen Lochs oder Eimers an dieser Stelle oder -1
+  return RUNDEN[runde].loch.findIndex((l, i) => { const q = ort(i); return offen(i) && Math.hypot(x - q.x, (y - q.y) / .66) < l.r * (RUNDEN[runde].eimer ? 1.05 : .86); });
 }
 function landen(q) {
-  const { u, v } = aufBrett(q.zx, q.zy); plumps();
-  if (v < -.03 || v > 1.03 || Math.abs(u) > 1.04) { liegt.push({ f: q.f, gras: true, x: q.zx, y: Math.max(560, q.zy), t: 0, dreh: q.dreh }); K.klang(330, .16, 'triangle', .1, 250, .1); K.klang(250, .22, 'triangle', .1, 170, .24); rufen(); return; }
+  const { u, v } = aufBrett(q.zx, q.zy), R = RUNDEN[runde]; plumps(); if (R.eimer) { const s = { f: q.f, t: 0, dreh: q.dreh, x: q.zx, y: q.zy }; liegt.push(s); if (pruefen(s)) return; liegt.pop(); }
+  if (R.eimer || v < -.03 || v > 1.03 || Math.abs(u) > 1.04) { liegt.push({ f: q.f, gras: true, x: q.zx, y: Math.max(560, q.zy), t: 0, dreh: q.dreh }); K.klang(330, .16, 'triangle', .1, 250, .1); K.klang(250, .22, 'triangle', .1, 170, .24); rufen(false); return; }
   wackeln = 1; const s = { f: q.f, u: Math.max(-.92, Math.min(.92, u)), v: Math.max(.05, Math.min(.95, v)), weg: .17, t: 0, dreh: q.dreh, rutscht: true }; liegt.push(s); pruefen(s);
 }
 function pruefen(s) {
-  const n = lochBei(s.u, s.v); if (n < 0) return false; const l = RUNDEN[runde].loch[n], richtig = !l.f || l.f === s.f, p = punkt(l.u, l.v);
-  s.rutscht = false; s.loch = l; s.t = 0; l.glanz = 1.2; wert(richtig ? 3 : 1, p.x, p.y - 50); K.raus(p.x, p.y, 'keks'); if (richtig) { K.raus(p.x + 30, p.y, 'keks'); K.konfetti(p.x, p.y, 50, 1.2); [659, 784, 1047].forEach((f, i) => K.klang(f, .22, 'triangle', .12, null, i * .08)); } else K.klang(587, .2, 'triangle', .1, 700);
+  const da = RUNDEN[runde].eimer ? s : punkt(s.u, s.v), n = lochBei(da.x, da.y); if (n < 0) return false; const R = RUNDEN[runde], l = R.loch[n], richtig = !l.f || l.f === s.f, p = ort(n);
+  s.rutscht = false; s.loch = l; s.t = 0; l.glanz = 1.2; wert(R.merken ? 1 : l.n || (richtig ? 3 : 1), p.x, p.y - 50); K.raus(p.x, p.y, 'keks'); if (richtig) { K.raus(p.x + 30, p.y, 'keks'); K.konfetti(p.x, p.y, 50, 1.2); [659, 784, 1047].forEach((f, i) => K.klang(f, .22, 'triangle', .12, null, i * .08)); } else K.klang(587, .2, 'triangle', .1, 700);
   rufen(); return true;
 }
 function schritt(dt) {
   phasenZeit += dt; rufZeit += dt; if (phase === 'spiel') uhr += dt; wackeln = Math.max(0, wackeln - dt * 3); zeigtPunkte += (punkte - zeigtPunkte) * Math.min(1, dt * 7);
   for (const f in falsch) falsch[f] = Math.max(0, falsch[f] - dt);
   RUNDEN[runde].loch.forEach((l, i) => { l.glanz = Math.max(0, l.glanz - dt); l.auf += ((offen(i) || phase !== 'spiel' ? 1 : 0) - l.auf) * Math.min(1, dt * 12); });
+  if (sagt && phase === 'spiel') { zeigen += dt / TAKT(); const n = Math.floor(zeigen - .35); if (n >= 0 && n !== gesagt && n < folge.length) { gesagt = n; K.klang(660 + n * 110, .1, 'triangle', .1); sprechen(folge[n]); } if (n >= folge.length) { sagt = false; letzterTipp = K.zeit; rufZeit = 0; } }
   if (flug) { flug.t += dt / FLUG; if (flug.t >= 1) { const q = flug; flug = null; landen(q); } }
   liegt.forEach((s) => {
     s.t += dt; if (!s.rutscht) return; const d = Math.min(s.weg, dt * .55 * Math.max(.12, s.weg / .17)); s.weg -= d; s.v -= d;
-    if (s.v < .02) { s.rutscht = false; } if (pruefen(s)) return; if (s.weg < .004 || !s.rutscht) { s.rutscht = false; const p = punkt(s.u, s.v); wert(1, p.x, p.y - 40); K.klang(587, .16, 'triangle', .1, 660); rufen(); }
+    if (s.v < .02) { s.rutscht = false; } if (pruefen(s)) return; if (s.weg < .004 || !s.rutscht) { s.rutscht = false; const p = punkt(s.u, s.v), m = RUNDEN[runde].merken; if (!m) wert(1, p.x, p.y - 40); K.klang(m ? 330 : 587, .16, 'triangle', .1, m ? 250 : 660); rufen(!m); }
   });
   liegt = liegt.filter((s) => !(s.loch && s.t > .45) && !(s.gras && s.t > 7)); const oben = liegt.filter((s) => !s.gras && !s.loch); if (oben.length > 4) liegt.splice(liegt.indexOf(oben[0]), 1);   // es liegen nie mehr als vier auf dem Brett
   for (let i = zahlen.length - 1; i >= 0; i--) { zahlen[i].t -= dt; zahlen[i].y -= dt * 45; if (zahlen[i].t <= 0) zahlen.splice(i, 1); }
@@ -92,7 +122,16 @@ function sack(x, y, s, f, dreh, flach = 1) {   // Sandsäckchen: rundes Kissen m
   const v = g.createRadialGradient(-16, -20, 4, 0, 0, 62); v.addColorStop(0, '#fff'); v.addColorStop(.28, hell); v.addColorStop(1, dunkel); g.fillStyle = v; g.beginPath(); g.moveTo(-44, -46); g.quadraticCurveTo(0, -36, 44, -46); g.quadraticCurveTo(36, 0, 46, 44); g.quadraticCurveTo(0, 38, -46, 44); g.quadraticCurveTo(-36, 0, -44, -46); g.closePath(); g.fill(); g.strokeStyle = dunkel; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
   g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; g.setLineDash([8, 7]); g.beginPath(); g.roundRect(-30, -30, 60, 58, 12); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(255,255,255,.92)'; stern(0, 0, 15); g.restore();
 }
+function eimerMalen() {
+  const R = RUNDEN[runde]; R.loch.map((l, i) => ({ l, p: ort(i), i })).sort((a, b) => a.p.y - b.p.y).forEach(({ l, p }) => {
+    const a = l.r, b = a * .36, [hell, dunkel] = FARBE[l.f], h = a * 1.75, dran = phase === 'spiel' && l.f === ruf; schatten(p.x, 640 + h + 6 - (R.eimer === 'still' ? 640 - p.y : R.eimer === 'faehrt' ? 640 - p.y : 0), a * .9, 16, .28);
+    if (l.glanz) { g.globalAlpha = Math.min(1, l.glanz) * .6; g.fillStyle = '#ffe58a'; g.beginPath(); g.ellipse(p.x, p.y + h * .4, a * 1.7, h * .95, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    g.fillStyle = dunkel; g.beginPath(); g.ellipse(p.x, p.y, a, b, 0, 0, 7); g.fill(); liegt.filter((s) => s.loch === l).forEach((s) => sack(p.x, p.y - 20 + s.t * 150, .8, s.f, s.dreh + s.t * 4, .8));
+    const v = g.createLinearGradient(p.x - a, 0, p.x + a, 0); v.addColorStop(0, dunkel); v.addColorStop(.35, hell); v.addColorStop(1, dunkel); g.fillStyle = v; g.beginPath(); g.moveTo(p.x - a, p.y); g.ellipse(p.x, p.y, a, b, 0, Math.PI, 0, true); g.lineTo(p.x + a * .74, p.y + h); g.ellipse(p.x, p.y + h, a * .74, b * .6, 0, 0, Math.PI); g.closePath(); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.ellipse(p.x, p.y, a, b, 0, 0, 7); g.stroke(); if (dran) { g.strokeStyle = `rgba(255,255,255,${.5 + Math.sin(K.zeit * 6) * .4})`; g.lineWidth = 14; g.beginPath(); g.ellipse(p.x, p.y, a + 15, b + 11, 0, 0, 7); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.92)'; stern(p.x, p.y + h * .62, a * .3); });
+}
 function brettMalen() {
+  if (RUNDEN[runde].eimer) return eimerMalen();
   const x = brettX(), { oben, h, bo, bu } = BRETT, R = RUNDEN[runde]; g.save(); g.translate(0, Math.sin(K.zeit * 40) * wackeln * 2.5);
   schatten(x, oben + h + 26, bu + 40, 26, .28); g.fillStyle = '#8a5426'; g.beginPath(); g.moveTo(x - bu, oben + h); g.lineTo(x + bu, oben + h); g.lineTo(x + bu - 4, oben + h + 26); g.lineTo(x - bu + 4, oben + h + 26); g.closePath(); g.fill();
   if (R.faehrt) [-1, 1].forEach((s) => { g.save(); g.translate(x + s * (bu - 50), oben + h + 26); g.rotate(x / 22); g.fillStyle = '#4e2f16'; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.strokeStyle = '#ffd23f'; g.lineWidth = 5; g.beginPath(); g.moveTo(-15, 0); g.lineTo(15, 0); g.moveTo(0, -15); g.lineTo(0, 15); g.stroke(); g.restore(); });
@@ -102,28 +141,30 @@ function brettMalen() {
   g.fillStyle = 'rgba(43,179,177,.8)'; g.fillRect(x - bu, oben + h - 40, bu * 2, 18); g.fillStyle = 'rgba(255,111,184,.8)'; g.fillRect(x - bu, oben + h - 22, bu * 2, 10); g.restore();
   flaeche(); g.strokeStyle = '#fff3d6'; g.lineWidth = 9; g.lineJoin = 'round'; g.stroke(); g.strokeStyle = '#a8662c'; g.lineWidth = 3; g.stroke();
   R.loch.forEach((l, i) => {
-    const p = punkt(l.u, l.v), a = l.r, b = l.r * .66, dran = phase === 'spiel' && l.f === ruf; const ring = l.f ? FARBE[l.f][0] : '#ff6fb8';
+    const p = ort(i), a = l.r, b = l.r * .66, dran = phase === 'spiel' && l.f === ruf; const ring = l.f ? FARBE[l.f][0] : l.n ? { 1: '#53c46a', 3: '#4c9bff', 5: '#ffc21a' }[l.n] : '#ff6fb8';
     if (l.glanz) { g.globalAlpha = Math.min(1, l.glanz) * .7; g.fillStyle = '#ffe58a'; g.beginPath(); g.ellipse(p.x, p.y, a * 1.7, b * 1.7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     const w = dran ? .5 + Math.sin(K.zeit * 6) * .5 : 0; if (dran) { g.strokeStyle = `rgba(255,255,255,${.4 + w * .6})`; g.lineWidth = 7 + w * 8; g.beginPath(); g.ellipse(p.x, p.y, a + 17, b + 14, 0, 0, 7); g.stroke(); }
     g.save(); g.beginPath(); g.ellipse(p.x, p.y, a, b, 0, 0, 7); g.clip(); const t = g.createLinearGradient(0, p.y - b, 0, p.y + b); t.addColorStop(0, '#1d1230'); t.addColorStop(1, '#5b3a20'); g.fillStyle = t; g.fillRect(p.x - a, p.y - b, 2 * a, 2 * b);
     liegt.filter((s) => s.loch === l).forEach((s) => sack(p.x, p.y + s.t * 130, .62 * (1 - s.t * .5), s.f, s.dreh + s.t * 4, .7));
     if (l.auf < .98) { g.save(); g.translate(p.x, p.y - 2 * b * l.auf); g.scale(1, .66); g.fillStyle = '#ffb35c'; g.beginPath(); g.arc(0, 0, a + 2, 0, 7); g.fill(); g.strokeStyle = '#d97f2b'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, a * .8, 0, 7); g.stroke(); g.fillStyle = '#5a2f12'; [-1, 1].forEach((s) => { g.beginPath(); g.arc(s * a * .3, -a * .15, a * .1, 0, 7); g.fill(); }); g.strokeStyle = '#5a2f12'; g.lineWidth = a * .09; g.lineCap = 'round'; g.beginPath(); g.arc(0, a * .02, a * .38, .35, Math.PI - .35); g.stroke(); g.restore(); }
-    g.restore(); g.strokeStyle = ring; g.lineWidth = 11; g.beginPath(); g.ellipse(p.x, p.y, a + 4, b + 3, 0, 0, 7); g.stroke(); });
+    g.restore(); g.strokeStyle = ring; g.lineWidth = 11; g.beginPath(); g.ellipse(p.x, p.y, a + 4, b + 3, 0, 0, 7); g.stroke(); if (l.n) { g.font = '900 34px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.strokeText(l.n, p.x, p.y + b + 20); g.fillStyle = '#7049b8'; g.fillText(l.n, p.x, p.y + b + 20); } });
   liegt.filter((s) => !s.gras && !s.loch).sort((a, b) => a.v - b.v).forEach((s) => { const p = punkt(s.u, s.v), k = .56 + s.v * .1; g.fillStyle = 'rgba(90,45,10,.3)'; g.beginPath(); g.ellipse(p.x + 5, p.y + 12, 34, 20, 0, 0, 7); g.fill(); sack(p.x, p.y, k, s.f, s.dreh, .72); }); g.restore();
 }
 function jotiMalen() {
   schatten(255, 752, 175, 24); g.fillStyle = '#c98343'; g.beginPath(); g.roundRect(120, 572, 270, 168, 16); g.fill(); g.strokeStyle = '#8a5426'; g.lineWidth = 6; g.stroke(); g.strokeStyle = 'rgba(110,60,20,.4)'; g.lineWidth = 4; [628, 684].forEach((y) => { g.beginPath(); g.moveTo(126, y); g.lineTo(384, y); g.stroke(); });
   if (jotiBild.da()) { const h = 455, b = h * jotiBild.naturalWidth / jotiBild.naturalHeight, hops = phase !== 'spiel' ? Math.abs(Math.sin(K.zeit * 8)) * 18 : rufZeit < .5 ? Math.sin(rufZeit * 6.3) * 10 : 0; g.drawImage(jotiBild, 255 - b / 2, 304 - Math.max(0, hops), b, h); }
   if (phase !== 'spiel') return; const s = Math.min(1, rufZeit * 5), z = 1 + Math.max(0, .5 - rufZeit) * Math.sin(rufZeit * 25) * .2; g.save(); g.translate(425, 330); g.scale(s * z, s * z);
-  g.fillStyle = '#fff'; g.strokeStyle = FARBE[ruf][1]; g.lineWidth = 6; g.beginPath(); g.roundRect(-78, -78, 156, 144, 40); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-60, 48); g.lineTo(-108, 78); g.lineTo(-34, 64); g.closePath(); g.fill(); g.strokeStyle = FARBE[ruf][1]; g.beginPath(); g.moveTo(-66, 46); g.lineTo(-108, 78); g.lineTo(-34, 66); g.stroke(); sack(0, -6, 1.05, ruf, Math.sin(K.zeit * 3) * .12); g.restore();
+  g.fillStyle = '#fff'; const rand = RUNDEN[runde].merken ? '#7049b8' : FARBE[ruf][1]; g.strokeStyle = rand; g.lineWidth = 6; g.beginPath(); g.roundRect(-78, -78, 156, 144, 40); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-60, 48); g.lineTo(-108, 78); g.lineTo(-34, 64); g.closePath(); g.fill(); g.strokeStyle = rand; g.beginPath(); g.moveTo(-66, 46); g.lineTo(-108, 78); g.lineTo(-34, 66); g.stroke(); if (RUNDEN[runde].merken) {
+    const n = Math.floor(zeigen - .35); if (sagt) { if (n >= 0 && n < folge.length && (zeigen - .35) % 1 < .82) sack(0, -14, 1, folge[n], Math.sin(K.zeit * 5) * .1); } else { g.fillStyle = '#7049b8'; g.font = '900 78px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, -18); }
+    folge.forEach((f, i) => { const x = (i - (folge.length - 1) / 2) * 30; g.fillStyle = !sagt && i < pos ? FARBE[f][0] : 'rgba(112,73,184,.25)'; g.beginPath(); g.arc(x, 46, i === (sagt ? n : pos) ? 12 : 9, 0, 7); g.fill(); });
+  } else sack(0, -6, 1.05, ruf, Math.sin(K.zeit * 3) * .12); g.restore();
 }
 function regalMalen() {
   const R = RUNDEN[runde], n = R.farben.length, b = n * 150 + 30; g.fillStyle = 'rgba(60,30,10,.25)'; g.beginPath(); g.roundRect(900 - b / 2, 812, b, 80, 22); g.fill(); g.fillStyle = '#c98343'; g.beginPath(); g.roundRect(900 - b / 2, 838, b, 50, 18); g.fill(); g.strokeStyle = '#fff3d6'; g.lineWidth = 5; g.stroke();
   R.farben.forEach((f, i) => { const x = regalX(i), da = hand === f, w = falsch[f] || 0; if (flug && flug.f === f) return; const y = 828 - (da ? 34 + Math.sin(K.zeit * 7) * 6 : 0) - (f === ruf && w ? Math.abs(Math.sin(w * 12)) * 26 : 0); if (da) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x, y, 66, 0, 7); g.fill(); } sack(x + (f !== ruf && w ? Math.sin(w * 50) * 9 : 0), y, da ? 1.1 : .95, f, da ? Math.sin(K.zeit * 5) * .08 : 0); });
 }
 function anzeige() {
-  const z = RUNDEN[runde].ziel; K.pille(24, 18, 300); g.fillStyle = 'rgba(150,130,170,.35)'; g.beginPath(); g.roundRect(100, 38, 204, 28, 14); g.fill(); g.save(); g.beginPath(); g.roundRect(100, 38, 204, 28, 14); g.clip(); const v = g.createLinearGradient(100, 0, 304, 0); v.addColorStop(0, '#ffd23f'); v.addColorStop(1, '#ff7ab8'); g.fillStyle = v; g.fillRect(100, 38, 204 * zeigtPunkte / z, 28); g.restore(); sack(64, 52, .5, ruf || 'rot', 0);
-  K.pille(24, 98, 222); const s = runde + (phase === 'spiel' ? 0 : 1); for (let i = 0; i < 3; i++) { g.fillStyle = i < s ? '#ffc928' : 'rgba(154,166,180,.45)'; stern(74 + i * 61, 134, 25); }
+  const z = RUNDEN[runde].ziel; K.pille(24, 18, 300); g.fillStyle = 'rgba(150,130,170,.35)'; g.beginPath(); g.roundRect(100, 38, 204, 28, 14); g.fill(); g.save(); g.beginPath(); g.roundRect(100, 38, 204, 28, 14); g.clip(); const v = g.createLinearGradient(100, 0, 304, 0); v.addColorStop(0, '#ffd23f'); v.addColorStop(1, '#ff7ab8'); g.fillStyle = v; g.fillRect(100, 38, 204 * zeigtPunkte / z, 28); g.restore(); g.fillStyle = '#ffc21a'; stern(64, 53, 24);
 }
 function pokal(x, y, s) {
   g.save(); g.translate(x, y); g.scale(s, s); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); });
@@ -134,12 +175,20 @@ function malen() {
   if (phase === 'spiel' || phase === 'pause') regalMalen();
   if (flug) { const q = flug, u = q.t, x = q.x0 + (q.zx - q.x0) * u, y = q.y0 + (q.zy - q.y0) * u - 210 * 4 * u * (1 - u) * .75; schatten(x, q.y0 + (q.zy - q.y0) * u + 14, 34, 13, .2); sack(x, y, 1.1 - u * .5 + Math.sin(u * Math.PI) * .12, q.f, q.dreh * u, 1 - u * .28); }
   if (phase === 'fest' || phase === 'fertig') { const a = Math.min(1, phasenZeit * 1.6 + (phase === 'fertig' ? 1 : 0)); pokal(900, 380 - (1 - a) * 420, 1.05); }
-  zahlen.forEach((q) => { g.globalAlpha = Math.min(1, q.t * 2); for (let i = 0; i < q.n; i++) { g.fillStyle = '#a86a00'; stern(q.x + (i - (q.n - 1) / 2) * 50, q.y + 3, 27); g.fillStyle = '#ffd23f'; stern(q.x + (i - (q.n - 1) / 2) * 50, q.y, 24); } g.globalAlpha = 1; }); anzeige();
-  if (phase === 'spiel' && !flug && K.zeit - letzterTipp > 3) { if (!hand) K.hand(regalX(RUNDEN[runde].farben.indexOf(ruf)), 830); else { const z = zielPunkt(); if (z) K.hand(z.x, z.y); } }
+  zahlen.forEach((q) => { if (RUNDEN[runde].merken && q.n !== 1) return; g.globalAlpha = Math.min(1, q.t * 2); for (let i = 0; i < q.n; i++) { g.fillStyle = '#a86a00'; stern(q.x + (i - (q.n - 1) / 2) * 50, q.y + 3, 27); g.fillStyle = '#ffd23f'; stern(q.x + (i - (q.n - 1) / 2) * 50, q.y, 24); } g.globalAlpha = 1; }); anzeige();
+  if (phase === 'spiel' && !flug && !sagt && K.zeit - letzterTipp > (RUNDEN[runde].merken && !hand ? 8 : 3)) { if (!hand) K.hand(regalX(RUNDEN[runde].farben.indexOf(ruf)), 830); else { const z = zielPunkt(); if (z) K.hand(z.x, z.y); } }
 }
 function grasSack(s) { g.globalAlpha = Math.min(1, 7 - s.t); schatten(s.x, s.y + 18, 38, 13); sack(s.x, s.y, .62, s.f, s.dreh, .75); g.globalAlpha = 1; }
+// ---------- Serien-Knöpfe ----------
+const SERIE = { de: 'Serie', en: 'Set', el: 'Σειρά' }, gruppe = document.createElement('div'); gruppe.style.cssText = 'display:flex;gap:6px';
+for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.className = 'knopf'; b.style.cssText = 'border:0;cursor:pointer;font-family:inherit'; b.addEventListener('click', () => serieWaehlen(i)); gruppe.appendChild(b); }
+document.getElementById('titel').after(gruppe);
+function knoepfe() { const w = SERIE[localStorage.getItem('kekswelt-sprache')] || SERIE.de; [...gruppe.children].forEach((b, i) => { b.textContent = `${innerHeight < 480 ? '' : w + ' '}${i + 1}`; b.setAttribute('aria-label', `${w} ${i + 1}`); b.setAttribute('aria-pressed', i === serie); b.style.background = i === serie ? '#e0438f' : '#fff'; b.style.color = i === serie ? '#fff' : '#a02468'; b.style.boxShadow = 'inset 0 0 0 2px #e0438f'; }); }
+function serieWaehlen(i) { serie = i; RUNDEN = SERIEN[i]; localStorage.setItem('kekswelt-saeckchen-serie', i); K.ende(false); knoepfe(); neu(); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knoepfe, 0)); addEventListener('resize', knoepfe); knoepfe();
 neu();
-K.start({ schritt, malen, tipp, nochmal: neu });
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; zahlen = []; rundeHolen(i); } });
+K.start({ schritt, malen, tipp, nochmal: () => serieWaehlen((serie + 1) % 4) });   // „nochmal“ bringt gleich die nächste Serie
 </script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
 </body>

@@ -16,7 +16,7 @@
 -->
 </head>
 <body>
-<script src="../spielkern.js"></script>
+<script src="../spielkern.js?v=2"></script>
 <script src="werfen.js"></script>
 <script>
 const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
@@ -112,7 +112,6 @@ function zwergMalen() {
 function anzeige() {
   const n = RUNDEN[runde].ziel, w = n > 8 ? 36 : 54; K.pille(24, 18, 48 + n * w);   // so viele Treffer fehlen noch
   for (let i = 0; i < n; i++) { const x = 66 + i * w; g.globalAlpha = i < punkte ? 1 : .4; g.fillStyle = i < punkte ? '#ffc21a' : '#4c3a78'; g.beginPath(); g.arc(x, 52, w * .37, 0, 7); g.fill(); g.globalAlpha = 1; if (i < punkte && RUNDEN[runde].sterne) { g.fillStyle = '#fff'; B.stern(x, 53, 11); } }
-  K.pille(24, 98, 222); const s = runde + (phase === 'spiel' ? 0 : 1); for (let i = 0; i < 3; i++) { g.fillStyle = i < s ? '#ffc928' : 'rgba(154,166,180,.45)'; B.stern(74 + i * 61, 134, 25); }
 }
 function malen() {
   if (regenbogen) { g.lineWidth = 24; ['#ff5c6c', '#ff9f3f', '#ffe14a', '#6fd06a', '#4fa8ff', '#9a6bf0'].forEach((f, i) => { g.globalAlpha = .62; g.strokeStyle = f; g.beginPath(); g.arc(640, 640, 610 - i * 23, Math.PI, Math.PI + Math.PI * regenbogen); g.stroke(); }); g.globalAlpha = 1; }
@@ -120,6 +119,7 @@ function malen() {
   if (phase === 'spiel' && !B.wartet && K.zeit - letzterTipp > 3) { const z = zielPunkt(); if (z) K.hand(...z); }
 }
 neu();
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; regenbogen = 0; B.leeren(); rundeHolen(i); } });
 K.start({ schritt, malen, tipp, nochmal: neu });
 </script>
 <script src="spiele.js?v=3"></script>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jotis Dart · Kikis Kekswelt</title>
+<!--
+  Jotis Dart (Wunsch von Tea): Der Pfeil trifft genau das, was man antippt. Wer nicht zielt, trifft nicht.
+  Vier Serien mit je drei Runden (Ordnung von Tea, 25.12.2026), siehe PLAN unten:
+  1 normale Dartscheibe (echte Punkte / gezeigte Zahl treffen / bis 501, schaukelt schneller), 2 drei kleine Scheiben, 3 gezeigtes Zeichen treffen (Herz, Eis, Smiley, Obst), 4 Ballons.
+  Was man antippt, wird getroffen, auch wenn es sich weiterbewegt. Daneben getippt ist daneben.
+  Ballon-Runden: ganz viele Ballons; ein Tipp = ein Pfeil, und der trifft den angetippten Ballon (Tea).
+  Pfeile daneben bleiben kurz in der Wand stecken und fallen herunter. Nichts geht verloren, man kann nicht verlieren. Zum Schluss Pokal, 3 Bonbons, 1 Lolli.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=2"></script>
+<script>
+const K = SpielKern({ haus: 'lolli', bild: '../bilder/lolli-garten/lolli-1.webp', hinten: '../bilder/zimmer-haeuser/lolli.webp',
+  titel: { de: 'Jotis Dart', en: 'Joti’s Darts', el: 'Τα βελάκια του Τζότι' },
+  spiel: { de: 'Dart: Tippe dorthin, wo der Pfeil treffen soll.', en: 'Darts: tap where the dart should land.', el: 'Βελάκια: πάτα εκεί που θέλεις να πετύχει το βελάκι.' } });
+const { g, W, H } = K;
+const ZAHLEN = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5], RAEDER = [['keks', 'lolli', 'stern', 'bonbon', 'herz', 'smiley', 'eis', 'donut'], ['🍓', '🍌', '🍒', '🍋', '🍉', '🍇', '🍍', '🍏'], ['🎸', '🎧', '🛹', '👟', '🎮', '🏀', '🎵', '🍕'], ['keks', 'lolli', 'stern', 'bonbon', 'herz', 'smiley', 'eis', 'donut']], LECKER = ['🍪', '🍩', '🧁', '🍭', '🍦', '🍉', '🍓', '🍕'];
+let FELDER = RAEDER[0], serie = 0, wahl = Math.min(3, Math.max(0, Number(localStorage.getItem('kekswelt-dart-serie')) || 0));
+// PLAN[Serie][Runde] = [Spielart, Teil, Ziel, Tempo]; Spielart und Teil heißen im Code serie und runde
+const PLAN = [[[0, 0, 301, 1], [1, 0, 12, 1], [0, 0, 501, 1.6]], [[3, 0, 30, 1], [2, 0, 40, 1], [3, 0, 50, 1.7]], [[0, 1, 12, 1], [3, 1, 15, 1], [1, 1, 15, 1], [3, 2, 20, 1.15]], [[0, 2, 50, 1], [1, 2, 25, 1], [2, 2, 45, 1]]];
+let ziel = 1, tempo = 1, stufe = 0;
+const FLUG = .36, R = 152 /* hängt hinten an der Wand (Tea) */, GR = R / 262, HAND = { x: 800, y: 960 }, BALLON = ['#ff5fae', '#2f8ee0', '#ff9a1f', '#9a6bf0', '#1fb5a8', '#53c46a'];
+let runde, phase, phasenZeit, uhr, punkte, zeigt, pfeile, stecken, zahlen, ballons, naechster, rufF, rufZeit, radW, radV, letzterTipp, gab, zitter, wurfZeit;
+// phase: 'spiel', 'pause', 'fest', 'fertig'
+const scheibe = (t = 0) => { if (runde === 0) { const w = Math.sin((uhr + t) * 1.15) * .13; return { x: 870 + Math.sin(w) * 1000, y: -688 + Math.cos(w) * 1000, w: -w }; } return { x: 870 + (serie === 1 ? Math.sin((uhr + t) * .8) * 170 : 0), y: 316, w: radW + radV * t }; };
+// Serie 3, Runde 1: drei Scheiben (Punkte, Größe, Bahn)
+const KLEIN = [[1, 76, .8, 930, 230, 432], [2, 56, 1.2, 930, 260, 296], [3, 40, 1.8, 930, 280, 190]], klein = (i, t = 0) => { const [, , v, x, a, y] = KLEIN[i]; return { x: x + Math.sin((uhr + t) * v + i * 2) * a, y }; };
+// Serie 4: drei Tafeln in einer Reihe
+let tafeln = []; const TR = 88;
+const tafel = (i, t = 0) => { const z = uhr + t; return runde === 0 ? { x: 660 + i * 235, y: 300 + Math.sin(z * 1.5 + i * 2.1) * 72 } : runde === 1 ? { x: 645 + i * 205 + Math.sin(z * .9) * 85, y: 300 } : { x: 645 + i * 205 + Math.sin(z * 1.4) * 85, y: 300 + Math.sin(z * 2.2 + i * 2.1) * 55 }; };
+function tafelnNeu() { const f = [...FELDER].sort(() => Math.random() - .5).slice(0, 3); tafeln = f; const w = f.filter((q) => q !== rufF); rufF = w[Math.floor(Math.random() * w.length)]; rufZeit = 0; K.klang(660, .1, 'triangle', .1, 880); K.klang(880, .14, 'triangle', .1, 1100, .1); }
+function rufen() { const f = (runde === 0 ? ZAHLEN : runde === 2 ? BALLON.slice(0, 5) : FELDER).filter((q) => q !== rufF); rufF = f[Math.floor(Math.random() * f.length)]; rufZeit = 0; K.klang(660, .1, 'triangle', .1, 880); K.klang(880, .14, 'triangle', .1, 1100, .1); }
+function rundeHolen(i) { stufe = i; [serie, runde, ziel, tempo] = PLAN[wahl][i]; FELDER = RAEDER[serie]; uhr = 0; punkte = zeigt = 0; phase = 'spiel'; phasenZeit = 0; pfeile = []; stecken = []; ballons = []; naechster = 0; radW = 0; radV = [.75, .9, 1.5, 0][serie]; zitter = 0; rufZeit = 0; letzterTipp = K.zeit; rufF = null; if (serie === 3) { if (runde) tafelnNeu(); } else if (runde === 1 || serie === 1) rufen(); }
+function neu() { zahlen = []; gab = false; wurfZeit = -9; rundeHolen(0); }
+function zielPunkt() {
+  if (serie === 3) { const c = tafel(runde ? tafeln.indexOf(rufF) : Math.floor(uhr) % 3); return [c.x, c.y]; }
+  if (runde === 0 && serie === 2) { const s = klein(1); return [s.x, s.y]; }
+  if (runde === 0) { const s = scheibe(); if (serie === 0) return [s.x, s.y]; const w = ZAHLEN.indexOf(rufF) * Math.PI / 10 - Math.PI / 2 + s.w; return [s.x + Math.cos(w) * R * .75, s.y + Math.sin(w) * R * .75]; }
+  if (runde === 1) { const s = scheibe(), w = s.w + (FELDER.indexOf(rufF) + .5) * Math.PI / 4 - Math.PI / 2; return [s.x + Math.cos(w) * R * .62, s.y + Math.sin(w) * R * .62]; }
+  const b = ballons.find((q) => !q.saust && q.y < 760 && q.y > 220 && (serie !== 1 || q.f === rufF)); return b ? [b.x, b.y] : null;
+}
+const wieg = (b, t = 0) => Math.sin((uhr + t) * 1.7 + b.ph) * 22;
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); K.klang(700 + Math.random() * 500, .12, 'triangle', .08); return; }
+  if (phase !== 'spiel' || K.zeit - wurfZeit < .05) return; if (taste) { const z = zielPunkt(); if (!z) return; [x, y] = z; }
+  wurfZeit = K.zeit; K.rauschen(.13, 2600, .2); K.klang(700, .12, 'triangle', .06, 1300); const f = () => BALLON[Math.floor(Math.random() * 6)];
+  if (runde === 2 && serie !== 3) {
+    const frei = ballons.filter((b) => !b.saust && !pfeile.some((q) => q.b === b)), weit = (b) => Math.hypot(b.x - x, b.y - y) - b.r, reihe = frei.filter((b) => b.y > 60 && b.y < 890).sort((a, b) => weit(a) - weit(b)), b = reihe[0];
+    if (!b || weit(b) > 45) { pfeile.push({ zx: x, zy: Math.min(860, y), t: 0, f: f() }); return; }
+    pfeile.push({ zx: b.x, zy: b.y, b, t: 0, f: f() }); return;
+  }
+  pfeile.push({ zx: x, zy: Math.min(860, y), haelt: festhalten(x, y), t: 0, f: f() });
+}
+// Merkt sich, was angetippt wurde; der Pfeil fliegt mit, wenn es sich weiterbewegt
+function festhalten(x, y) {
+  if (serie === 3 || serie === 2 && runde === 0) { const wo = serie === 3 ? tafel : klein, r = (i) => (serie === 3 ? TR : KLEIN[i][1]) + 10, i = [2, 1, 0].find((k) => { const c = wo(k); return Math.hypot(x - c.x, y - c.y) < r(k); }); if (i === undefined) return null; const c = wo(i), dx = (x - c.x) * .9, dy = (y - c.y) * .9; return () => { const q = wo(i); return [q.x + dx, q.y + dy]; }; }
+  const c = scheibe(), r = Math.hypot(x - c.x, y - c.y), w = Math.atan2(y - c.y, x - c.x) - c.w; if (r > R * 1.12) return null; return () => { const q = scheibe(); return [q.x + Math.cos(w + q.w) * r, q.y + Math.sin(w + q.w) * r]; };
+}
+const tock = () => { K.klang(230, .07, 'square', .08, 120); K.rauschen(.05, 900, .4); };
+function wert(n, x, y, text) { zahlen.push({ text: text || '+' + n, x, y, t: 1.4 }); punkte = Math.min(ziel, punkte + n); }
+const freude = (stark) => [659, 784, 1047, 1319].slice(0, stark ? 4 : 2).forEach((f, i) => K.klang(f, .2, 'triangle', .11, null, i * .07));
+let letzterFurz = -9; function furz(d = 1.1) { for (let i = 0; i < d * 14; i++) K.klang(150 + Math.random() * 90 - i * 3, .07, 'sawtooth', .06, 90, i * .07); K.rauschen(d * .8, 700, .16); }   // der Ballon pupst sich leer
+function landen(q) {
+  const { zx: x, zy: y, f } = q;
+  if (serie === 3) {
+    const i = [0, 1, 2].find((k) => { const c = tafel(k); return Math.hypot(x - c.x, y - c.y) < TR + 4; }); if (i === undefined) { stecken.push({ wand: true, x, y, f, t: 0 }); tock(); return; }
+    const c = tafel(i), r = Math.hypot(x - c.x, y - c.y); tock(); stecken.push({ dx: x - c.x, dy: y - c.y, i, f, t: 0 });
+    if (runde === 0) { const p = r < TR * .28 ? 3 : r < TR * .62 ? 2 : 1; wert(p, x, y - 50); K.raus(x, y, 'keks'); K.konfetti(x, y, 16 * p, 1.1); freude(p === 3); return; }
+    if (tafeln[i] === rufF) { wert(1, x, y - 60); K.raus(x, y, 'keks'); K.raus(x + 30, y, 'keks'); K.konfetti(x, y, 50, 1.2); freude(true); stecken = stecken.filter((q) => q.wand); tafelnNeu(); } else { K.klang(300, .14, 'triangle', .11, 220, .04); K.klang(220, .2, 'triangle', .11, 150, .18); } return;
+  }
+  if (runde === 2) {
+    const b = q.b; if (b && (!ballons.includes(b) || b.saust)) return;
+    if (!b) { stecken.push({ wand: true, x, y, f, t: 0 }); tock(); return; }
+    if (serie === 2) { ballons.splice(ballons.indexOf(b), 1); K.konfetti(x, y, b.art === 'gold' ? 60 : 24, 1.1); K.rauschen(.09, 2400, .5); wert(b.art === 'gold' ? 3 : 1, b.x, b.y - 60); if (punkte % 4 === 0) K.raus(b.x, b.y, 'keks'); freude(b.art === 'gold'); return; }
+    if (serie === 1) { ballons.splice(ballons.indexOf(b), 1); K.rauschen(.09, 3000, .7); if (b.f !== rufF) { furz(.5); return; } K.konfetti(b.x, b.y, 40, 1.1); wert(1, b.x, b.y - 60); if (punkte % 4 === 0) K.raus(b.x, b.y, 'keks'); freude(true); if (punkte % 5 === 0) rufen(); return; }
+    if (b.art === 'smiley') { b.saust = 1.5; b.vx = (Math.random() < .5 ? -1 : 1) * 700; b.vy = -500; if (K.zeit - letzterFurz > .5) { letzterFurz = K.zeit; furz(.8); } wert(2, b.x, b.y - 90); if (punkte % 4 === 0) K.raus(b.x, b.y, 'keks'); return; }
+    ballons.splice(ballons.indexOf(b), 1); K.rauschen(.09, 3000, .7); K.klang(900, .06, 'square', .08, 200); K.konfetti(b.x, b.y, b.art === 'gold' ? 60 : 26, 1.1); wert(b.art === 'gold' ? 3 : 1, b.x, b.y - 60); if (punkte % 4 === 0) K.raus(b.x, b.y, 'keks'); if (b.art === 'gold') { K.raus(b.x + 30, b.y, 'keks'); freude(true); } return;
+  }
+  if (runde === 0 && serie === 2) {
+    const i = [2, 1, 0].find((k) => { const c = klein(k); return Math.hypot(x - c.x, y - c.y) < KLEIN[k][1] + 5; }); if (i === undefined) { stecken.push({ wand: true, x, y, f, t: 0 }); tock(); return; }
+    const c = klein(i); tock(); stecken.push({ dx: x - c.x, dy: y - c.y, i, f, t: 0 }); wert(KLEIN[i][0], x, y - 50); K.raus(x, y, 'keks'); K.konfetti(x, y, 20 + i * 25, 1.1); freude(i > 0); return;
+  }
+  const s = scheibe(), dx = x - s.x, dy = y - s.y, r = Math.hypot(dx, dy) / R, w = Math.atan2(dy, dx) - s.w;
+  if (r > 1.1) { stecken.push({ wand: true, x, y, f, t: 0 }); tock(); K.klang(330, .16, 'triangle', .08, 240, .1); return; }
+  tock(); zitter = 1; stecken.push({ r: r * R, w, f, t: 0 }); const teil = (n) => ((Math.floor((w + Math.PI / 2) / (2 * Math.PI) * n + (n === 20 ? .5 : 0)) % n) + n) % n;
+  if (runde === 0) {
+    const z = ZAHLEN[teil(20)], p = r < .07 ? 50 : r < .16 ? 25 : r > .56 && r < .66 ? z * 3 : r > .9 && r < 1.0 ? z * 2 : r < .9 ? z : 0;
+    if (serie === 1) { if (p && p < 25 && z === rufF) { wert(1, x, y - 40); K.konfetti(x, y, 50, 1.2); K.raus(x, y, 'keks'); K.raus(x + 30, y, 'keks'); freude(true); rufen(); } else { K.klang(300, .14, 'triangle', .11, 220, .04); K.klang(220, .2, 'triangle', .11, 150, .18); } return; }
+    if (!p) return; wert(p, x, y - 40, String(p)); if (p >= 25) { K.konfetti(x, y, p === 50 ? 90 : 40, 1.2); freude(true); K.raus(x, y, 'keks'); if (p === 50) { K.raus(x + 30, y, 'keks'); } } else freude(false);
+  } else if (r < 1 && r > .14 && FELDER[teil(8)] === rufF) { wert(1, x, y - 50); K.raus(x, y, 'keks'); K.raus(x + 30, y, 'keks'); K.konfetti(x, y, 50, 1.2); freude(true); radV = (radV > 0 ? -1 : 1) * ([.7, .8, 1.4, 0][serie] + punkte * .08); rufen(); }
+  else { K.klang(300, .14, 'triangle', .11, 220, .04); K.klang(220, .2, 'triangle', .11, 150, .18); }
+}
+function schritt(dt) {
+  phasenZeit += dt; rufZeit += dt; if (phase === 'spiel') { uhr += dt * tempo; radW += radV * dt; } zitter = Math.max(0, zitter - dt * 3); zeigt += (punkte - zeigt) * Math.min(1, dt * 7);
+  for (let i = pfeile.length - 1; i >= 0; i--) { const q = pfeile[i]; q.t += dt / (q.b || runde === 2 && serie !== 3 ? .2 : FLUG); if (q.b) { q.zx = q.b.x; q.zy = q.b.y; } const z = q.haelt && phase === 'spiel' && q.haelt(); if (z) [q.zx, q.zy] = z; if (q.t >= 1) { pfeile.splice(i, 1); if (phase === 'spiel') landen(q); } }
+  stecken.forEach((s) => { s.t += dt; if (s.wand && s.t > .7) { s.vy = (s.vy || 0) + 1500 * dt; s.y += s.vy * dt; } }); stecken = stecken.filter((s) => !(s.wand && s.y > 1000)); const drin = stecken.filter((s) => !s.wand); if (drin.length > 5) stecken.splice(stecken.indexOf(drin[0]), 1);
+  if (serie === 3) { /* keine Ballons */ } else if (runde === 2 && phase === 'spiel' && serie === 2) {   // Leckereien fliegen in hohem Bogen durchs Zimmer
+    naechster -= dt; if (naechster <= 0) { naechster = .2 + Math.random() * .16; const gold = Math.random() < .14, x = 430 + Math.random() * 850; ballons.push({ x, y: 960, r: 62, vx: (830 - x) * .45 + (Math.random() - .5) * 200, vy: -1080 - Math.random() * 170, art: gold ? 'gold' : 'lecker', bild: gold ? '🎁' : LECKER[Math.floor(Math.random() * 8)], ph: Math.random() * 6, dreh: 0 }); }
+  } else if (runde === 2 && phase === 'spiel') {
+    naechster -= dt; if (naechster <= 0) { naechster = .13 + Math.random() * .13; const z = serie === 1 ? 1 : Math.random(), art = z < .07 ? 'gold' : z < .28 ? 'smiley' : 'bunt'; ballons.push({ x: 330 + Math.random() * 1050, y: 980, r: art === 'gold' ? 46 : 58 + Math.random() * 14, v: art === 'gold' ? 330 : 170 + Math.random() * 110, art, f: art === 'gold' ? '#ffc21a' : art === 'smiley' ? '#ffd84a' : serie === 1 ? (Math.random() < .4 ? rufF : BALLON[Math.floor(Math.random() * 5)]) : BALLON[Math.floor(Math.random() * 6)], ph: Math.random() * 6, dreh: 0 }); }
+  }
+  ballons.forEach((b) => { if (b.bild) { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.dreh += dt * (b.ph - 3); } else if (b.saust) { b.saust -= dt; b.vx += Math.sin(K.zeit * 17 + b.ph) * 5200 * dt; b.vy += Math.cos(K.zeit * 13 + b.ph) * 5200 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.x < 80 || b.x > 1520) b.vx *= -1; if (b.y < 80 || b.y > 820) b.vy *= -1; b.x = Math.max(80, Math.min(1520, b.x)); b.y = Math.max(80, Math.min(820, b.y)); b.r = Math.max(12, b.r - 36 * dt); b.dreh = Math.atan2(b.vy, b.vx) + Math.PI / 2; } else { const a = wieg(b, -dt); b.x += wieg(b) - a; b.y -= b.v * dt; } });
+  ballons = ballons.filter((b) => !(b.bild && b.y > 1000) && b.y > -120 && !(b.saust !== undefined && b.saust <= 0));
+  for (let i = zahlen.length - 1; i >= 0; i--) { zahlen[i].t -= dt; zahlen[i].y -= dt * 50; if (zahlen[i].t <= 0) zahlen.splice(i, 1); }
+  if (phase === 'spiel' && punkte >= ziel) { phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(400, 250, 90, 1.5); K.konfetti(1200, 250, 90, 1.5); }
+  if (phase === 'pause' && phasenZeit > 2.3) { if (stufe < PLAN[wahl].length - 1) rundeHolen(stufe + 1); else { phase = 'fest'; phasenZeit = 0; ballons = []; K.fanfare(); } }
+  if (phase === 'fest') { if (phasenZeit > .7 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(740 + i * 55, 330, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); } if (phasenZeit > 3 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+
+// ---------- Zeichnen ----------
+function stern(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath(); g.fill(); }
+function gesicht(r) { g.fillStyle = '#5a2f12'; [-1, 1].forEach((s) => { g.beginPath(); g.ellipse(s * r * .32, -r * .15, r * .1, r * .15, 0, 0, 7); g.fill(); }); g.strokeStyle = '#5a2f12'; g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.arc(0, r * .05, r * .45, .3, Math.PI - .3); g.stroke(); }
+function zeichen(n, x, y, s) {
+  if (typeof n === 'number') { g.save(); g.fillStyle = '#7049b8'; g.font = `900 ${66 * s}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x, y + 4); g.restore(); return; }
+  if (n[0] === '#') { ballonMalen({ x, y: y - 6, r: 34 * s, f: n, ph: 0, dreh: .001 }); return; }
+  g.save(); g.translate(x, y); if (n.charCodeAt(0) > 255) { g.font = `${50 * s}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(n, 0, 4); g.restore(); return; }
+  if (n === 'keks') K.keks(0, 0, 1.5 * s); else if (n === 'bonbon') K.bonbon(0, 0, 1.6 * s, '#ff5fae'); else if (n === 'lolli') K.lolli(0, 0, 1.5 * s);
+  else if (n === 'stern') { g.fillStyle = '#fff'; stern(0, 0, 36 * s); g.fillStyle = '#ffb800'; stern(0, 0, 29 * s); }
+  else if (n === 'herz') { g.scale(s, s); g.fillStyle = '#e8263f'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 28); g.bezierCurveTo(-46, -4, -26, -36, 0, -14); g.bezierCurveTo(26, -36, 46, -4, 0, 28); g.stroke(); g.fill(); }
+  else if (n === 'smiley') { g.fillStyle = '#ffd84a'; g.strokeStyle = '#d99a00'; g.lineWidth = 3 * s; g.beginPath(); g.arc(0, 0, 29 * s, 0, 7); g.fill(); g.stroke(); gesicht(29 * s); }
+  else if (n === 'eis') { g.scale(s, s); g.fillStyle = '#e0a050'; g.beginPath(); g.moveTo(-18, 0); g.lineTo(18, 0); g.lineTo(0, 38); g.fill(); g.fillStyle = '#ff9fd0'; g.beginPath(); g.arc(0, -10, 21, 0, 7); g.fill(); g.fillStyle = '#e8263f'; g.beginPath(); g.arc(4, -32, 7, 0, 7); g.fill(); }
+  else { g.strokeStyle = '#c98343'; g.lineWidth = 24 * s; g.beginPath(); g.arc(0, 0, 18 * s, 0, 7); g.stroke(); g.strokeStyle = '#ff7ab8'; g.lineWidth = 16 * s; g.beginPath(); g.arc(0, 0, 18 * s, 0, 7); g.stroke(); ['#fff', '#ffe14a', '#4fa8ff', '#fff', '#6fd06a', '#ffe14a'].forEach((f, i) => { g.fillStyle = f; g.beginPath(); g.arc(Math.cos(i * 1.05) * 18 * s, Math.sin(i * 1.05) * 18 * s, 3 * s, 0, 7); g.fill(); }); }
+  g.restore();
+}
+function pfeilMalen(x, y, s, f, dreh = 0) {   // von schräg hinten: Spitze steckt im Ziel, Federn zeigen zum Spieler
+  g.save(); g.translate(x, y); g.rotate(dreh); g.scale(s, s); g.lineCap = 'round'; g.strokeStyle = '#dfe4ea'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(9, 26); g.stroke(); g.strokeStyle = '#6a7380'; g.lineWidth = 13; g.beginPath(); g.moveTo(11, 32); g.lineTo(24, 68); g.stroke(); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.moveTo(26, 74); g.lineTo(36, 104); g.stroke();
+  g.fillStyle = f; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; [[-1, .1], [1, 0]].forEach(([d]) => { g.beginPath(); g.moveTo(32, 92); g.lineTo(38 + d * 28, 118 - d * 8); g.lineTo(48 + d * 26, 148 - d * 8); g.lineTo(46, 134); g.closePath(); g.fill(); g.stroke(); }); g.restore();
+}
+function kleineMalen() {
+  KLEIN.forEach(([p, r], i) => { const c = klein(i); g.strokeStyle = 'rgba(122,74,34,.8)'; g.lineWidth = 4; g.beginPath(); g.moveTo(610, c.y); g.lineTo(1300, c.y); g.stroke(); });
+  KLEIN.forEach(([p, r], i) => { const c = klein(i); g.fillStyle = 'rgba(40,20,10,.3)'; g.beginPath(); g.arc(c.x + 5, c.y + 7, r, 0, 7); g.fill(); [[1, '#ff5fae'], [.8, '#fff'], [.6, '#2bb3b1'], [.4, '#fff']].forEach(([q, f]) => { g.fillStyle = f; g.beginPath(); g.arc(c.x, c.y, r * q, 0, 7); g.fill(); }); g.fillStyle = '#7049b8'; g.font = `900 ${r * .62}px "Segoe UI", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p, c.x, c.y + r * .04); });
+  stecken.filter((q) => !q.wand).forEach((q) => { const c = klein(q.i); pfeilMalen(c.x + q.dx, c.y + q.dy, .36, q.f, -.1); });
+}
+function reiheMalen() {
+  for (let i = 0; i < 3; i++) { const c = tafel(i), r = TR; g.strokeStyle = '#7a4a22'; g.lineWidth = 4; g.beginPath(); g.moveTo(c.x, 150); g.lineTo(c.x, c.y - r); g.stroke(); g.fillStyle = 'rgba(40,20,10,.3)'; g.beginPath(); g.arc(c.x + 6, c.y + 8, r, 0, 7); g.fill();
+    if (runde === 0) { [[1, '#2b2340'], [.86, ['#ff5fae', '#2f8ee0', '#ff9a1f'][i]], [.62, '#fff'], [.28, '#ff3f5f']].forEach(([q, f]) => { g.fillStyle = f; g.beginPath(); g.arc(c.x, c.y, r * q, 0, 7); g.fill(); }); }
+    else { g.fillStyle = '#fff'; g.strokeStyle = ['#ff5fae', '#2f8ee0', '#ff9a1f'][i]; g.lineWidth = 12; g.beginPath(); g.arc(c.x, c.y, r - 6, 0, 7); g.fill(); g.stroke(); zeichen(tafeln[i], c.x, c.y, 1.45); } }
+  stecken.filter((q) => !q.wand).forEach((q) => { const c = tafel(q.i); pfeilMalen(c.x + q.dx, c.y + q.dy, .4, q.f, -.1); });
+}
+function scheibeMalen() {
+  if (serie === 3) return reiheMalen();
+  if (runde === 0 && serie === 2) return kleineMalen();
+  const s = scheibe(); g.strokeStyle = '#7a4a22'; g.lineWidth = 4; if (runde === 0) [-1, 1].forEach((d) => { g.beginPath(); g.moveTo(870 + d * 95, 150); g.lineTo(s.x + Math.cos(s.w + (d < 0 ? Math.PI + .7 : -.7)) * R, s.y + Math.sin(s.w + (d < 0 ? Math.PI + .7 : -.7)) * R); g.stroke(); });
+  g.save(); g.translate(s.x + Math.sin(K.zeit * 45) * zitter * 3, s.y); g.fillStyle = 'rgba(40,20,10,.3)'; g.beginPath(); g.arc(7, 10, R * 1.14, 0, 7); g.fill(); g.rotate(s.w);
+  g.fillStyle = runde ? '#ffd23f' : '#1c1a24'; g.beginPath(); g.arc(0, 0, R * 1.14, 0, 7); g.fill(); g.strokeStyle = runde ? '#e0438f' : '#2bb3b1'; g.lineWidth = 6; g.stroke();
+  if (runde === 0) {
+    const ring = (a, b, f1, f2) => { for (let i = 0; i < 20; i++) { const w = (i - .5) * Math.PI / 10 - Math.PI / 2; g.fillStyle = i % 2 ? f1 : f2; g.beginPath(); g.arc(0, 0, R * b, w, w + Math.PI / 10); g.arc(0, 0, R * a, w + Math.PI / 10, w, true); g.fill(); } };
+    ring(.16, .56, '#fff1d6', '#2b2340'); ring(.66, .9, '#fff1d6', '#2b2340'); ring(.56, .66, '#2bb3b1', '#ff5fae'); ring(.9, 1, '#2bb3b1', '#ff5fae');
+    g.fillStyle = '#2bb3b1'; g.beginPath(); g.arc(0, 0, R * .16, 0, 7); g.fill(); g.fillStyle = '#ff3f5f'; g.beginPath(); g.arc(0, 0, R * .07, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; [.07, .16, .56, .66, .9, 1].forEach((q) => { g.beginPath(); g.arc(0, 0, R * q, 0, 7); g.stroke(); });
+    g.fillStyle = '#fff'; g.font = '800 15px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; ZAHLEN.forEach((z, i) => { const w = i * Math.PI / 10 - Math.PI / 2; g.fillText(z, Math.cos(w) * R * 1.07, Math.sin(w) * R * 1.07); });
+  } else {
+    FELDER.forEach((n, i) => { const w = i * Math.PI / 4 - Math.PI / 2; g.fillStyle = ['#fff6e0', '#bfeaff', '#ffd1e8', '#d6f5c9'][i % 4]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, w, w + Math.PI / 4); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); });
+    FELDER.forEach((n, i) => { const w = (i + .5) * Math.PI / 4 - Math.PI / 2; g.save(); g.translate(Math.cos(w) * R * .64, Math.sin(w) * R * .64); g.rotate(-s.w); zeichen(n, 0, 0, .74); g.restore(); });
+    g.fillStyle = '#e0438f'; g.beginPath(); g.arc(0, 0, R * .14, 0, 7); g.fill(); g.fillStyle = '#fff'; stern(0, 0, 12); for (let i = 0; i < 16; i++) { g.fillStyle = (i + Math.floor(K.zeit * 4)) % 2 ? '#fff' : '#ff9a1f'; g.beginPath(); g.arc(Math.cos(i * Math.PI / 8) * R * 1.07, Math.sin(i * Math.PI / 8) * R * 1.07, 5, 0, 7); g.fill(); }
+  }
+  g.restore(); stecken.filter((q) => !q.wand).forEach((q) => pfeilMalen(s.x + Math.cos(q.w + s.w) * q.r, s.y + Math.sin(q.w + s.w) * q.r, .4, q.f, -.1 + Math.sin(q.t * 40) * Math.max(0, .3 - q.t) * .5));
+}
+function ballonMalen(b) {
+  if (b.bild) { g.save(); g.translate(b.x, b.y); g.rotate(b.dreh); g.font = '108px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(b.bild, 0, 8); g.restore(); return; }
+  g.save(); g.translate(b.x, b.y); g.rotate(b.dreh || Math.sin(uhr * 1.7 + b.ph) * .08); const r = b.r; if (!b.saust) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, r * 1.15); g.quadraticCurveTo(14, r * 1.7, -4, r * 2.3); g.stroke(); } else { g.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(Math.sin(K.zeit * 30 + i) * 8, r * (1.5 + i * .45), 9 - i, 0, 7); g.fill(); } }
+  const v = g.createRadialGradient(-r * .32, -r * .4, r * .08, 0, 0, r * 1.15); v.addColorStop(0, '#fff'); v.addColorStop(.3, b.f); v.addColorStop(1, b.f); g.fillStyle = v; g.beginPath(); g.ellipse(0, 0, r * .86, r, 0, 0, 7); g.fill(); g.fillStyle = b.f; g.beginPath(); g.moveTo(0, r * .96); g.lineTo(-r * .14, r * 1.18); g.lineTo(r * .14, r * 1.18); g.fill(); if (b.art === 'smiley') gesicht(r * .8); if (b.art === 'gold') { g.fillStyle = '#fff'; stern(0, 0, r * .45); } g.restore();
+}
+// Hier sitzt NIE jemand im Zimmer: keine Kinder und keine Tiere, wo Pfeile fliegen (Tea, 25.12.2026). Was dran ist, zeigt eine Tafel an der Wand.
+function tafelMalen() {
+  if (phase !== 'spiel' || rufF === null) return; const s = Math.min(1, rufZeit * 5); g.save(); g.translate(1345, 262); g.scale(s * .8, s * .8); g.fillStyle = 'rgba(40,20,10,.3)'; g.beginPath(); g.roundRect(-94, -84, 200, 184, 34); g.fill(); g.fillStyle = '#fff'; g.strokeStyle = '#7049b8'; g.lineWidth = 9; g.beginPath(); g.roundRect(-100, -92, 200, 184, 34); g.fill(); g.stroke(); zeichen(rufF, 0, 0, 1.75 + Math.sin(K.zeit * 5) * .1); g.restore();
+}
+function anzeige() {
+  K.pille(24, 18, 330); g.fillStyle = 'rgba(150,130,170,.35)'; g.beginPath(); g.roundRect(44, 38, 200, 28, 14); g.fill(); g.save(); g.beginPath(); g.roundRect(44, 38, 200, 28, 14); g.clip(); const v = g.createLinearGradient(44, 0, 244, 0); v.addColorStop(0, '#ffd23f'); v.addColorStop(1, '#ff7ab8'); g.fillStyle = v; g.fillRect(44, 38, 200 * zeigt / ziel, 28); g.restore(); g.fillStyle = '#7049b8'; g.font = '800 38px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(punkte, 298, 54);
+}
+function pokal(x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); });
+  g.fillStyle = v; g.beginPath(); g.moveTo(-92, -150); g.lineTo(92, -150); g.bezierCurveTo(92, -40, 60, 6, 18, 18); g.lineTo(18, 56); g.lineTo(64, 72); g.lineTo(64, 96); g.lineTo(-64, 96); g.lineTo(-64, 72); g.lineTo(-18, 56); g.lineTo(-18, 18); g.bezierCurveTo(-60, 6, -92, -40, -92, -150); g.fill(); ['#ff5fae', '#fff', '#2bb3b1', '#fff', '#ff3f5f'].forEach((f, i) => { g.fillStyle = f; g.beginPath(); g.arc(0, -78, 44 - i * 9, 0, 7); g.fill(); }); g.restore();
+}
+function malen() {
+  tafelMalen(); if (runde < 2 || serie === 3) scheibeMalen(); stecken.filter((s) => s.wand).forEach((s) => pfeilMalen(s.x, s.y, .42, s.f, s.vy ? s.t * 2 : 0)); ballons.forEach(ballonMalen);
+  pfeile.forEach((q) => { const u = Math.max(0, q.t); if (q.t < 0) return; const x = HAND.x + (q.zx - HAND.x) * u, y = HAND.y + (q.zy - HAND.y) * u - 70 * 4 * u * (1 - u); pfeilMalen(x, y, 1.9 - 1.48 * u, q.f, (q.zx - HAND.x) / 1600 * -.5 * (1 - u)); });
+  if (phase === 'spiel') { const u = Math.min(1, (K.zeit - wurfZeit) * 4); pfeilMalen(800, 790 + (1 - u) * 150, 1.25, BALLON[1], -.32 + Math.sin(K.zeit * 2) * .03); }
+  if (phase === 'fest' || phase === 'fertig') pokal(830, 400 - (1 - Math.min(1, phasenZeit * 1.6 + (phase === 'fertig' ? 1 : 0))) * 440, 1.25);
+  zahlen.forEach((q) => { g.globalAlpha = Math.min(1, q.t * 2); g.font = '900 66px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 13; g.strokeStyle = '#7049b8'; g.strokeText(q.text, q.x, q.y); g.fillStyle = '#ffe14a'; g.fillText(q.text, q.x, q.y); g.globalAlpha = 1; }); anzeige();
+  if (phase === 'spiel' && !pfeile.length && K.zeit - letzterTipp > 3) { const z = zielPunkt(); if (z) K.hand(...z); }
+}
+// ---------- Serien-Knöpfe ----------
+const SERIE = { de: 'Serie', en: 'Set', el: 'Σειρά' }, gruppe = document.createElement('div'); gruppe.style.cssText = 'display:flex;gap:6px';
+for (let i = 0; i < 4; i++) { const b = document.createElement('button'); b.className = 'knopf'; b.style.cssText = 'border:0;cursor:pointer;font-family:inherit'; b.addEventListener('click', () => serieWaehlen(i)); gruppe.appendChild(b); }
+document.getElementById('titel').after(gruppe);
+function knoepfe() { const w = SERIE[localStorage.getItem('kekswelt-sprache')] || SERIE.de; [...gruppe.children].forEach((b, i) => { b.textContent = `${innerHeight < 480 ? '' : w + ' '}${i + 1}`; b.setAttribute('aria-label', `${w} ${i + 1}`); b.setAttribute('aria-pressed', i === wahl); b.style.background = i === wahl ? '#e0438f' : '#fff'; b.style.color = i === wahl ? '#fff' : '#a02468'; b.style.boxShadow = 'inset 0 0 0 2px #e0438f'; }); }
+function serieWaehlen(i) { wahl = i; localStorage.setItem('kekswelt-dart-serie', i); K.ende(false); knoepfe(); neu(); }
+document.getElementById('sprachgruppe').addEventListener('click', () => setTimeout(knoepfe, 0)); addEventListener('resize', knoepfe); knoepfe();
+neu();
+K.runden({ anzahl: () => PLAN[wahl].length, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : stufe), fertig: (i) => i < stufe || i === stufe && phase !== 'spiel', gehe: (i) => { gab = false; zahlen = []; rundeHolen(i); } });
+K.start({ schritt, malen, tipp, nochmal: () => serieWaehlen((wahl + 1) % 4) });   // „nochmal“ bringt gleich die nächste Serie
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

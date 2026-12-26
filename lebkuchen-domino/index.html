@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lebkuchen-Domino · Kikis Kekswelt</title>
+<!--
+  Lebkuchen-Domino im Café Krümelchen (Teas Idee vom 22.12.2026): Dominosteine aus Lebkuchen, die Augen sind Mandeln.
+  Man spielt mit Biskoti zusammen an einem Tisch. Eigene Steine liegen unten: antippen, was an ein Ende der Schlange passt (passende Steine stehen etwas höher).
+  Passt ein Stein an beide Enden, leuchten beide, und man tippt das Ende an. Passt nichts, holt man aus der Keksdose einen neuen Stein.
+  Ist die Dose leer und nichts passt, legt Biskoti ein Lebkuchenherz an: daran passt alles. Niemand kann verlieren und niemand bleibt hängen.
+  Hat Biskoti keine Steine mehr, klatscht er und man spielt gemütlich zu Ende. Sind die eigenen Steine alle gelegt, ist die Runde geschafft.
+  Runde 1: Mandeln 0 bis 4, fünf Steine. Runde 2: Mandeln 0 bis 6, sieben Steine. Runde 3: Süßigkeiten statt Mandeln, sieben Steine.
+  Zum Schluss Pokal, 3 Bonbons, 1 Lolli. Keine Schrift im Spiel. Leertaste spielt einen passenden Stein.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=2"></script>
+<script>
+const K = SpielKern({ haus: 'cafe', bild: '../bilder/biskoti-steht.webp', hinten: '../bilder/cafe-spiele/cafe-weich.webp',
+  titel: { de: 'Lebkuchen-Domino', en: 'Gingerbread Dominoes', el: 'Ντόμινο από μελόψωμο' },
+  spiel: { de: 'Domino: Tippe einen Lebkuchen an, der an ein Ende der Schlange passt.', en: 'Dominoes: tap a gingerbread tile that fits one end of the line.', el: 'Ντόμινο: πάτα ένα κομμάτι που ταιριάζει σε μια άκρη.' } });
+const { g, W, H } = K, biskotiBild = K.bild('../bilder/biskoti-steht.webp');
+const RUNDEN = [{ max: 4, hand: 5 }, { max: 6, hand: 7 }, { max: 6, hand: 7, suess: true }], L = 124, B = 62, HERZ = -1;
+const DOSE = { x: 150, y: 640 }, BISKOTI = { x: 1470, y: 560 };
+let runde, phase, phasenZeit, kette, hand, seine, dose, amZug, warte, waehlen, letzterTipp, gab, klatscht, holt;
+// Ein Stein: a/b = Augen links/rechts in der Schlange; x, y, w, s = Lage auf dem Bild, gleitet immer zu ziel
+const stein = (a, b) => ({ a, b, x: DOSE.x, y: DOSE.y, w: 0, s: .5, zappelt: 0 });
+const enden = () => (kette.length ? [kette[0].a, kette[kette.length - 1].b] : [null, null]);
+const passtAn = (q, ende) => { const e = enden()[ende]; return e === null || e === HERZ || q.a === e || q.b === e; };
+const passt = (q) => passtAn(q, 0) || passtAn(q, 1);
+function rundeHolen(i) {
+  runde = i; phase = 'spiel'; phasenZeit = 0; const R = RUNDEN[i]; dose = []; for (let a = 0; a <= R.max; a++) for (let b = a; b <= R.max; b++) dose.push(stein(a, b)); dose.sort(() => Math.random() - .5);
+  hand = dose.splice(0, R.hand); seine = dose.splice(0, R.hand); kette = []; waehlen = null; letzterTipp = K.zeit; klatscht = 0; holt = 0; warte = .9; amZug = 'start'; for (let k = 0; k < R.hand; k++) K.klang(500 + k * 60, .05, 'square', .03, 300, .1 + k * .07);
+}
+function neu() { gab = false; rundeHolen(0); }
+const klack = () => { K.klang(420, .05, 'square', .07, 210); K.rauschen(.06, 1600, .4); };
+function anlegen(q, ende) {
+  const e = enden()[ende]; if (ende === 0) { if (e !== null && e !== HERZ && q.b !== e) [q.a, q.b] = [q.b, q.a]; kette.unshift(q); } else { if (e !== null && e !== HERZ && q.a !== e) [q.a, q.b] = [q.b, q.a]; kette.push(q); }
+  q.neu = .8; klack(); waehlen = null;
+}
+function herzLegen() { const q = { a: HERZ, b: HERZ, herz: true, x: BISKOTI.x, y: BISKOTI.y, w: 0, s: .6, zappelt: 0, neu: 1 }; kette.push(q); klack(); [784, 988, 1175].forEach((f, i) => K.klang(f, .2, 'triangle', .1, null, i * .09)); K.konfetti(1250, 400, 30, 1); }
+function meinZug(q, ende) {
+  hand.splice(hand.indexOf(q), 1); anlegen(q, ende); K.klang(659, .14, 'triangle', .1); K.klang(880, .18, 'triangle', .1, null, .08); if (hand.length % 2 === 0) K.raus(q.x, q.y, 'keks'); letzterTipp = K.zeit;
+  if (!hand.length) { phase = 'pause'; phasenZeit = 0; klatscht = 3; K.fanfare(); K.konfetti(400, 250, 90, 1.5); K.konfetti(1200, 250, 90, 1.5); return; } amZug = 'biskoti'; warte = .95;
+}
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); K.klang(700 + Math.random() * 500, .12, 'triangle', .08); return; } if (phase !== 'spiel' || amZug !== 'ich') return;
+  if (taste) { const q = hand.find(passt); if (q) meinZug(q, passtAn(q, 1) ? 1 : 0); else doseHolen(); return; }
+  if (waehlen) { const e = [0, 1].map((i) => endeOrt(i)), d = e.map((p) => Math.hypot(x - p.x, y - p.y)), i = d[0] < d[1] ? 0 : 1; if (d[i] < 130) { meinZug(waehlen, i); return; } }
+  const q = hand.find((h, i) => { const p = handOrt(i); return Math.abs(x - p.x) < p.schritt / 2 && Math.abs(y - h.y) < L * p.s * .62; });
+  if (q) {
+    if (!passt(q)) { q.zappelt = .5; waehlen = null; K.klang(260, .1, 'triangle', .1, 210); K.klang(220, .13, 'triangle', .1, 170, .1); return; }
+    const beide = kette.length && passtAn(q, 0) && passtAn(q, 1) && enden()[0] !== enden()[1]; if (!beide) { meinZug(q, passtAn(q, 1) ? 1 : 0); return; } waehlen = waehlen === q ? null : q; K.klang(520, .1, 'triangle', .1, 760); return;
+  }
+  if (Math.hypot(x - DOSE.x, y - DOSE.y) < 130) { if (hand.some(passt)) { hand.filter(passt).forEach((h) => { h.zappelt = .4; }); K.klang(440, .1, 'triangle', .08); } else doseHolen(); }
+}
+function doseHolen() {   // ein Tipp auf die Dose holt so lange Steine, bis einer passt
+  if (!dose.length) return; let n = 0; do { const q = dose.pop(); q.x = DOSE.x; q.y = DOSE.y - 60; q.s = .5; hand.push(q); K.klang(600 + n * 90, .08, 'triangle', .09, 900, n * .12); n++; } while (dose.length && !hand.some(passt) && n < 4); holt = .5;
+}
+function biskotisZug() {
+  if (!seine.length) { amZug = 'ich'; return; } const q = seine.find(passt);
+  if (!q) { if (dose.length) { const d = dose.pop(); d.x = DOSE.x; d.y = DOSE.y; seine.push(d); K.klang(500, .07, 'triangle', .07, 700); if (passt(d)) { warte = .6; return; } } amZug = 'ich'; return; }
+  seine.splice(seine.indexOf(q), 1); q.x = BISKOTI.x; q.y = BISKOTI.y; q.s = .6; anlegen(q, passtAn(q, 1) ? 1 : 0); if (!seine.length) { klatscht = 2; K.klang(784, .15, 'triangle', .1); K.klang(988, .2, 'triangle', .1, null, .12); } amZug = 'ich'; letzterTipp = K.zeit;
+}
+// Schlange: höchstens neun Steine je Reihe, dann geht es in der nächsten Reihe zurück
+const JE = 9;
+function kettenOrt(i) { const n = kette.length, reihen = Math.ceil(n / JE), r = Math.floor(i / JE), k = i % JE, inReihe = reihen === 1 ? n : JE, x0 = 800 - (inReihe - 1) * (L + 5) / 2, vor = r % 2 === 0; return { x: vor ? x0 + k * (L + 5) : x0 + (JE - 1 - k) * (L + 5), y: 390 + (r - (reihen - 1) / 2) * (B + 30), w: vor ? 0 : Math.PI }; }
+function endeOrt(ende) { const n = kette.length; if (!n) return { x: 800, y: 390 }; const p = kettenOrt(ende ? n - 1 : 0), vor = Math.cos(p.w) > 0 ? 1 : -1, d = (ende ? 1 : -1) * vor; return { x: p.x + d * (L * .5 + 46), y: p.y }; }
+function handOrt(i) { const n = hand.length, schritt = Math.min(138, 1060 / n), s = Math.min(1.42, schritt / (B + 12)); return { x: 800 + (i - (n - 1) / 2) * schritt, y: 752, s, schritt }; }
+function schritt(dt) {
+  phasenZeit += dt; klatscht = Math.max(0, klatscht - dt); holt = Math.max(0, holt - dt); const zu = (q, x, y, w, s) => { const f = Math.min(1, dt * 9); q.x += (x - q.x) * f; q.y += (y - q.y) * f; q.w += (w - q.w) * f; q.s += (s - q.s) * f; q.zappelt = Math.max(0, (q.zappelt || 0) - dt); q.neu = Math.max(0, (q.neu || 0) - dt); };
+  kette.forEach((q, i) => { const p = kettenOrt(i); zu(q, p.x, p.y, p.w, 1); }); hand.forEach((q, i) => { const p = handOrt(i), hoch = phase === 'spiel' && amZug === 'ich' && passt(q); zu(q, p.x, p.y - (waehlen === q ? 52 : hoch ? 24 : 0), Math.PI / 2, p.s); });
+  if (phase === 'spiel') {
+    if (amZug === 'start' && (warte -= dt) <= 0) { const alle = [...hand, ...seine], d = seine.sort((a, b) => (b.a === b.b) - (a.a === a.b))[0]; seine.splice(seine.indexOf(d), 1); d.x = BISKOTI.x; d.y = BISKOTI.y; anlegen(d, 1); amZug = 'ich'; letzterTipp = K.zeit; }
+    else if (amZug === 'biskoti' && (warte -= dt) <= 0) { warte = .6; biskotisZug(); }
+    else if (amZug === 'ich' && !dose.length && !hand.some(passt)) herzLegen();
+  }
+  if (phase === 'pause' && phasenZeit > 2.4) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; phasenZeit = 0; kette = []; K.fanfare(); } }
+  if (phase === 'fest') { klatscht = 1; if (phasenZeit > .7 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(680 + i * 55, 330, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); } if (phasenZeit > 3 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+
+// ---------- Zeichnen ----------
+const AUGEN = { 0: [], 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]] };
+function mandel(x, y, r, w) { g.save(); g.translate(x, y); g.rotate(w); g.fillStyle = 'rgba(70,30,5,.35)'; g.beginPath(); g.ellipse(1.5, 2.5, r * 1.18, r * .78, 0, 0, 7); g.fill(); const v = g.createLinearGradient(0, -r, 0, r); v.addColorStop(0, '#fff3d6'); v.addColorStop(1, '#e8bd7c'); g.fillStyle = v; g.beginPath(); g.moveTo(r * 1.25, 0); g.quadraticCurveTo(r * .3, -r * 1.05, -r * .8, -r * .45); g.quadraticCurveTo(-r * 1.25, 0, -r * .8, r * .45); g.quadraticCurveTo(r * .3, r * 1.05, r * 1.25, 0); g.fill(); g.strokeStyle = 'rgba(165,105,45,.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-r * .7, 0); g.lineTo(r * .9, 0); g.stroke(); g.restore(); }
+function stern(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath(); g.fill(); }
+function herzPfad(r) { g.beginPath(); g.moveTo(0, r * .9); g.bezierCurveTo(-r * 1.5, -r * .1, -r * .8, -r * 1.15, 0, -r * .42); g.bezierCurveTo(r * .8, -r * 1.15, r * 1.5, -r * .1, 0, r * .9); }
+function suesses(n, x, y, dreh) {   // aufrecht, auch wenn der Stein gedreht ist
+  g.save(); g.translate(x, y); g.rotate(-dreh); if (n === 1) K.bonbon(0, 0, .95, '#ff5fae'); else if (n === 2) K.lolli(0, 0, .95); else if (n === 3) { g.fillStyle = '#fff'; stern(0, 0, 23); g.fillStyle = '#ffb800'; stern(0, 0, 18); } else if (n === 4) { g.fillStyle = '#e8263f'; g.strokeStyle = '#fff'; g.lineWidth = 4; herzPfad(17); g.stroke(); g.fill(); }
+  else if (n === 5) { g.fillStyle = '#e0a050'; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.lineTo(0, 23); g.fill(); g.fillStyle = '#8fe0c4'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(0, -6, 13, 0, 7); g.fill(); g.stroke(); } else if (n === 6) { g.strokeStyle = '#7a4a22'; g.lineWidth = 14; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); g.strokeStyle = '#9a6bf0'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke(); } g.restore();
+}
+function steinMalen(q, x = q.x, y = q.y, w = q.w, s = q.s, zu = false) {
+  g.save(); g.translate(x + Math.sin((q.zappelt || 0) * 45) * 7, y); g.rotate(w); g.scale(s, s); g.save(); g.rotate(-w); g.translate(5, 8); g.rotate(w); g.fillStyle = 'rgba(60,25,5,.32)'; g.beginPath(); g.roundRect(-L / 2, -B / 2, L, B, 15); g.fill(); g.restore();
+  if (q.herz) { g.rotate(-w); g.fillStyle = '#b8692c'; g.strokeStyle = '#fff'; g.lineWidth = 6; herzPfad(46); g.fill(); g.stroke(); g.fillStyle = '#ff5fae'; stern(0, -6, 18); g.restore(); return; }
+  const v = g.createLinearGradient(0, -B / 2, 0, B / 2); v.addColorStop(0, '#d08a45'); v.addColorStop(1, '#a75c22'); g.fillStyle = v; g.beginPath(); g.roundRect(-L / 2, -B / 2, L, B, 15); g.fill(); g.strokeStyle = '#7d4115'; g.lineWidth = 2.5; g.stroke();
+  g.strokeStyle = '#fffaf0'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.roundRect(-L / 2 + 6, -B / 2 + 6, L - 12, B - 12, 10); g.stroke(); if (zu) { g.fillStyle = '#fffaf0'; stern(0, 0, 17); g.restore(); return; } g.beginPath(); g.moveTo(0, -B / 2 + 8); g.lineTo(0, B / 2 - 8); g.stroke();
+  [[q.a, -1], [q.b, 1]].forEach(([n, d]) => { if (RUNDEN[runde].suess) { if (n) suesses(n, d * 29, 0, w); } else AUGEN[n].forEach(([a, b], i) => mandel(d * 29 + a * 16, b * 14, 8.6, i * .5 + n)); });
+  if (q.neu) { g.globalAlpha = Math.min(1, q.neu * 2); g.strokeStyle = '#ffe14a'; g.lineWidth = 6; g.beginPath(); g.roundRect(-L / 2 - 5, -B / 2 - 5, L + 10, B + 10, 19); g.stroke(); g.globalAlpha = 1; } g.restore();
+}
+function tischMalen() {
+  g.fillStyle = 'rgba(40,20,10,.35)'; g.beginPath(); g.roundRect(44, 176, 1512, 760, 90); g.fill(); const v = g.createLinearGradient(0, 160, 0, 900); v.addColorStop(0, '#fff6fa'); v.addColorStop(1, '#ffdcea'); g.fillStyle = v; g.beginPath(); g.roundRect(50, 164, 1500, 800, 90); g.fill(); g.save(); g.clip(); g.fillStyle = 'rgba(255,140,185,.17)'; for (let i = 0; i < 16; i++) g.fillRect(50 + i * 100, 164, 50, 800); for (let i = 0; i < 9; i++) g.fillRect(50, 164 + i * 100, 1500, 50); g.restore(); g.strokeStyle = '#fff'; g.lineWidth = 12; g.stroke(); g.strokeStyle = '#f39ac0'; g.lineWidth = 4; g.setLineDash([4, 14]); g.lineCap = 'round'; g.beginPath(); g.roundRect(70, 184, 1460, 800, 74); g.stroke(); g.setLineDash([]);
+}
+function doseMalen() {
+  const { x, y } = DOSE, braucht = phase === 'spiel' && amZug === 'ich' && dose.length && !hand.some(passt), p = braucht ? .5 + Math.sin(K.zeit * 7) * .5 : 0; g.save(); g.translate(x, y); if (braucht) { g.fillStyle = `rgba(255,205,60,${.35 + p * .4})`; g.beginPath(); g.arc(0, 0, 118 + p * 12, 0, 7); g.fill(); g.rotate(Math.sin(K.zeit * 14) * .05); }
+  g.fillStyle = 'rgba(60,25,5,.25)'; g.beginPath(); g.ellipse(4, 84, 82, 18, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(215,240,255,.75)'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect(-74, -52, 148, 134, 30); g.fill(); g.stroke(); const n = Math.min(6, Math.ceil(dose.length / 2)); g.save(); g.beginPath(); g.roundRect(-72, -50, 144, 130, 28); g.clip(); for (let i = 0; i < n; i++) steinMalen({ zappelt: 0 }, (i % 2 ? 28 : -28), 58 - Math.floor(i / 2) * 34, (i % 2 ? .12 : -.1), .5, true); g.restore();
+  g.fillStyle = '#ff6fb8'; g.beginPath(); g.roundRect(-82, -84 - (holt ? 26 : 0), 164, 34, 14); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -92 - (holt ? 26 : 0), 13, 0, 7); g.fill(); g.fillStyle = '#7049b8'; g.beginPath(); g.arc(64, 62, 27, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '800 30px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dose.length, 64, 64); g.restore();
+}
+function biskotiMalen() {
+  if (!biskotiBild.da()) return; const h = 235, b = h * biskotiBild.naturalWidth / biskotiBild.naturalHeight, hops = klatscht ? Math.abs(Math.sin(K.zeit * 9)) * 22 : amZug === 'biskoti' ? Math.abs(Math.sin(K.zeit * 6)) * 9 : 0; g.fillStyle = 'rgba(60,25,5,.25)'; g.beginPath(); g.ellipse(BISKOTI.x, BISKOTI.y + 128, 74, 14, 0, 0, 7); g.fill(); g.drawImage(biskotiBild, BISKOTI.x - b / 2, BISKOTI.y + 128 - h - hops, b, h); seine.slice(0, 7).forEach((q, i) => steinMalen({ zappelt: 0 }, BISKOTI.x + (i - (Math.min(7, seine.length) - 1) / 2) * 25, BISKOTI.y + 158, Math.PI / 2 + (i - 3) * .06, .46, true));
+}
+function endeLeuchtet(i, stark) { const p = endeOrt(i), z = .5 + Math.sin(K.zeit * 6) * .5; g.strokeStyle = stark ? `rgba(112,73,184,${.6 + z * .4})` : 'rgba(112,73,184,.4)'; g.fillStyle = stark ? `rgba(255,225,74,${.4 + z * .4})` : 'rgba(255,255,255,.45)'; g.lineWidth = stark ? 7 : 4; g.setLineDash(stark ? [] : [8, 8]); g.beginPath(); g.roundRect(p.x - 34, p.y - B / 2, 68, B, 14); g.fill(); g.stroke(); g.setLineDash([]); }
+function malen() {
+  tischMalen(); biskotiMalen(); doseMalen(); if (phase === 'spiel' && kette.length && amZug === 'ich') [0, 1].forEach((i) => endeLeuchtet(i, !!waehlen)); kette.forEach((q) => steinMalen(q)); hand.forEach((q) => steinMalen(q));
+  if (phase === 'fest' || phase === 'fertig') { const y = 470 - (1 - Math.min(1, phasenZeit * 1.6 + (phase === 'fertig' ? 1 : 0))) * 520; g.save(); g.translate(800, y); g.scale(1.45, 1.45); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); }); g.fillStyle = v; g.beginPath(); g.moveTo(-92, -150); g.lineTo(92, -150); g.bezierCurveTo(92, -40, 60, 6, 18, 18); g.lineTo(18, 56); g.lineTo(64, 72); g.lineTo(64, 96); g.lineTo(-64, 96); g.lineTo(-64, 72); g.lineTo(-18, 56); g.lineTo(-18, 18); g.bezierCurveTo(-60, 6, -92, -40, -92, -150); g.fill(); g.translate(0, -82); g.fillStyle = '#b8692c'; g.strokeStyle = '#fff'; g.lineWidth = 5; herzPfad(40); g.fill(); g.stroke(); g.restore(); }
+  if (phase === 'spiel' && amZug === 'ich' && K.zeit - letzterTipp > 6) { if (waehlen) { const p = endeOrt(1); K.hand(p.x, p.y); } else { const i = hand.findIndex(passt); if (i >= 0) { const p = handOrt(i); K.hand(p.x, p.y - 20); } else K.hand(DOSE.x, DOSE.y); } }
+}
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; rundeHolen(i); } });
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

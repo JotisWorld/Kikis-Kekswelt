@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salzstangen-Mikado · Kikis Kekswelt</title>
+<!--
+  Salzstangen-Mikado bei Joanna und Alfi (Teas Idee vom 22.12.2026): Mikado, die Stäbchen sind Salzstangen.
+  Man darf nur eine Stange nehmen, auf der keine andere liegt. Genau hinschauen, welche oben liegt!
+  Richtig: Alfi läuft hin, nimmt sie ins Maul und trägt sie ins Glas (Tea, 25.12.2026: Alfi hilft, er nimmt nichts weg). Man kann weitertippen, er sammelt alles der Reihe nach ein.
+  Falsch: die Stangen, die darüberliegen, heben sich rot hoch, Alfi schüttelt den Kopf und bellt. Nach zwei Fehlern hintereinander leuchten die freien Stangen kurz auf.
+  Runde 1: 14 Salzstangen. Runde 2: 20 Stangen in drei Sorten (Salz, Schoko, Streusel); die Tafel zeigt eine Sorte, die zählt doppelt.
+  Runde 3: 26 Stangen, dazu goldene (zählen dreifach). Leerer Tisch = geschafft. Man kann nicht verlieren.
+  Zum Schluss Pokal, 3 Bonbons, 1 Lolli. Keine Schrift im Spiel. Leertaste nimmt eine freie Stange.
+-->
+</head>
+<body>
+<script src="../spielkern.js?v=2"></script>
+<script>
+const K = SpielKern({ haus: 'villa', bild: '../bilder/alfi.webp', hinten: '../bilder/joanna/zimmer-weich.webp',
+  titel: { de: 'Salzstangen-Mikado', en: 'Pretzel Stick Mikado', el: 'Μικάντο με κριτσίνια' },
+  spiel: { de: 'Mikado: Nimm immer eine Salzstange, auf der keine andere liegt.', en: 'Mikado: always take a stick that has no other stick on top.', el: 'Μικάντο: πάρε πάντα ένα κριτσίνι που δεν έχει άλλο από πάνω.' } });
+const { g, W, H } = K, alfiBild = K.bild('../bilder/alfi.webp');
+const RUNDEN = [{ n: 14, frei: 6, sorten: ['salz'] }, { n: 20, frei: 6, sorten: ['salz', 'schoko', 'streusel'], tafel: true }, { n: 26, frei: 6, sorten: ['salz', 'schoko', 'streusel', 'salz', 'gold'], tafel: true }];
+const LANG = 380, DICK = 23, MITTE = { x: 745, y: 505 }, GLAS = { x: 1370, y: 690 };
+let runde, phase, phasenZeit, haufen, fliegt, glas, punkte, zahlen, dran, dranZeit, letzterTipp, wackeln, alfi, gab, wartet = [], reihe = 0, hilfe = 0;
+// Eine Stange: Mitte x/y, Winkel w, Höhe im Haufen = Platz in der Liste (später = weiter oben)
+function stange(sorte) { return { sorte, x: MITTE.x + (Math.random() - .5) * 640, y: MITTE.y + 10 + (Math.random() - .5) * 330, w: Math.random() * Math.PI, rot: 0, korn: Array.from({ length: 22 }, () => [(Math.random() - .5) * (LANG - 40), (Math.random() - .5) * (DICK - 7), Math.random()]) }; }
+const enden = (s) => { const c = Math.cos(s.w) * LANG / 2, d = Math.sin(s.w) * LANG / 2; return [s.x - c, s.y - d, s.x + c, s.y + d]; };
+function kreuzt(a, b) { const [x1, y1, x2, y2] = enden(a), [x3, y3, x4, y4] = enden(b), n = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3); if (Math.abs(n) < 1e-6) return false; const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / n, u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / n; return t > 0 && t < 1 && u > 0 && u < 1; }
+const darueber = (s) => haufen.slice(haufen.indexOf(s) + 1).filter((o) => kreuzt(s, o));
+const frei = () => haufen.filter((s) => !darueber(s).length);
+function abstand(s, x, y) { const c = Math.cos(s.w), d = Math.sin(s.w), l = Math.max(-LANG / 2, Math.min(LANG / 2, (x - s.x) * c + (y - s.y) * d)); return Math.hypot(x - s.x - c * l, y - s.y - d * l); }
+function sorteWaehlen() { if (!RUNDEN[runde].tafel || !haufen.length) { dran = null; return; } const f = frei().map((s) => s.sorte).filter((s) => s !== 'gold'), andere = f.filter((s) => s !== dran); const l = andere.length ? andere : f; dran = l.length ? l[Math.floor(Math.random() * l.length)] : null; dranZeit = 0; }
+function rundeHolen(i) { runde = i; phase = 'spiel'; phasenZeit = 0; const R = RUNDEN[i]; let versuch = 0; do haufen = Array.from({ length: R.n }, (_, k) => stange(R.sorten[k % R.sorten.length]))
+    .sort(() => Math.random() - .5); while (frei().length < R.frei && ++versuch < 400);   // es sind immer mehrere Stangen frei, sonst ist es Frust
+  haufen.forEach((s, k) => { s.faellt = .25 + k * .035; }); fliegt = []; glas = []; wackeln = 0; alfi = { x: 165, y: 868, blick: 1, geht: false, schritt: 0, nein: 0, maul: [] }; wartet = []; letzterTipp = K.zeit; dran = null; sorteWaehlen(); }
+function neu() { punkte = 0; zahlen = []; gab = false; rundeHolen(0); }
+function knusper() { for (let i = 0; i < 4; i++) K.klang(1800 - i * 260, .03, 'square', .035, 900, i * .035); K.rauschen(.1, 3200, .5); }
+function tipp(x, y, taste) {
+  letzterTipp = K.zeit; if (phase === 'fest' || phase === 'fertig') { K.konfetti(x, y, 24, .8); K.klang(700 + Math.random() * 500, .12, 'triangle', .08); return; } if (phase !== 'spiel') return;
+  let s; if (taste) s = frei()[0]; else { const nah = haufen.map((q, i) => ({ q, i, d: abstand(q, x, y) })).filter((q) => q.d < 34).sort((a, b) => (Math.abs(a.d - b.d) < 7 ? b.i - a.i : a.d - b.d)); s = (nah.find((q) => q.d < 26 && !darueber(q.q).length) || nah[0] || {}).q; }   // eine freie Stange in der Nähe hat Vorrang
+  if (!s) return; const drauf = darueber(s);
+  if (drauf.length) {   // da liegt noch etwas drauf
+    wackeln = .5; alfi.nein = .8; if (++reihe >= 2) hilfe = 2.5; drauf.forEach((q) => { q.rot = 1.6; }); K.klang(220, .18, 'triangle', .13, 160); K.klang(180, .2, 'triangle', .13, 130, .15); K.rauschen(.2, 1500, .2);
+    [0, .17].forEach((v) => K.klang(520, .09, 'sawtooth', .06, 330, .2 + v)); return;
+  }
+  hilfe = 0; reihe = 0; haufen.splice(haufen.indexOf(s), 1); wartet.push(s); K.klang(880, .08, 'triangle', .08, 1200); const n = s.sorte === 'gold' ? 3 : dran && s.sorte === dran ? 2 : 1; punkte += n; zahlen.push({ n, x, y: y - 40, t: 1.2 }); [659, 784, 988].slice(0, n).forEach((f, i) => K.klang(f, .16, 'triangle', .1, null, .06 + i * .07)); if (n > 1 || haufen.length % 3 === 0) K.raus(x, y, 'keks'); if (n > 1) K.konfetti(x, y, 20 * n, 1); sorteWaehlen();
+}
+function schritt(dt) {
+  phasenZeit += dt; dranZeit += dt; wackeln = Math.max(0, wackeln - dt * 1.8); hilfe = Math.max(0, hilfe - dt); haufen.forEach((s) => { s.rot = Math.max(0, s.rot - dt); if (s.faellt > 0) { s.faellt -= dt; if (s.faellt <= 0) { K.klang(700 + Math.random() * 500, .04, 'square', .025, 400); } } });
+  for (let i = fliegt.length - 1; i >= 0; i--) { const f = fliegt[i]; f.t += dt / .3; if (f.t >= 1) { fliegt.splice(i, 1); f.s.platz = { x: (Math.random() - .5) * 96, w: Math.PI / 2 + (Math.random() - .5) * .34 }; glas.push(f.s); K.klang(1300, .07, 'sine', .08, 1700); } }
+  // Alfi holt die angetippten Stangen der Reihe nach (höchstens vier im Maul) und bringt sie ins Glas
+  alfi.nein = Math.max(0, alfi.nein - dt); const holen = wartet.length && alfi.maul.length < 4 ? wartet[0] : null, zumGlas = !holen && alfi.maul.length > 0, zx = holen ? holen.x : zumGlas ? GLAS.x - 150 : 165, zy = holen ? Math.min(868, holen.y + 95) : zumGlas ? GLAS.y + 120 : 868;
+  const dx = zx - alfi.x, dy = zy - alfi.y, weg = Math.hypot(dx, dy), lauf = (holen || zumGlas ? 1050 + wartet.length * 260 : 700) * dt; alfi.geht = weg > 6; if (Math.abs(dx) > 12) alfi.blick = Math.sign(dx); else if (!alfi.geht && !holen && !zumGlas) alfi.blick = 1;
+  if (weg > lauf) { alfi.x += dx / weg * lauf; alfi.y += dy / weg * lauf; alfi.schritt += dt; } else {
+    alfi.x = zx; alfi.y = zy; if (holen) { wartet.shift(); alfi.maul.push(holen); knusper(); } else if (zumGlas) { const q = alfi.maul.shift(), m = maul(); fliegt.push({ s: q, von: m, t: 0 }); }
+  }
+  for (let i = zahlen.length - 1; i >= 0; i--) { zahlen[i].t -= dt; zahlen[i].y -= dt * 45; if (zahlen[i].t <= 0) zahlen.splice(i, 1); }
+  if (phase === 'spiel' && !haufen.length && !fliegt.length && !wartet.length && !alfi.maul.length) { phase = 'pause'; phasenZeit = 0; K.fanfare(); K.konfetti(400, 250, 90, 1.5); K.konfetti(1200, 250, 90, 1.5); }
+  if (phase === 'pause' && phasenZeit > 2.3) { if (runde < 2) rundeHolen(runde + 1); else { phase = 'fest'; phasenZeit = 0; K.fanfare(); } }
+  if (phase === 'fest') { if (phasenZeit > .7 && !gab) { gab = true; ['bonbon', 'bonbon', 'bonbon', 'lolli'].forEach((a, i) => K.raus(680 + i * 55, 330, a)); for (let i = 0; i < 5; i++) K.konfetti(200 + i * 300, 80, 60, 1.1); } if (phasenZeit > 3 && !K.unterwegs()) { phase = 'fertig'; K.ende(true); } }
+}
+
+// ---------- Zeichnen ----------
+const FARBE = { salz: ['#e2a04e', '#a75f1f'], schoko: ['#8a5230', '#4a2512'], streusel: ['#f6c9de', '#e27ab0'], gold: ['#ffe58a', '#e09a00'] };
+function stangeMalen(s, x, y, w, lang = LANG, dick = DICK, schatten = 0) {
+  const [hell, dunkel] = FARBE[s.sorte]; g.save(); if (schatten) { g.save(); g.translate(x + 5 + schatten, y + 9 + schatten * 1.6); g.rotate(w); g.fillStyle = 'rgba(70,35,10,.3)'; g.beginPath(); g.roundRect(-lang / 2, -dick / 2, lang, dick, dick / 2); g.fill(); g.restore(); }
+  g.translate(x, y); g.rotate(w); const k = lang / LANG, v = g.createLinearGradient(0, -dick / 2, 0, dick / 2); v.addColorStop(0, hell); v.addColorStop(.45, hell); v.addColorStop(1, dunkel); g.fillStyle = v; g.strokeStyle = s.rot > 0 ? `rgba(255,30,60,${Math.min(1, s.rot * 2)})` : dunkel; g.lineWidth = s.rot > 0 ? 7 : 2.5; g.beginPath(); g.roundRect(-lang / 2, -dick / 2, lang, dick, dick / 2); g.stroke(); g.fill();
+  if (s.sorte === 'schoko') { g.fillStyle = '#e2a04e'; g.beginPath(); g.roundRect(-lang / 2, -dick / 2, lang * .17, dick, dick / 2); g.fill(); } g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.roundRect(-lang / 2 + 8, -dick * .34, lang - 16, dick * .17, 3); g.fill();
+  s.korn.forEach(([a, b, c], i) => { if (s.sorte === 'streusel') { g.fillStyle = ['#ff4f6d', '#4fa8ff', '#ffd23f', '#53c46a'][i % 4]; g.save(); g.translate(a * k, b * dick / DICK); g.rotate(c * 6); g.fillRect(-4 * k ** .5, -1.6, 8 * k ** .5, 3.4); g.restore(); } else { g.fillStyle = s.sorte === 'schoko' ? 'rgba(255,225,190,.35)' : '#fffdf6'; g.fillRect(a * k - 2.4, b * dick / DICK - 2.2, 4.8 * k ** .4, 4.4 * k ** .4); } }); g.restore();
+}
+function tischMalen() {
+  g.fillStyle = 'rgba(40,20,10,.35)'; g.beginPath(); g.ellipse(800, 575, 800, 372, 0, 0, 7); g.fill(); const v = g.createRadialGradient(760, 430, 60, 800, 540, 800); v.addColorStop(0, '#f3cf9b'); v.addColorStop(1, '#b9763a'); g.fillStyle = v; g.beginPath(); g.ellipse(800, 545, 790, 368, 0, 0, 7); g.fill(); g.strokeStyle = '#8a5426'; g.lineWidth = 9; g.stroke();
+  g.save(); g.beginPath(); g.ellipse(800, 545, 786, 364, 0, 0, 7); g.clip(); g.strokeStyle = 'rgba(120,70,25,.16)'; g.lineWidth = 4; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(800, 545 + i * 5, 740 - i * 82, 340 - i * 38, 0, 0, 7); g.stroke(); } g.restore();
+  g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { const w = i * Math.PI / 20; g.beginPath(); g.ellipse(MITTE.x + Math.cos(w) * 462, MITTE.y + 22 + Math.sin(w) * 264, 38, 25, 0, 0, 7); g.fill(); } g.fillStyle = '#fdf4fb'; g.beginPath(); g.ellipse(MITTE.x, MITTE.y + 22, 462, 264, 0, 0, 7); g.fill(); g.strokeStyle = '#d9c3ee'; g.lineWidth = 5; g.setLineDash([3, 15]); g.lineCap = 'round'; g.beginPath(); g.ellipse(MITTE.x, MITTE.y + 22, 436, 243, 0, 0, 7); g.stroke(); g.setLineDash([]);
+}
+function glasMalen() {
+  const { x, y } = GLAS; g.fillStyle = 'rgba(70,35,10,.28)'; g.beginPath(); g.ellipse(x, y + 92, 104, 24, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(205,235,255,.45)'; g.beginPath(); g.ellipse(x, y - 108, 88, 21, 0, 0, 7); g.fill();
+  glas.forEach((s) => stangeMalen({ ...s, rot: 0 }, x + s.platz.x * .7, y - 60, s.platz.w, 270, 17)); const v = g.createLinearGradient(x - 88, 0, x + 88, 0); v.addColorStop(0, 'rgba(255,255,255,.65)'); v.addColorStop(.25, 'rgba(190,228,255,.25)'); v.addColorStop(.8, 'rgba(190,228,255,.3)'); v.addColorStop(1, 'rgba(255,255,255,.6)');
+  g.fillStyle = v; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 6; g.beginPath(); g.moveTo(x - 88, y - 108); g.lineTo(x - 74, y + 84); g.quadraticCurveTo(x, y + 108, x + 74, y + 84); g.lineTo(x + 88, y - 108); g.fill(); g.stroke(); g.beginPath(); g.ellipse(x, y - 108, 88, 21, 0, 0, Math.PI); g.stroke();
+}
+const AH = 225, alfiB = () => AH * (alfiBild.da() ? alfiBild.naturalWidth / alfiBild.naturalHeight : 1.1), alfiHops = () => (alfi.geht ? Math.abs(Math.sin(alfi.schritt * 15)) * 16 : phase !== 'spiel' ? Math.abs(Math.sin(K.zeit * 8)) * 24 : 0);
+const maul = () => ({ x: alfi.x + alfi.blick * alfiB() * .24, y: alfi.y - alfiHops() - AH * .6 });
+function alfiMalen() {
+  if (!alfiBild.da()) return; const b = alfiB(); g.fillStyle = 'rgba(40,20,10,.28)'; g.beginPath(); g.ellipse(alfi.x, alfi.y, b * .4, 14, 0, 0, 7); g.fill();
+  g.save(); g.translate(alfi.x, alfi.y - alfiHops()); g.scale(-alfi.blick, 1); g.rotate(Math.sin(alfi.nein * 32) * .07 * Math.min(1, alfi.nein * 3) + (alfi.geht ? Math.sin(alfi.schritt * 15) * .035 : 0)); g.drawImage(alfiBild, -b / 2, -AH, b, AH); g.restore();
+  const m = maul(); alfi.maul.forEach((q, i) => stangeMalen({ ...q, rot: 0 }, m.x, m.y - i * 9, .1 + i * .07, 270, 17));   // quer im Maul
+}
+function stern(x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const w = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(w) * q, y + Math.sin(w) * q); } g.closePath(); g.fill(); }
+const MUSTER = {}; ['salz', 'schoko', 'streusel', 'gold'].forEach((n) => { MUSTER[n] = stange(n); });
+function anzeige() {
+  K.pille(24, 18, 300); stangeMalen(MUSTER.salz, 82, 52, -.5, 84, 15); g.fillStyle = '#7049b8'; g.font = '800 40px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(haufen.length, 134, 54); g.fillStyle = '#ffc21a'; stern(214, 53, 23); g.fillStyle = '#7049b8'; g.fillText(punkte, 246, 54);
+  if (dran && phase === 'spiel') { const s = Math.min(1, dranZeit * 5); g.save(); g.translate(1370, 250); g.scale(s, s); g.fillStyle = '#fff'; g.strokeStyle = '#7049b8'; g.lineWidth = 8; g.beginPath(); g.roundRect(-120, -64, 240, 128, 30); g.fill(); g.stroke(); stangeMalen(MUSTER[dran], 0, -14, -.12, 190, 22); g.fillStyle = '#ffc21a'; stern(-20, 36, 15); stern(20, 36, 15); g.restore(); }
+}
+function pokal(x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s); const v = g.createLinearGradient(-90, 0, 90, 0); v.addColorStop(0, '#f2a91c'); v.addColorStop(.4, '#ffe88a'); v.addColorStop(1, '#e0900e'); g.strokeStyle = '#e59a14'; g.lineWidth = 16; [-1, 1].forEach((d) => { g.beginPath(); g.ellipse(d * 88, -78, 36, 44, 0, 0, 7); g.stroke(); });
+  g.fillStyle = v; g.beginPath(); g.moveTo(-92, -150); g.lineTo(92, -150); g.bezierCurveTo(92, -40, 60, 6, 18, 18); g.lineTo(18, 56); g.lineTo(64, 72); g.lineTo(64, 96); g.lineTo(-64, 96); g.lineTo(-64, 72); g.lineTo(-18, 56); g.lineTo(-18, 18); g.bezierCurveTo(-60, 6, -92, -40, -92, -150); g.fill(); stangeMalen(MUSTER.salz, 0, -78, -.7, 110, 15); stangeMalen(MUSTER.schoko, 0, -78, .7, 110, 15); g.restore();
+}
+function malen() {
+  tischMalen(); const z = (i) => Math.sin(K.zeit * 38 + i) * wackeln * 5; haufen.forEach((s, i) => { const f = Math.max(0, s.faellt); if (f > .25) return; const hebt = Math.min(1, s.rot * 3) * 20; if (hilfe && !darueber(s).length) { g.save(); g.translate(s.x, s.y); g.rotate(s.w); g.fillStyle = `rgba(70,220,120,${Math.min(.75, hilfe)})`; g.beginPath(); g.roundRect(-LANG / 2 - 12, -DICK / 2 - 12, LANG + 24, DICK + 24, 24); g.fill(); g.restore(); } stangeMalen(s, s.x + z(i), s.y - hebt - f * 1500, s.w + z(i) * .002, LANG, DICK, 2 + i * .12 + hebt * .6); });
+  wartet.forEach((s) => { g.save(); g.translate(s.x, s.y); g.rotate(s.w); g.fillStyle = 'rgba(255,205,60,.6)'; g.beginPath(); g.roundRect(-LANG / 2 - 11, -DICK / 2 - 11, LANG + 22, DICK + 22, 22); g.fill(); g.restore(); stangeMalen({ ...s, rot: 0 }, s.x, s.y - 6, s.w, LANG, DICK, 6); });
+  glasMalen(); fliegt.forEach(({ s, von, t }) => { const u = t * t * (3 - 2 * t); stangeMalen({ ...s, rot: 0 }, von.x + (GLAS.x - von.x) * u, von.y + (GLAS.y - 90 - von.y) * u - Math.sin(u * Math.PI) * 130, .1 + (Math.PI / 2 - .1) * u, 270, 17); }); alfiMalen(); anzeige();
+  zahlen.forEach((q) => { g.globalAlpha = Math.min(1, q.t * 2); g.font = '900 62px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#7049b8'; g.strokeText('+' + q.n, q.x, q.y); g.fillStyle = '#ffe14a'; g.fillText('+' + q.n, q.x, q.y); g.globalAlpha = 1; });
+  if (phase === 'fest' || phase === 'fertig') pokal(745, 470 - (1 - Math.min(1, phasenZeit * 1.6 + (phase === 'fertig' ? 1 : 0))) * 520, 1.4);
+  if (phase === 'spiel' && K.zeit - letzterTipp > 4) { const s = frei()[0]; if (s) K.hand(s.x + Math.cos(s.w) * 120, s.y + Math.sin(s.w) * 120); }
+}
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'fest' || phase === 'fertig' ? -1 : runde), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { gab = false; zahlen = []; rundeHolen(i); } });
+neu();
+K.start({ schritt, malen, tipp, nochmal: neu });
+</script>
+<script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
+</body>
+</html>

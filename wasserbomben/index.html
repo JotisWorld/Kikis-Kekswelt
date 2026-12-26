@@ -16,7 +16,7 @@
 -->
 </head>
 <body>
-<script src="../spielkern.js"></script>
+<script src="../spielkern.js?v=2"></script>
 <script>
 const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/wasserbomben/garten.webp',
   titel: { de: 'Micks Wasserbomben 1', en: 'Mick’s Water Balloons 1', el: 'Οι νερόμπομπες του Μικ 1' },
@@ -149,11 +149,11 @@ function malen() {
   if (phase === 'spiel' || phase === 'pause') {
     K.pille(24, 18, 60 + blumen.length * 54); const n = blumen.length - durstig().length;
     blumen.forEach((f, i) => { const x = 80 + i * 54; for (let k = 0; k < 6; k++) { g.fillStyle = i < n ? ['#ff6fb8', '#5a8ff0', '#ffb928', '#9a6bf0'][i % 4] : 'rgba(150,130,110,.4)'; g.beginPath(); g.arc(x + Math.cos(k * 1.047) * 12, 52 + Math.sin(k * 1.047) * 12, 9, 0, 7); g.fill(); } g.fillStyle = i < n ? '#ffe58a' : '#d8cdbd'; g.beginPath(); g.arc(x, 52, 8, 0, 7); g.fill(); });
-    K.pille(24, 98, 222); const s = runde + (phase === 'pause' ? 1 : 0); for (let i = 0; i < 3; i++) { g.fillStyle = i < s ? '#ffc928' : 'rgba(154,166,180,.45)'; stern(74 + i * 61, 134, 25); }
   }
   if (phase === 'riese' && phasenZeit > 1 && K.zeit - letzterTipp > 1) K.hand(kopf.x, kopf.y);
   else if (phase === 'spiel' && K.zeit - letzterTipp > 3) { const [x, y] = zielPunkt(); K.hand(x, y); }
 }
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'spiel' || phase === 'pause' ? runde : -1), fertig: (i) => i < runde || i === runde && phase !== 'spiel', gehe: (i) => { runde = i; phase = 'spiel'; phasenZeit = 0; bomben = []; bach = []; falter = []; sonne = sonneZeigt = regenbogen = 0; gab = false; letzterTipp = K.zeit; beet(); } });
 K.start({ schritt, malen, tipp, nochmal: neu });
 </script>
 <script src="spiele.js?v=3"></script>

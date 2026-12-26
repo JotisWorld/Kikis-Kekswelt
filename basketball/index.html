@@ -18,7 +18,7 @@
 -->
 </head>
 <body>
-<script src="../spielkern.js"></script>
+<script src="../spielkern.js?v=2"></script>
 <script>
 const K = SpielKern({ haus: 'erdbeer', bild: '../bilder/puzzle/mick.webp', hinten: '../bilder/basketball/zimmer.webp',
   titel: { de: 'Micks Basketball', en: 'Mick’s Basketball', el: 'Το μπάσκετ του Μικ' },
@@ -148,8 +148,6 @@ const RIO_STANGE = .48;
 function anzeige() {
   K.pille(24, 18, 60 + ZIEL[runde] * 54);
   for (let i = 0; i < ZIEL[runde]; i++) { g.globalAlpha = i < punkte ? 1 : .25; ballMalen(80 + i * 54, 52, 21, 0, i < punkte ? runde : 0); } g.globalAlpha = 1;
-  K.pille(24, 98, 222);      // drei Runden
-  for (let i = 0; i < 3; i++) { g.fillStyle = i < geschafft ? '#ffc928' : 'rgba(154,166,180,.45)'; stern(74 + i * 61, 134, 25); }
 }
 function malen() {
   const p = korbBei(0); g.fillStyle = 'rgba(43,25,50,.13)'; g.fillRect(0, 0, W, H);
@@ -179,6 +177,7 @@ function malen() {
 const flaeche = document.getElementById('leinwand');
 flaeche.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const r = flaeche.getBoundingClientRect(); maus = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; });
 flaeche.addEventListener('pointerleave', () => { maus = null; });
+K.runden({ anzahl: () => 3, aktiv: () => (phase === 'spiel' || phase === 'pause' ? runde : -1), fertig: (i) => i < geschafft, gehe: (i) => { neu(); runde = geschafft = i; } });
 K.start({ schritt, malen, tipp, nochmal: neu });
 </script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>

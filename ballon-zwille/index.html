@@ -294,7 +294,7 @@ function schlossAuf(gold) {
   konfettiRegen(SCHLOSS.x, SCHLOSS.y, gold ? 260 : 140, gold ? 2 : 1.4);
   if (gold) for (let k = 0; k < 6; k++) setTimeout(() => konfettiRegen(200 + Math.random() * 1200, -20, 60, .6), k * 250);
   geschafft.push(gold);
-  setTimeout(() => { if (geschafft.length >= 3) { truheKommt(); return; } schuesse = 0; letzterSchluessel = zeit; runde++; schluessel = 0; goldInRunde = false; offen = false; rundeStart = zeit; goldFaellig = zeit + 20 + Math.random() * 10; faellig.schluessel = zeit + 4; }, 2200);
+  setTimeout(() => { if (!offen) return; if (geschafft.length >= 3) { truheKommt(); return; } schuesse = 0; letzterSchluessel = zeit; runde++; schluessel = 0; goldInRunde = false; offen = false; rundeStart = zeit; goldFaellig = zeit + 20 + Math.random() * 10; faellig.schluessel = zeit + 4; }, 2200);
 }
 
 // ---------- Schatztruhe: nach drei Schlössern ----------
@@ -626,6 +626,10 @@ function zeichnen() {
 for (let i = 0; i < 10; i++) { neuerBallon(); ballons[i].y = 200 + i * 70; }
 stufeSetzen(stufe);
 requestAnimationFrame(schritt);
+</script>
+<script src="../rundenknoepfe.js"></script>
+<script>
+RundenKnoepfe({ anzahl: 3, oben: '20.5%', aktiv: () => (phase === 'spiel' ? runde - 1 : -1), fertig: (i) => i < geschafft.length, gehe: (i) => { tonAn(); neuAnfangen(); runde = i + 1; for (let k = 0; k < i; k++) geschafft.push(false); } });
 </script>
 <script src="../vollbild.js" data-platz="right: 1.2%; bottom: 2%"></script>
 </body>

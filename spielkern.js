@@ -26,6 +26,9 @@ function SpielKern(o) {
   .ton svg { width: 72%; pointer-events: none; } .ton[aria-pressed="false"] .an, .ton[aria-pressed="true"] .aus { display: none; }
   .ende { position: absolute; top: 84%; transform: translate(-50%, -50%); width: 11%; aspect-ratio: 1; border-radius: 50%; border: 5px solid #fff; padding: 0; z-index: 3; cursor: pointer; display: none; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   .ende.da { display: grid; } .ende svg { width: 60%; pointer-events: none; }
+  .runden { position: absolute; left: 1.5%; top: 11.2%; z-index: 2; display: flex; gap: clamp(3px, .5vw, 7px); padding: clamp(2px, .4vw, 5px); border-radius: 999px; background: rgba(255, 255, 255, .88); }
+  .runden button { width: clamp(30px, 4vw, 54px); aspect-ratio: 1; border-radius: 50%; border: 3px solid #cfc3e6; background: #fff; color: #7049b8; font: 800 clamp(.85rem, 1.7vw, 1.45rem) "Segoe UI", system-ui, sans-serif; padding: 0; cursor: pointer; line-height: 1; }
+  .runden button.fertig { background: #ffc928; border-color: #e59a14; color: #6b3d00; } .runden button[aria-current="true"] { background: #7049b8; border-color: #7049b8; color: #fff; }
   #heim { left: 41%; background: radial-gradient(circle at 35% 30%, #6fe0dc, #1f9a98); } #nochmal { left: 59%; background: radial-gradient(circle at 35% 30%, #ff9fd0, #e0438f); }
   @media (max-height: 480px) { header { padding: 3px 12px; } header img { width: 28px; height: 28px; border-width: 2px; } h1 { font-size: 1rem; } .sprache button { padding: 2px 8px; font-size: .8rem; }
     .knopf { padding: 4px 10px; font-size: .8rem; } .aussen { padding: 2px 10px 4px; } .buehne { max-width: calc((100vh - 48px) * 16 / 9); max-width: calc((100dvh - 48px) * 16 / 9); border-radius: 12px; } }
@@ -129,11 +132,20 @@ function SpielKern(o) {
     for (const a in huepf) huepf[a] = Math.max(0, huepf[a] - dt * 4);
     for (let i = konfetti.length - 1; i >= 0; i--) { const k = konfetti[i]; k.vx *= .985; k.vy = Math.min(k.vy + 380 * dt, 170); k.x += (k.vx + Math.sin(K.zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt; if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1); }
     g.setTransform(massstab, 0, 0, massstab, 0, 0); g.clearRect(0, 0, W, H); malenF(); zaehler(); suesses.forEach((k) => suess(k, k.art === 'keks' ? 1.1 : 1.5));
-    konfetti.forEach((k) => { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben); g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h); g.restore(); });
+    rundenZeigen(); konfetti.forEach((k) => { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben); g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h); g.restore(); });
     requestAnimationFrame(runde);
   }
   $('heim').addEventListener('click', () => { location.href = $('zurueck').href; });
-  const K = { g, W, H, zeit: 0, klang, rauschen, fanfare, raus, keks, bonbon, lolli, konfetti: konfettiRegen, hand, pille, unterwegs: () => suesses.length,
+  // Regel von Tea (25.12.2026): In jedem Spiel gibt es Knöpfe 1, 2, 3 …, mit denen man direkt zu einer Runde springt und keine zweimal spielen muss.
+  //   K.runden({ anzahl: () => 3, aktiv: () => runde, fertig: (i) => i < runde, gehe: (i) => … })
+  let rundenF = null, rundenAlt = '', rundenBox = null;
+  function rundenZeigen() {
+    if (!rundenF) return; const n = rundenF.anzahl(), a = rundenF.aktiv(), f = Array.from({ length: n }, (_, i) => !!rundenF.fertig(i)), jetzt = [n, a, f, sprache].join(); if (jetzt === rundenAlt) return; rundenAlt = jetzt;
+    if (!rundenBox) { rundenBox = document.createElement('div'); rundenBox.className = 'runden'; $('buehne').appendChild(rundenBox); }
+    while (rundenBox.children.length > n) rundenBox.lastChild.remove(); while (rundenBox.children.length < n) { const i = rundenBox.children.length, b = document.createElement('button'); b.textContent = i + 1; b.addEventListener('click', () => { tonAn(); K.ende(false); klang(520, .12, 'triangle', .1, 780); rundenF.gehe(i); b.blur(); }); rundenBox.appendChild(b); }
+    [...rundenBox.children].forEach((b, i) => { b.classList.toggle('fertig', f[i]); b.setAttribute('aria-current', i === a); b.setAttribute('aria-label', { de: 'Spiel', en: 'Game', el: 'Παιχνίδι' }[sprache] + ' ' + (i + 1)); });
+  }
+  const K = { runden(r) { rundenF = r; }, g, W, H, zeit: 0, klang, rauschen, fanfare, raus, keks, bonbon, lolli, konfetti: konfettiRegen, hand, pille, unterwegs: () => suesses.length,
     bild(url) { const b = new Image(); b.src = url; b.da = () => b.complete && b.naturalWidth > 0; return b; },
     ende(an) { ['heim', 'nochmal'].forEach((n) => $(n).classList.toggle('da', an)); },
     start({ schritt, malen, tipp, nochmal }) {
