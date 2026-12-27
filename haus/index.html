@@ -219,7 +219,7 @@ const ZIMMER = {
     moebel: [[23, 47, 37, 58], [56, 39, 100, 64], [64, 67, 100, 97], [0, 50, 24, 76], [33, 40, 50, 55], [41, 50, 100, 73]],
     rahmen: [],
     // Jotis Wand hat keine gemalten Rahmen: hier hängen echte Bilder (scharf, aus Teas Puzzle-Datei)
-    gehaengt: [[59.5, 19.5, 67.5, 33.7, 'familie'], [69, 19.5, 79, 33.7, 'laptop'], [80.5, 19.5, 88.5, 33.7, 'mick']],
+    gehaengt: [[59.5, 19.5, 67.5, 33.7, 'familie'], [69, 19.5, 79, 33.7, 'laptop'], [80.5, 19.5, 88.5, 33.7, 'mick'], [50, 19.5, 58, 33.7, 'gruppe']],
   },
   erdbeer: {
     name: { de: 'Mick und sein Papagei Rio', en: 'Mick and his parrot Rio', el: 'Ο Μικ και ο παπαγάλος του, ο Ρίο' },
@@ -239,7 +239,7 @@ const ZIMMER = {
     sitzt: [{ bild: '../bilder/papagei-steht.webp', x: 90, unten: 96, hoehe: 38, papagei: true }],
     lichterkette: { flaeche: [29, 13, 27.5, 8], von: [29.8, 16.4], bis: [55.6, 16.4], durchhang: 1.6, anzahl: 16 },
     rahmen: [],
-    gehaengt: [[34.8, 18.5, 41.2, 30, 'mick'], [42, 18.5, 48.4, 30, 'skatepark'], [49.2, 18.5, 55.6, 30, 'weihnachtskekse']],   // drei Rahmen für drei Spiele
+    gehaengt: [[34.7, 20, 39.8, 29.2, 'mick'], [40.1, 20, 45.2, 29.2, 'skatepark'], [45.5, 20, 50.6, 29.2, 'weihnachtskekse'], [50.9, 20, 56, 29.2, 'laptop']],   // vier Rahmen für vier Spiele
   },
   keks: {
     name: { de: 'Bei Savas und Nala', en: 'At Savas and Nala’s', el: 'Στου Σάββα και της Νάλας' },
@@ -788,8 +788,8 @@ const HAUS_SPIELE = {
   schoko: ['../ballon-zwille/', SPIELE + 'figuren-quiz/', SPIELE + 'puzzle/'],
   villa: ['../salzstangen-mikado/', '../tortenturm/', SPIELE + 'solitaer-savas/'],
   keks: ['../savas-zitronen/', '../savas-kastanienkanone/', '../savas-popcorn/', '../savas-maisfeld/'],
-  erdbeer: ['../boxen/', '../basketball/', '../wasserbomben/'],
-  lolli: ['../jotis-dart/', '../jotis-saeckchenspiel/', SPIELE + 'solitaer/'],
+  erdbeer: ['../boxen/', '../basketball/', '../wasserbomben/', SPIELE + 'kikis-paerchenspiel/'],   // Pärchenspiel bei Mick (Tea, 27.12.2026)
+  lolli: ['../jotis-dart/', '../jotis-saeckchenspiel/', SPIELE + 'solitaer/', SPIELE + 'wuerfel-aerger/'],   // Würfelspiel bei Joti (Tea, 27.12.2026)
   cafe: ['../lebkuchen-domino/', '../cafe-saefte/', '../cafe-kaffee/', '../cafe-eishockey/'],
   regenbogen: ['../mahjong-kaffee-suesses-avatare/', '../mahjong-mit-keksen/', '../bienenstock/'],
   flieder: [SPIELE + 'blitzblank/', SPIELE + 'zahlenraetsel/'],   // aus Kikis Zimmer umgezogen (Tea, 26.12.2026, 14:27)
@@ -804,6 +804,7 @@ const rahmenSpiel = new Map();
   localStorage.setItem(fach, JSON.stringify(Object.fromEntries(rahmenSpiel)));
 }
 const SPIELNAMEN = {
+  'spiele/kikis-paerchenspiel': ['Kikis Pärchenspiel', 'Kiki’s Matching Pairs', 'Τα ζευγάρια της Kiki'], 'spiele/wuerfel-aerger': ['Würfel Ärger', 'Dice Trouble', 'Μπελάς με τα ζάρια'],
   'ballon-zwille': ['Ballons mit der Zwille', 'Balloon Slingshot', 'Μπαλόνια με τη σφεντόνα'], 'spiele/solitaer': ['Solitär', 'Solitaire', 'Πασιέντζα'], 'spiele/figuren-quiz': ['Welche Figur bist du?', 'Which character are you?', 'Ποια φιγούρα είσαι;'], 'spiele/puzzle': ['Puzzle', 'Puzzle', 'Παζλ'], 'spiele/blitzblank': ['Blitzblank', 'Squeaky Clean', 'Λαμπίκο'], 'spiele/zahlenraetsel': ['Zahlenrätsel', 'Number Puzzle', 'Γρίφος αριθμών'],
   'salzstangen-mikado': ['Salzstangen-Mikado', 'Pretzel Stick Mikado', 'Μικάντο με κριτσίνια'], tortenturm: ['Tortenturm', 'Cake Tower', 'Πύργος από τούρτα'], 'spiele/solitaer-savas': ['Solitär mit Savas und Alfi', 'Solitaire with Savas and Alfi', 'Πασιέντζα με τον Σάββα και τον Άλφι'],
   'savas-zitronen': ['Savas Zitronen', 'Savas Lemons', 'Τα λεμόνια του Σάββα'], 'savas-kastanienkanone': ['Savas Kastanienkanone', 'Savas Chestnut Cannon', 'Το κανόνι με τα κάστανα'], boxen: ['Micks Boxstudio', 'Mick’s Boxing Gym', 'Το γυμναστήριο του Μικ'], basketball: ['Micks Basketball', 'Mick’s Basketball', 'Το μπάσκετ του Μικ'], wasserbomben: ['Micks Wasserbomben', 'Mick’s Water Balloons', 'Οι νερόμπομπες του Μικ'],
@@ -816,17 +817,17 @@ const ordnerVon = (adresse) => adresse.replace(/^(\.\.\/)+|\/$/g, ''), schonOffe
 const SCHUBLADEN = {
   schoko: [[65.8, 49.2, 78.1, 54.6], [65.8, 54.9, 78.1, 59.8], [53.1, 49.2, 65.5, 54.6], [53.1, 54.9, 65.5, 59.8]], villa: [[65.5, 48, 77.5, 52.9], [78.3, 48, 90.2, 52.9], [65.5, 53.3, 77.5, 58], [78.3, 53.3, 90.2, 58]],
   keks: [[61.6, 49.1, 74.3, 53.9], [75, 49.1, 87.4, 53.9], [61.6, 54.4, 74.3, 59.7], [75, 54.4, 87.4, 59.7]], regenbogen: [[61.6, 49.4, 74.3, 54.4], [75.1, 49.4, 87.4, 54.4], [61.6, 54.9, 74.3, 60], [75.1, 54.9, 87.4, 60]],
-  cafe: [[82.3, 34.7, 88.7, 42.3], [89, 35.7, 96, 43.6], [76.2, 33.4, 82, 40]], lolli: [[35.6, 45.2, 41.6, 49], [42.2, 45.2, 49.4, 49], [38.2, 49.6, 46.6, 53.2]], flieder: [[81.4, 46.5, 93.4, 50.7]] };   // im Shop ist nur die rechte Schublade frei, vor den anderen sitzen die Tiere
+  cafe: [[82.3, 34.7, 88.7, 42.3], [89, 35.7, 96, 43.6], [76.2, 33.4, 82, 40]], lolli: [[35.6, 45.2, 41.6, 49], [42.2, 45.2, 49.4, 49], [35.6, 49.6, 41.6, 53.2], [42.2, 49.6, 49.4, 53.2]], flieder: [[81.4, 46.5, 93.4, 50.7]] };   // im Shop ist nur die rechte Schublade frei, vor den anderen sitzen die Tiere
 const GRUPPEN = [   // mehrere Spiele in einer Schublade
   { name: ['Mahjong', 'Mahjong', 'Ματζόνγκ'], spiele: ['../mahjong-kaffee-suesses-avatare/', '../mahjong-mit-keksen/'], frage: true, kiki: true }, { name: ['Spiele', 'Games', 'Παιχνίδια'], spiele: [SPIELE + 'blitzblank/', SPIELE + 'zahlenraetsel/'], frage: true }, { name: ['Bienenstock', 'Beehive', 'Κυψέλη'], spiele: ['../bienenstock/'], auch: ['../bienen-tautropfen/', '../bienen-blumenlabyrinth/', '../bienen-nachtwache/', '../bienen-honigrennbahn/', '../bienen-insektenfreundschaften/'], biene: true } ];
-const KURZ = { 'salzstangen-mikado': ['Mikado', 'Mikado', 'Μικάντο'], 'lebkuchen-domino': ['Domino', 'Dominoes', 'Ντόμινο'], 'cafe-saefte': ['Säfte', 'Juices', 'Χυμοί'], 'cafe-kaffee': ['Kaffee', 'Coffee', 'Καφές'], 'cafe-eishockey': ['Airhockey', 'Air Hockey', 'Χόκεϊ'], 'spiele/solitaer-savas': ['Solitär', 'Solitaire', 'Πασιέντζα'], 'ballon-zwille': ['Ballons', 'Balloons', 'Μπαλόνια'], 'spiele/figuren-quiz': ['Figuren-Quiz', 'Character Quiz', 'Κουίζ'], 'savas-kastanienkanone': ['Kastanienkanone', 'Chestnut Cannon', 'Κανόνι'], 'jotis-dart': ['Dart', 'Darts', 'Βελάκια'], 'jotis-saeckchenspiel': ['Säckchen', 'Bean Bags', 'Σακουλάκια'], boxen: ['Boxen', 'Boxing', 'Μποξ'], basketball: ['Basketball', 'Basketball', 'Μπάσκετ'], wasserbomben: ['Wasserbomben', 'Water Balloons', 'Νερόμπομπες'] };
+const KURZ = { 'spiele/kikis-paerchenspiel': ['Pärchen', 'Pairs', 'Ζευγάρια'], 'spiele/wuerfel-aerger': ['Würfeln', 'Dice', 'Ζάρια'], 'salzstangen-mikado': ['Mikado', 'Mikado', 'Μικάντο'], 'lebkuchen-domino': ['Domino', 'Dominoes', 'Ντόμινο'], 'cafe-saefte': ['Säfte', 'Juices', 'Χυμοί'], 'cafe-kaffee': ['Kaffee', 'Coffee', 'Καφές'], 'cafe-eishockey': ['Airhockey', 'Air Hockey', 'Χόκεϊ'], 'spiele/solitaer-savas': ['Solitär', 'Solitaire', 'Πασιέντζα'], 'ballon-zwille': ['Ballons', 'Balloons', 'Μπαλόνια'], 'spiele/figuren-quiz': ['Figuren-Quiz', 'Character Quiz', 'Κουίζ'], 'savas-kastanienkanone': ['Kastanienkanone', 'Chestnut Cannon', 'Κανόνι'], 'jotis-dart': ['Dart', 'Darts', 'Βελάκια'], 'jotis-saeckchenspiel': ['Säckchen', 'Bean Bags', 'Σακουλάκια'], boxen: ['Boxen', 'Boxing', 'Μποξ'], basketball: ['Basketball', 'Basketball', 'Μπάσκετ'], wasserbomben: ['Wasserbomben', 'Water Balloons', 'Νερόμπομπες'] };
 const BIENE = '<svg viewBox="0 0 60 48"><g stroke="#7a4a12" stroke-width="2"><ellipse cx="24" cy="12" rx="8" ry="12" fill="#e4f6ff" transform="rotate(-20 24 12)"/><ellipse cx="34" cy="11" rx="8" ry="12" fill="#e4f6ff" transform="rotate(12 34 11)"/><ellipse cx="25" cy="29" rx="19" ry="14" fill="#ffc62e"/><circle cx="45" cy="26" r="11" fill="#ffdf6b"/></g><path d="M17 17v24M26 15v28" stroke="#4a2d17" stroke-width="5"/><circle cx="43" cy="24" r="2" fill="#2b1a0d"/><circle cx="50" cy="24" r="2" fill="#2b1a0d"/><path d="M43 29q3.5 3 7 0" stroke="#2b1a0d" stroke-width="1.7" fill="none"/></svg>';
 const KEKS = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#e2a85f" stroke="#b5762f" stroke-width="3"/><g fill="#5b3420"><circle cx="16" cy="16" r="3.6"/><circle cx="31" cy="14" r="3.6"/><circle cx="34" cy="28" r="3.6"/><circle cx="20" cy="27" r="3.6"/><circle cx="26" cy="37" r="3.6"/></g></svg>';
 function kommodeZeigen() {
   const nr = { de: 0, en: 1, el: 2 }[sprache] || 0, zimmerEl = document.getElementById('zimmer'); zimmerEl.querySelectorAll('.loch, .schublade, .schild, .flieger, .auswahl').forEach((e) => e.remove());
   const eintraege = []; (HAUS_SPIELE[hausId] || []).forEach((adresse) => { const gr = GRUPPEN.find((q) => q.spiele.includes(adresse)); if (gr) { if (!eintraege.some((q) => q.gr === gr) && [...gr.spiele, ...(gr.auch || [])].some(schonOffen)) eintraege.push({ gr, name: gr.name[nr], voll: gr.name[nr], ziel: gr.spiele[0] }); } else if (schonOffen(adresse)) { const o = ordnerVon(adresse), voll = (SPIELNAMEN[o] || [o, o, o])[nr]; eintraege.push({ name: KURZ[o] ? KURZ[o][nr] : voll, voll, ziel: adresse }); } });
   const plaetze = SCHUBLADEN[hausId]; eintraege.forEach((q, k) => {
-    if (!plaetze || !plaetze[k]) { const n = [...rahmenSpiel].find((e) => e[1] === q.ziel); if (!n) return; const [l, , re, u] = Z.rahmen[n[0]], b = document.createElement('button'); b.className = 'schild unter'; const fest = { cafe: [92.4, 45.4] }[hausId]; /* Eishockey steht unter „Säfte“, damit alles lesbar ist (Tea, 26.12.2026) */ b.style.cssText = `left:${fest ? fest[0] : (l + re) / 2}%;top:${fest ? fest[1] : k % 2 ? Z.rahmen[n[0]][1] - .6 : u + 1.4}%;border:0;pointer-events:auto;cursor:pointer`; b.textContent = q.name; b.setAttribute('aria-label', q.voll); b.addEventListener('click', (e) => { e.stopPropagation(); oeffnen(b, q, (l + re) / 2, u); }); zimmerEl.appendChild(b); return; }
+    if (!plaetze || !plaetze[k]) { const n = [...rahmenSpiel].find((e) => e[1] === q.ziel); if (!n) return; const [l, , re, u] = Z.rahmen[n[0]], b = document.createElement('button'); b.className = 'schild unter'; const fest = { cafe: [92.4, 45.4] }[hausId]; /* Eishockey steht unter „Säfte“, damit alles lesbar ist (Tea, 26.12.2026) */ b.style.cssText = `left:${fest ? fest[0] : (l + re) / 2}%;top:${fest ? fest[1] : n[0] % 2 ? Z.rahmen[n[0]][1] - .6 : u + 1.4}%;border:0;pointer-events:auto;cursor:pointer`; b.textContent = q.name; b.setAttribute('aria-label', q.voll); b.addEventListener('click', (e) => { e.stopPropagation(); oeffnen(b, q, (l + re) / 2, u); }); zimmerEl.appendChild(b); return; }
     const [l, o, re, u] = plaetze[k], lage = `left:${l}%;top:${o}%;width:${re - l}%;height:${u - o}%`, loch = document.createElement('div'); loch.className = 'loch'; loch.style.cssText = lage; const b = document.createElement('button'); b.className = 'schublade'; b.style.cssText = `${lage};background-image:url(${document.getElementById('raum').src});background-position:-${l}cqw -${(o * .563125).toFixed(3)}cqw`; b.setAttribute('aria-label', q.voll);
     const t = document.createElement('span'); t.className = 'schild'; t.textContent = q.name; b.appendChild(t); b.addEventListener('click', (e) => { e.stopPropagation(); oeffnen(b, q, (l + re) / 2, o); }); zimmerEl.append(loch, b); });
   function los(adresse) { if (window.SpielFenster) SpielFenster.oeffnen(adresse); else location.href = adresse; }
