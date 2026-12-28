@@ -140,3 +140,10 @@
     laufZu(draussen ? Math.max(4, Math.min(96, x)) : x, y, draussen);
   }, true);
 })();
+// Kein Browser-Menü (Bild herunterladen, kopieren, teilen) bei langem Drücken oder Rechtsklick (Tea, 28.12.2026)
+(function () {
+  const stil = document.createElement('style');
+  stil.textContent = 'img, canvas, a, button { -webkit-touch-callout: none; } img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }';
+  document.head.appendChild(stil);
+  addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
+})();
