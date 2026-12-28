@@ -14,7 +14,7 @@
     Brücke       – ein bunter Wasserball hüpft durchs Wasser (im Pool sind keine Fische)
     Wasserfall   – ein Regenbogen leuchtet im Sprühnebel
     Baumhaus     – die Fenster gehen an, ein Vögelchen fliegt aus
-    Boxsack      – hängt an der weißen Säule links vom Eingang; Kiki boxt, danach wird er ganz groß gezeigt (antippen = wieder klein): Kiki boxt, der Sack schwingt, Sternchen funkeln
+    Boxsack      – hängt an der weißen Säule links vom Eingang; Kiki boxt, danach kommt er ganz groß nach vorne und geht nach 4 Sekunden von selbst zurück (antippen = sofort): Kiki boxt, der Sack schwingt, Sternchen funkeln
     Laternen     – gehen an, und Glühwürmchen tanzen
     Blauregen    – Schmetterlinge fliegen auf
     Blumen       – Kiki klopft: Häschen, Vögelchen oder Schmetterlinge
@@ -674,7 +674,7 @@ function boxen() {
   }, 110 + n * 330);
 }
 
-// Der Boxsack wird ganz groß gezeigt, damit man Krone, Herz, Nähte und Handschuhe sieht; antippen = wieder klein
+// Der Boxsack wird ganz groß gezeigt, damit man Krone, Herz, Nähte und Handschuhe sieht; nach 4 Sekunden geht er von selbst zurück, antippen = sofort (Tea, 28.12.2026)
 function gross() {
   const sack = document.getElementById('boxsack');
   const schein = document.createElement('button');
@@ -689,12 +689,17 @@ function gross() {
     .finished.then(() => bild.animate([{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(3deg)' }, { transform: 'translateX(-50%) rotate(-2.5deg)' },
                                         { transform: 'translateX(-50%) rotate(1.5deg)' }, { transform: 'translateX(-50%) rotate(0)' }], { duration: 2200, easing: 'ease-in-out' }));
   schein.focus();
-  schein.addEventListener('click', () => {
+  let zurueck = false;
+  const klein = () => {
+    if (zurueck) return;
+    zurueck = true;
     schein.classList.remove('an');
     bild.getAnimations().forEach((a) => a.cancel());
     bild.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: von }], { duration: 500, easing: 'ease-in', fill: 'forwards' })
       .finished.then(() => { bild.remove(); schein.remove(); document.querySelector('[data-stelle="boxsack"]').focus(); });
-  });
+  };
+  schein.addEventListener('click', klein);
+  setTimeout(klein, 4700);   // 0,7 Sekunden nach vorne, 4 Sekunden zeigen
 }
 
 // ---------- Keksdosen: jeden Tag drei volle Dosen an anderen Verstecken ----------
@@ -707,6 +712,11 @@ keksdosen({ id: 'mick', garten, kiki, gehen, verstecke: [
 <script>window.KEKS_GARTEN = 'mick';</script>
 <script src="../haus/einkaufen.js?v=4"></script>
 <script src="../laufen.js?v=2"></script>
+<script>
+// Sobald Kiki beim Boxsack stehen bleibt, zeigt er sich, auch wenn man nur daneben getippt hat (Tea, 28.12.2026)
+{ const laufen = window.gehen;
+  window.gehen = (ziel, fertig) => laufen(ziel, () => { if (fertig) fertig(); if (Math.abs(pos.x - 35) < 4.5 && Math.abs(pos.y - 51) < 2) boxen(); }); }
+</script>
 <script src="../keksweg.js"></script>
 <script src="../kiki-schritte.js?v=3"></script>
 <script src="../tuerschild.js?v=2"></script>
