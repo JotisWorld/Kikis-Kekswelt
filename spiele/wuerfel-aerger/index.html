@@ -823,5 +823,14 @@ window.addEventListener('pagehide',()=>{if(NET)try{NET.send({t:'bye'})}catch(e){
 {const r=new URLSearchParams(location.search).get('raum');if(r){setTab('online');$('#codeIn').value=r.toUpperCase().slice(0,5)}}
 }
 </script>
+<script>
+// Kein Browser-Menü (Bild herunterladen, kopieren, teilen) bei langem Drücken oder Rechtsklick (Tea, 28.12.2026)
+(function () {
+  const stil = document.createElement('style');
+  stil.textContent = 'img, canvas, a, button { -webkit-touch-callout: none; } img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }';
+  document.head.appendChild(stil);
+  addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
+})();
+</script>
 </body>
 </html>
