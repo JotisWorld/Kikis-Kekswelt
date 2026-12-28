@@ -175,3 +175,10 @@
 
   window.KeksPuzzle = { start, zu, bild: naechstesBild };
 })();
+// Kein Browser-Menü (Bild herunterladen, kopieren, teilen) bei langem Drücken oder Rechtsklick (Tea, 28.12.2026)
+(function () {
+  const stil = document.createElement('style');
+  stil.textContent = 'img, canvas, a, button { -webkit-touch-callout: none; } img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }';
+  document.head.appendChild(stil);
+  addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
+})();
