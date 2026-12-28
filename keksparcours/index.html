@@ -8,7 +8,7 @@
   Kikis Laufspiel: eine eigene kleine Spielwelt. Kiki rennt auf dem Keksweg nach rechts, die Landschaft zieht vorbei.
   Antippen (oder Leertaste / Pfeil hoch): Kiki springt. In der Luft noch einmal antippen: Doppelsprung.
   Hindernisse: Pfützen, Blumentöpfe, Gartenzwerge aus Teas Shop. Stößt Kiki an, stolpert sie kurz und rennt weiter (man kann nicht verlieren).
-  Sammeln: Schokolinsen (Punkte für diesen Lauf), Bonbons und selten Lollis (Währung der Kekswelt, gespeichert in
+  Sammeln: Schokolinsen (Punkte, zählen von Spiel zu Spiel weiter), Bonbons und selten Lollis (Währung der Kekswelt, gespeichert in
   localStorage 'kekswelt-bonbons' und 'kekswelt-lollis', nach festem Zeitplan wie im Zwillen-Spiel).
   Goldener Keks: Turbo! Kiki rennt mit Funken schneller, Hindernisse fliegen zur Seite (Schokolinsen muss man selbst einsammeln).
   Etwa jede Minute ein Etappenziel mit Bogen und Konfetti; danach wird es etwas schneller.
@@ -614,7 +614,7 @@ function naechstesSpiel() {
   // nächstes Spiel: neue Welt (abwechselnd Lolli-Land und Kekswelt-Häuser), wieder ab Stufe 1
   welt++; weltBlend = 1; stufeSetzen(1);
   dinge.length = 0; gelaende.length = 0; himmel.length = 0;
-  etappe = 0; linsen = 0; serie = 0; turbo = 0; tempo = 0;
+  etappe = 0; serie = 0; turbo = 0; tempo = 0;   // die Schokolinsen bleiben und zählen weiter (Tea, 28.12.2026)
   naechsteEtappe = weg + 3600 * 6; naechstesHindernis = weg + 1400; naechsteLinsen = weg + 900; naechstesGelaende = weg + 2600; naechstesExtra = weg + 2000;
   kiki.y = BODEN; kiki.vy = 0; kiki.sprung = 0; kiki.stolper = 0;
   document.getElementById('ende').classList.remove('zeigen');
@@ -1111,6 +1111,15 @@ document.getElementById('spielwahl').addEventListener('click', (e) => {
   linsenReihe(800); hindernisSetzen(1500); naechstesHindernis = 2400; naechsteLinsen = 1900; naechstesGelaende = 2600; naechstesExtra = 2000;
 });
 requestAnimationFrame(schritt);
+</script>
+<script>
+// Kein Browser-Menü (Bild herunterladen, kopieren, teilen) bei langem Drücken oder Rechtsklick (Tea, 28.12.2026)
+(function () {
+  const stil = document.createElement('style');
+  stil.textContent = 'img, canvas, a, button { -webkit-touch-callout: none; } img { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }';
+  document.head.appendChild(stil);
+  addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault(); });
+})();
 </script>
 </body>
 </html>
