@@ -103,11 +103,11 @@ function SpielKern(o) {
 
   // ---------- Süßes: Kekse, Bonbons, Lollis (die Währung der Kekswelt) ----------
   if (localStorage.getItem('kekswelt-waehrung-stand') !== '3') { localStorage.setItem('kekswelt-bonbons', 0); localStorage.setItem('kekswelt-lollis', 0); localStorage.setItem('kekswelt-waehrung-stand', '3'); }
-  const FACH = { keks: 'kekswelt-kekse', bonbon: 'kekswelt-bonbons', lolli: 'kekswelt-lollis' }, lesen = (a) => +(localStorage.getItem(FACH[a]) || 0);
-  const ORT = { keks: { x: 1132, y: 52 }, bonbon: { x: 1296, y: 52 }, lolli: { x: 1452, y: 52 } }, zahl = {}, huepf = {}, suesses = [];
+  const FACH = { keks: 'kekswelt-kekse', bonbon: 'kekswelt-bonbons', lolli: 'kekswelt-lollis' }, HOECHSTENS = { keks: 999, bonbon: Infinity, lolli: Infinity }, lesen = (a) => Math.min(HOECHSTENS[a], +(localStorage.getItem(FACH[a]) || 0));   // bei 999 Keksen ist Schluss (Tea, 30.12.2026)
+  const ORT = { keks: { x: 1124, y: 52 }, bonbon: { x: 1296, y: 52 }, lolli: { x: 1452, y: 52 } }, zahl = {}, huepf = {}, suesses = [];
   for (const a in FACH) { zahl[a] = lesen(a); huepf[a] = 0; }
   function raus(x, y, art) {   // gleich gespeichert, auch wenn man sofort weggeht
-    localStorage.setItem(FACH[art], lesen(art) + 1);
+    localStorage.setItem(FACH[art], Math.min(HOECHSTENS[art], lesen(art) + 1));
     suesses.push({ x, y, art, vx: (Math.random() - .5) * 260, vy: -300 - Math.random() * 120, t: 0, dreh: Math.random() * 6 });
   }
   function bonbon(x, y, s, f, d = 0) {
@@ -138,7 +138,7 @@ function SpielKern(o) {
   function pille(x, y, b) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(x, y, b, 68, 34); g.fill(); }
   function zaehler() {
     pille(1086, 18, 490); keks(ORT.keks.x, ORT.keks.y, 1.05 + huepf.keks * .35); bonbon(ORT.bonbon.x, ORT.bonbon.y, 1.05 + huepf.bonbon * .35, '#ff6fb8'); lolli(ORT.lolli.x, ORT.lolli.y + 4, .95 + huepf.lolli * .35);
-    g.font = '800 40px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7049b8'; for (const a in ORT) g.fillText(zahl[a], ORT[a].x + 34, 54);
+    g.font = '800 38px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#7049b8'; for (const a in ORT) g.fillText(zahl[a], ORT[a].x + 34, 54);
   }
 
   // ---------- Ablauf ----------
@@ -151,7 +151,7 @@ function SpielKern(o) {
       const k = suesses[i]; k.t += dt; k.dreh += dt * 5;
       if (k.t < .7) { k.vy += 800 * dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
       const z = ORT[k.art], f = Math.min(1, dt * 7); k.x += (z.x - k.x) * f; k.y += (z.y - k.y) * f;
-      if (Math.hypot(z.x - k.x, z.y - k.y) < 14) { suesses.splice(i, 1); zahl[k.art]++; huepf[k.art] = 1; klang(1568, .1, 'sine', .07); }
+      if (Math.hypot(z.x - k.x, z.y - k.y) < 14) { suesses.splice(i, 1); zahl[k.art] = Math.min(HOECHSTENS[k.art], zahl[k.art] + 1); huepf[k.art] = 1; klang(1568, .1, 'sine', .07); }
     }
     for (const a in huepf) huepf[a] = Math.max(0, huepf[a] - dt * 4);
     for (let i = konfetti.length - 1; i >= 0; i--) { const k = konfetti[i]; k.vx *= .985; k.vy = Math.min(k.vy + 380 * dt, 170); k.x += (k.vx + Math.sin(K.zeit * 4 + i) * 30) * dt; k.y += k.vy * dt; k.rot += k.vr * dt; k.leben -= dt; if (k.leben <= 0 || k.y > H + 20) konfetti.splice(i, 1); }
