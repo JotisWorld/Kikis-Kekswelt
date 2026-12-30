@@ -359,7 +359,8 @@ function konfettiRegen(x, y, anzahl, kraft = 1) {
 // ---------- Bonbons und Lollis (Währung der Kekswelt) ----------
 let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0);
 let lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
-const ZAEHLER = { bonbon: { x: 70, y: 52 }, lolli: { x: 300, y: 52 } };
+let kekse = 0; const suessesLesen = () => { const z = (f) => Math.max(0, +(localStorage.getItem('kekswelt-' + f) || 0)); kekse = Math.min(999, z('kekse')); bonbons = z('bonbons'); lollis = z('lollis'); }; suessesLesen(); addEventListener('pageshow', (e) => { if (e.persisted) suessesLesen(); });
+const ZAEHLER = { keks: { x: 58, y: 52 }, bonbon: { x: 228, y: 52 }, lolli: { x: 382, y: 52 } };
 const suesses = [], schwebend = [];
 let zaehlerHuepf = { bonbon: 0, lolli: 0 };
 const BONBON_FARBEN = ['#ff6fb8', '#ffd23f', '#2bb3b1', '#9a6bf0', '#ff8a5c', '#7ad97a'];
@@ -601,12 +602,18 @@ function kanoneMalen() {
     g.restore();
   }
 }
+// Keks im Zähler, in allen Spielen gleich (Tea, 30.12.2026)
+function keksZeichen(x, y, s, d = 0) {
+  g.save(); g.translate(x, y); g.rotate(d); g.scale(s, s); g.fillStyle = '#e2a85f'; g.strokeStyle = '#b5762f'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#5b3420'; [[-8, -8], [7, -10], [11, 5], [-3, 3], [-11, 8], [3, 13]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 3.6, 0, 7); g.fill(); }); g.restore();
+}
 function zaehlerMalen() {
   g.fillStyle = 'rgba(255,255,255,.82)';
-  g.beginPath(); g.roundRect(24, 18, 420, 68, 34); g.fill();
-  g.font = '800 42px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle';
+  g.beginPath(); g.roundRect(24, 18, 480, 68, 34); g.fill();
+  keksZeichen(ZAEHLER.keks.x, ZAEHLER.keks.y, 1.05);
+  g.font = '800 36px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle';
   bonbonMalen(ZAEHLER.bonbon.x, ZAEHLER.bonbon.y, 1.1 + zaehlerHuepf.bonbon * .4, '#ff6fb8');
-  g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER.bonbon.x + 42, ZAEHLER.bonbon.y + 2);
+  g.fillStyle = '#7049b8'; g.fillText(kekse, ZAEHLER.keks.x + 27, ZAEHLER.keks.y + 2); g.fillText(bonbons, ZAEHLER.bonbon.x + 34, ZAEHLER.bonbon.y + 2);
   lolliMalen(ZAEHLER.lolli.x, ZAEHLER.lolli.y + 4, .95 + zaehlerHuepf.lolli * .4);
   g.fillStyle = '#7049b8'; g.fillText(lollis, ZAEHLER.lolli.x + 34, ZAEHLER.lolli.y + 2);
   // umgeworfene Dosen bzw. getroffene Teller oben in der Mitte
