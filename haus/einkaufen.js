@@ -93,4 +93,13 @@
   kiste.addEventListener('click', (e) => { e.stopPropagation(); const l = lesen(), drin = l.map((q, i) => [q, i]).filter(([q]) => inKiste(q)), f = auf(`<h2>${t('kiste')}</h2><div class="ek-inhalt">${drin.map(([q, i]) => `<button data-i="${i}"><img src="${SACHEN[q.k][0]}" alt="">${name(q.k)}</button>`).join('') || t('leer')}</div><div class="ek-knoepfe"><button data-zu>${t('zu')}</button></div>`); f.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { const m = lesen(), q = m[+b.dataset.i]; delete q.weg; if (HIER === 'g') { if (gartenVon(q) !== GARTEN) { delete q.x; delete q.u; } q.g = GARTEN; } q.n = 1; schreiben(m); zu(); zeichnen(); })); });
   nachTausch = zeichnen; tausch.addEventListener('click', (e) => { e.stopPropagation(); tauschen(); });
   zumShop.addEventListener('click', (e) => e.stopPropagation()); document.addEventListener('click', (e) => { if (e.target.closest('[data-sprache]')) setTimeout(beschriften, 0); }); addEventListener('pageshow', (e) => { if (e.persisted) zeichnen(); }); zeichnen();
+  // Link für Mick (regenbogen-garten/?weg=statue#tuer): gibt beim Öffnen alle Statuen im Garten vom Gästehaus zurück, mit allen Bonbons; Pflanzen und Zwerge bleiben (Tea, 30.12.2026)
+  if (ort === 'garten' && GARTEN === 'regenbogen' && new URLSearchParams(location.search).get('weg') === 'statue') {
+    const l = lesen(), weg = l.filter((q) => q.k.startsWith('statue-') && stehtHier(q)), summe = weg.reduce((n, q) => n + SACHEN[q.k][4], 0);
+    if (weg.length) { schreiben(l.filter((q) => !weg.includes(q))); localStorage.setItem(FACH.b, hat('b') + summe); zeichnen(); klingen([784, 659, 784, 1047]); }
+    const text = weg.length ? ['Geschafft! Die Statue ist weg.', 'Done! The statue is gone.', 'Έτοιμο! Το άγαλμα έφυγε.'] : ['Hier steht keine Statue.', 'There is no statue here.', 'Δεν υπάρχει άγαλμα εδώ.'];
+    const hilfe = ['Siehst du sie sonst noch? Dann öffne den Link in dem Browser, in dem du immer spielst.', 'Do you still see it when you play? Then open the link in the browser you always play in.', 'Το βλέπεις ακόμα όταν παίζεις; Άνοιξε τον σύνδεσμο στον browser όπου παίζεις πάντα.'];
+    auf(`<h2>${text[nr()]}</h2>${weg.length ? `<div class="ek-zahl">${t('bekommst')} ${summe} ${ZEICHEN.b}</div>` : `<p class="ek-wo">${hilfe[nr()]}</p>`}<div class="ek-knoepfe"><button class="ja" data-zu>${t('zu')}</button></div>`);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
 })();
