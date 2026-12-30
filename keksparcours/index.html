@@ -292,6 +292,7 @@ stufeSetzen(stufe);
 // Währung (gemeinsam mit dem Zwillen-Spiel)
 let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0);
 let lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
+let kekse = 0; const suessesLesen = () => { const z = (f) => Math.max(0, +(localStorage.getItem('kekswelt-' + f) || 0)); kekse = Math.min(999, z('kekse')); bonbons = z('bonbons'); lollis = z('lollis'); }; suessesLesen(); addEventListener('pageshow', (e) => { if (e.persisted) suessesLesen(); });
 
 // ---------- Zustand ----------
 const KIKI_X = 330, KIKI_H = 230, KIKI_B = KIKI_H * 371 / 419;
@@ -326,7 +327,7 @@ const funken = [], konfetti = [], flieger = [];
 let naechstesHindernis = 1400, naechsteLinsen = 900, naechstesExtra = 2000;
 const faellig = { bonbon: 12, lolli: 110, keks: 25, herz: 45 };
 const ABSTAND = { bonbon: [10, 16], lolli: [120, 180], keks: [35, 55], herz: [50, 75] };
-const zaehlerHuepf = { linse: 0, bonbon: 0, lolli: 0 };
+const zaehlerHuepf = { linse: 0, keks: 0, bonbon: 0, lolli: 0 };
 
 // ---------- Steuerung ----------
 function springen() {
@@ -528,7 +529,7 @@ function aktualisieren(dt) {
           // 25 Schokolinsen ohne Stolpern: Feuer-Turbo von selbst
           if (serie >= 25) { serie = 0; turbo = 4; turboTon(); for (let k = 0; k < 30; k++) funken.push(funke(KIKI_X, kiki.y - 100, '#ff8a3d')); } }
         else if (d.art === 'herz') { herzen = Math.min(3, herzen + 1); herzBlink = 1; bling(); }
-        else if (d.art === 'keks') { turbo = 6; turboTon(); for (let k = 0; k < 30; k++) funken.push(funke(KIKI_X, kiki.y - 100, '#ffd23f')); }
+        else if (d.art === 'keks') { localStorage.setItem('kekswelt-kekse', Math.min(999, Math.max(0, +(localStorage.getItem('kekswelt-kekse') || 0)) + 1));   /* bei 999 Keksen ist Schluss */ flieger.push({ art: 'keks', x: d.x - weg, y: d.y, t: 0 });   /* der goldene Keks zählt auch als Keks (Tea, 30.12.2026) */ turbo = 6; turboTon(); for (let k = 0; k < 30; k++) funken.push(funke(KIKI_X, kiki.y - 100, '#ffd23f')); }
         else { flieger.push({ art: d.art, x: d.x - weg, y: d.y, t: 0 }); bling(); }
       }
     } else if (d.art === 'ziel') {
@@ -557,11 +558,12 @@ function aktualisieren(dt) {
 
   // Bonbons und Lollis fliegen zum Zähler
   for (let i = flieger.length - 1; i >= 0; i--) {
-    const f = flieger[i], z = f.art === 'lolli' ? ZAEHLER.lolli : ZAEHLER.bonbon, k = Math.min(1, dt * 6);
+    const f = flieger[i], z = ZAEHLER[f.art], k = Math.min(1, dt * 6);
     f.x += (z.x - f.x) * k; f.y += (z.y - f.y) * k; f.t += dt;
     if (Math.hypot(z.x - f.x, z.y - f.y) < 14) {
       flieger.splice(i, 1);
-      if (f.art === 'lolli') { lollis++; laufLollis++; localStorage.setItem('kekswelt-lollis', lollis); zaehlerHuepf.lolli = 1; }
+      if (f.art === 'keks') { kekse = Math.min(999, kekse + 1); zaehlerHuepf.keks = 1; }
+      else if (f.art === 'lolli') { lollis++; laufLollis++; localStorage.setItem('kekswelt-lollis', lollis); zaehlerHuepf.lolli = 1; }
       else { bonbons++; laufBonbons++; localStorage.setItem('kekswelt-bonbons', bonbons); zaehlerHuepf.bonbon = 1; }
     }
   }
@@ -630,7 +632,7 @@ function konfettiRegen(x, y, anzahl) {
 }
 
 // ---------- Zeichnen ----------
-const ZAEHLER = { linse: { x: 70, y: 52 }, bonbon: { x: 280, y: 52 }, lolli: { x: 480, y: 52 } };
+const ZAEHLER = { linse: { x: 58, y: 52 }, keks: { x: 200, y: 52 }, bonbon: { x: 372, y: 52 }, lolli: { x: 528, y: 52 } };
 const LINSEN_FARBEN = ['#ff4f8b', '#ffd23f', '#2bb3b1', '#7a4fd8', '#ff8a3d', '#3fae5a', '#2f8ee0'];
 function linseMalen(x, y, farbe, gr = 1) {
   g.beginPath(); g.ellipse(x, y, 15 * gr, 13 * gr, 0, 0, Math.PI * 2); g.fillStyle = farbe; g.fill();
@@ -1048,11 +1050,17 @@ function kikiMalen() {
   g.restore();
   if (kiki.stolper > 0) for (let k = 0; k < 3; k++) sternMalen(KIKI_X + Math.cos(zeit * 8 + k * 2.1) * 50, kiki.y - KIKI_H - 10 + Math.sin(zeit * 8 + k * 2.1) * 14, 10, '#ffd23f');
 }
+// Keks im Zähler, in allen Spielen gleich (Tea, 30.12.2026)
+function keksZeichen(x, y, s, d = 0) {
+  g.save(); g.translate(x, y); g.rotate(d); g.scale(s, s); g.fillStyle = '#e2a85f'; g.strokeStyle = '#b5762f'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 21, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#5b3420'; [[-8, -8], [7, -10], [11, 5], [-3, 3], [-11, 8], [3, 13]].forEach(([a, b]) => { g.beginPath(); g.arc(a, b, 3.6, 0, 7); g.fill(); }); g.restore();
+}
 function zaehlerMalen() {
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(24, 18, 600, 68, 34); g.fill();
-  g.font = '800 40px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#7049b8';
-  linseMalen(ZAEHLER.linse.x, ZAEHLER.linse.y, '#ff4f8b', 1.2 + zaehlerHuepf.linse * .3); g.fillStyle = '#7049b8'; g.fillText(linsen, ZAEHLER.linse.x + 30, ZAEHLER.linse.y + 2);
-  bonbonMalen(ZAEHLER.bonbon.x, ZAEHLER.bonbon.y, 1.05 + zaehlerHuepf.bonbon * .4, '#ff6fb8'); g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER.bonbon.x + 40, ZAEHLER.bonbon.y + 2);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(24, 18, 628, 68, 34); g.fill();
+  keksZeichen(ZAEHLER.keks.x, ZAEHLER.keks.y, 1.05 + zaehlerHuepf.keks * .35);
+  g.font = '800 36px "Segoe UI", system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#7049b8';
+  linseMalen(ZAEHLER.linse.x, ZAEHLER.linse.y, '#ff4f8b', 1.2 + zaehlerHuepf.linse * .3); g.fillStyle = '#7049b8'; g.fillText(linsen, ZAEHLER.linse.x + 26, ZAEHLER.linse.y + 2); g.fillText(kekse, ZAEHLER.keks.x + 27, ZAEHLER.keks.y + 2);
+  bonbonMalen(ZAEHLER.bonbon.x, ZAEHLER.bonbon.y, 1.05 + zaehlerHuepf.bonbon * .4, '#ff6fb8'); g.fillStyle = '#7049b8'; g.fillText(bonbons, ZAEHLER.bonbon.x + 34, ZAEHLER.bonbon.y + 2);
   lolliMalen(ZAEHLER.lolli.x, ZAEHLER.lolli.y + 4, .95 + zaehlerHuepf.lolli * .4); g.fillStyle = '#7049b8'; g.fillText(lollis, ZAEHLER.lolli.x + 32, ZAEHLER.lolli.y + 2);
   // Serie: Leiste unter dem Zähler füllt sich mit jeder Schokolinse ohne Stolpern, voll = Feuer-Turbo
   g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(40, 94, 220, 18, 9); g.fill();
@@ -1089,7 +1097,7 @@ function zeichnen() {
   if (kt && kiki.y > BODEN) { g.fillStyle = 'rgba(107,61,34,.92)'; g.fillRect(KIKI_X - 70, BODEN + 10, 140, 70); }
   funken.forEach((f) => { g.globalAlpha = Math.min(1, f.leben * 2); g.fillStyle = f.farbe; g.beginPath(); g.arc(f.x, f.y, 6, 0, Math.PI * 2); g.fill(); });
   g.globalAlpha = 1;
-  flieger.forEach((f) => { if (f.art === 'lolli') lolliMalen(f.x, f.y, 1.2, zeit * 6); else bonbonMalen(f.x, f.y, 1.2, '#ff6fb8', zeit * 6); });
+  flieger.forEach((f) => { if (f.art === 'keks') keksZeichen(f.x, f.y, 1.4, zeit * 6); else if (f.art === 'lolli') lolliMalen(f.x, f.y, 1.2, zeit * 6); else bonbonMalen(f.x, f.y, 1.2, '#ff6fb8', zeit * 6); });
   konfetti.forEach((k) => { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.globalAlpha = Math.min(1, k.leben);
     g.fillStyle = k.farbe; g.fillRect(-k.b / 2, -k.h / 2, k.b, k.h * Math.abs(Math.cos(k.rot * 1.7)) + 1); g.restore(); });
   g.globalAlpha = 1;
