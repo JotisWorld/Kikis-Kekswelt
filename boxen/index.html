@@ -197,12 +197,12 @@ if (localStorage.getItem('kekswelt-waehrung-stand') !== '3') {
   localStorage.setItem('kekswelt-bonbons', 0); localStorage.setItem('kekswelt-lollis', 0); localStorage.setItem('kekswelt-waehrung-stand', '3');
 }
 let bonbons = +(localStorage.getItem('kekswelt-bonbons') || 0), lollis = +(localStorage.getItem('kekswelt-lollis') || 0);
-let kekszahl = +(localStorage.getItem('kekswelt-kekse') || 0), treffer = 0;   // Kekse: derselbe Zähler wie in den Gärten; treffer: Punkte in dieser Runde
+let kekszahl = Math.min(999, +(localStorage.getItem('kekswelt-kekse') || 0)), treffer = 0;   // Kekse: derselbe Zähler wie in den Gärten; treffer: Punkte in dieser Runde
 const Z_PUNKTE = { x: 72, y: 142 }, Z_KEKS = { x: 66, y: 52 }, Z_BONBON = { x: 262, y: 52 }, Z_LOLLI = { x: 440, y: 52 }, huepf = { bonbon: 0, lolli: 0, keks: 0, treffer: 0 };
 const plus = [];   // kleine Zahlen, die beim Treffer hochsteigen
 function punkte(n, x, y) { treffer += n; huepf.treffer = 1; plus.push({ x, y, n, t: 0 }); }
 function kekseRaus(n, x, y) {   // Kekse purzeln heraus und fliegen zum Zähler (gleich gespeichert)
-  localStorage.setItem('kekswelt-kekse', +(localStorage.getItem('kekswelt-kekse') || 0) + n);
+  localStorage.setItem('kekswelt-kekse', Math.min(999, +(localStorage.getItem('kekswelt-kekse') || 0) + n));   // bei 999 Keksen ist Schluss (Tea, 30.12.2026)
   for (let i = 0; i < n; i++) fliegt.push({ x, y, vx: (i - (n - 1) / 2) * 170, vy: -330 - Math.random() * 120, art: 'keks', t: -i * .08, f: '' });
 }
 function stufeSetzen(n) {
@@ -403,7 +403,7 @@ function regenRechnen(dt) {
   if (!regen.warten.length && !fang.length) sackFertig();
 }
 function einsammeln(k) {   // gleich gespeichert, auch wenn man sofort weggeht
-  if (k.art === 'keks') localStorage.setItem('kekswelt-kekse', +(localStorage.getItem('kekswelt-kekse') || 0) + 1);
+  if (k.art === 'keks') localStorage.setItem('kekswelt-kekse', Math.min(999, +(localStorage.getItem('kekswelt-kekse') || 0) + 1));
   else if (k.art !== 'linse') gutschreiben(k.art);
 }
 function fangen(x, y) {
@@ -786,7 +786,7 @@ function rechnen(dt) {
     const k = fliegt[i]; k.t += dt; if (k.t < 0) continue;
     if (k.t < .7) { k.vy += 700 * dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
     const z = k.art === 'lolli' ? Z_LOLLI : k.art === 'keks' ? Z_KEKS : k.art === 'linse' ? Z_PUNKTE : Z_BONBON, f = Math.min(1, dt * 6); k.x += (z.x - k.x) * f; k.y += (z.y - k.y) * f;
-    if (Math.hypot(z.x - k.x, z.y - k.y) < 16) { fliegt.splice(i, 1); TON.bling(); if (k.art === 'linse') huepf.treffer = 1; else if (k.art === 'keks') { kekszahl++; huepf.keks = 1; } else if (k.art === 'lolli') { lollis++; huepf.lolli = 1; } else { bonbons++; huepf.bonbon = 1; } }
+    if (Math.hypot(z.x - k.x, z.y - k.y) < 16) { fliegt.splice(i, 1); TON.bling(); if (k.art === 'linse') huepf.treffer = 1; else if (k.art === 'keks') { kekszahl = Math.min(999, kekszahl + 1); huepf.keks = 1; } else if (k.art === 'lolli') { lollis++; huepf.lolli = 1; } else { bonbons++; huepf.bonbon = 1; } }
   }
   Object.keys(huepf).forEach((k) => { huepf[k] = Math.max(0, huepf[k] - dt * 4); });
   for (let i = plus.length - 1; i >= 0; i--) { plus[i].t += dt * 1.3; if (plus[i].t >= 1) plus.splice(i, 1); }
