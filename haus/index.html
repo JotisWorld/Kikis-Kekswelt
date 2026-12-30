@@ -839,7 +839,8 @@ const freispielen = (adresse) => { try { const l = JSON.parse(localStorage.getIt
 let suesszaehler = null;
 if (neueKommode && hausId !== 'flieder') { /* im Shop steht schon einer (einkaufen.js) */ suesszaehler = document.createElement('div'); suesszaehler.className = 'suesszaehler'; suesszaehler.setAttribute('role', 'status'); document.getElementById('zimmer').appendChild(suesszaehler); addEventListener('storage', () => zaehlerZeigen()); }
 function zaehlerZeigen() {
-  if (!suesszaehler) return; const z = (f) => Math.max(0, +(localStorage.getItem('kekswelt-' + f) || 0));
+  if (!suesszaehler) return; const z = (f) => Math.min(f === 'kekse' ? 999 : Infinity, Math.max(0, +(localStorage.getItem('kekswelt-' + f) || 0)));   // bei 999 Keksen ist Schluss (Tea, 30.12.2026)
+ 
   suesszaehler.innerHTML = `<span>${KEKS}<b>${z('kekse')}</b></span><span><svg viewBox="0 0 40 40"><g fill="#ff6fb8" stroke="#c23a86" stroke-width="2"><path d="M12 20 2 11v18zM28 20l10-9v18z"/><circle cx="20" cy="20" r="10"/></g><path d="M14 16q6-4 11 1" stroke="#fff" stroke-width="2.4" fill="none"/></svg><b>${z('bonbons')}</b></span><span><svg viewBox="0 0 40 40"><path d="M20 22v17" stroke="#b08a5a" stroke-width="3.4"/><circle cx="20" cy="15" r="13" fill="#fff" stroke="#c23a86" stroke-width="2"/><path d="M20 15m0-9a9 9 0 0 1 9 9M20 15m0 9a9 9 0 0 1-9-9M20 15a4.5 4.5 0 0 1 0-9M20 15a4.5 4.5 0 0 1 0 9" stroke="#ff4d9d" stroke-width="3.4" fill="none"/></svg><b>${z('lollis')}</b></span>`;
   suesszaehler.setAttribute('aria-label', { de: `Kekse: ${z('kekse')}, Bonbons: ${z('bonbons')}, Lollis: ${z('lollis')}`, en: `Cookies: ${z('kekse')}, sweets: ${z('bonbons')}, lollipops: ${z('lollis')}`, el: `Μπισκότα: ${z('kekse')}, καραμέλες: ${z('bonbons')}, γλειφιτζούρια: ${z('lollis')}` }[sprache]);
 }
@@ -847,13 +848,13 @@ function zaehlerZeigen() {
 function schubladenKekse(adresse, x, y) {
   const heute = new Date().toDateString(); let m = {}; try { m = JSON.parse(localStorage.getItem('kekswelt-schubladenkekse')) || {}; } catch (e) { /* dann von vorne */ }
   if (m.tag !== heute) m = { tag: heute, spiele: [] }; const n = ordnerVon(adresse); if (m.spiele.includes(n)) return false;
-  m.spiele.push(n); localStorage.setItem('kekswelt-schubladenkekse', JSON.stringify(m)); const vorher = Math.max(0, +(localStorage.getItem('kekswelt-kekse') || 0)); localStorage.setItem('kekswelt-kekse', vorher + 3);
+  m.spiele.push(n); localStorage.setItem('kekswelt-schubladenkekse', JSON.stringify(m)); const vorher = Math.min(999, Math.max(0, +(localStorage.getItem('kekswelt-kekse') || 0))); localStorage.setItem('kekswelt-kekse', Math.min(999, vorher + 3));
   const zi = document.getElementById('zimmer'), r = zi.getBoundingClientRect(), zaehler = suesszaehler || document.querySelector('.ek-geld'), zahl = zaehler.querySelector('b') || zaehler.querySelector('span').lastChild, za = zaehler.querySelector('svg').getBoundingClientRect(), sx = x / 100 * r.width, sy = y / 100 * r.height, zx = za.left + za.width / 2 - r.left - sx, zy = za.top + za.height / 2 - r.top - sy;
   [[-7, -9], [1, -13], [8, -8]].forEach(([dx, dy], k) => {
     const f = document.createElement('div'), c = r.width / 100; f.className = 'sammelkeks'; f.innerHTML = KEKS; f.style.left = x + '%'; f.style.top = y + '%'; zi.appendChild(f);
     const mitte = `translate(calc(-50% + ${dx * c}px), calc(-50% + ${dy * c}px)) scale(1)`;
     f.animate([{ transform: 'translate(-50%, -50%) scale(.2)', opacity: 0, easing: 'ease-out' }, { transform: mitte, opacity: 1, offset: .32 }, { transform: mitte, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(calc(-50% + ${zx}px), calc(-50% + ${zy}px)) scale(.45)`, opacity: 1 }], { duration: 1500, delay: k * 160, fill: 'both' })
-      .onfinish = () => { f.remove(); zahl.textContent = vorher + k + 1; zaehler.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 240 }); };
+      .onfinish = () => { f.remove(); zahl.textContent = Math.min(999, vorher + k + 1); zaehler.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 240 }); };
   });
   return true;
 }
