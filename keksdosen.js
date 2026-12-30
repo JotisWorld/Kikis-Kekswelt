@@ -47,6 +47,7 @@
     .keks-zaehler { position: absolute; left: 1.2%; top: 2%; z-index: 160; display: flex; align-items: center; gap: .5cqw;
                     background: rgba(255, 255, 255, .88); border-radius: 99px; padding: .4cqw 1.2cqw .4cqw .6cqw; box-shadow: 0 2px 8px rgba(43, 35, 64, .25);
                     font: 800 2.1cqw/1 system-ui, sans-serif; color: #7a4a1d; pointer-events: none; }
+    .kz-s { display: flex; align-items: center; gap: .4cqw; margin-left: .5cqw; } .kz-s b { font-weight: inherit; }
     .keks-zaehler svg { width: 2.8cqw; height: 2.8cqw; }
     .flug-keks { position: absolute; width: 2.2%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 170; }
   `;
@@ -58,14 +59,17 @@
     const heute = new Date().toISOString().slice(0, 10);
     const schluessel = `kekswelt-dosen-${id}-${heute}`;
     const geoeffnet = new Set(JSON.parse(localStorage.getItem(schluessel) || '[]'));
-    let kekse = Number(localStorage.getItem('kekswelt-kekse') || 0);
+    const lesen = (f) => Math.min(f === 'kekse' ? 999 : Infinity, Math.max(0, Number(localStorage.getItem('kekswelt-' + f) || 0)));   // bei 999 Keksen ist Schluss (Tea, 30.12.2026)
+    let kekse = lesen('kekse'), fliegen = 0;
 
-    // Zähler oben links: Keks und Zahl (Zahlen sind in allen Sprachen gleich)
+    // Zähler oben links: Kekse, Bonbons und Lollis, wie in den Zimmern und Spielen (Tea, 30.12.2026)
     const zaehler = document.createElement('div');
     zaehler.className = 'keks-zaehler'; zaehler.setAttribute('role', 'status');
-    zaehler.innerHTML = KEKS + '<span>' + kekse + '</span>';
+    zaehler.innerHTML = KEKS + '<span>' + kekse + '</span>' + `<span class="kz-s"><svg viewBox="0 0 40 40"><g fill="#ff6fb8" stroke="#c23a86" stroke-width="2"><path d="M12 20 2 11v18zM28 20l10-9v18z"/><circle cx="20" cy="20" r="10"/></g><path d="M14 16q6-4 11 1" stroke="#fff" stroke-width="2.4" fill="none"/></svg><b></b></span><span class="kz-s"><svg viewBox="0 0 40 40"><path d="M20 22v17" stroke="#b08a5a" stroke-width="3.4"/><circle cx="20" cy="15" r="13" fill="#fff" stroke="#c23a86" stroke-width="2"/><path d="M20 15m0-9a9 9 0 0 1 9 9M20 15m0 9a9 9 0 0 1-9-9M20 15a4.5 4.5 0 0 1 0-9M20 15a4.5 4.5 0 0 1 0 9" stroke="#ff4d9d" stroke-width="3.4" fill="none"/></svg><b></b></span>`;
     const zahl = zaehler.querySelector('span');
-    garten.appendChild(zaehler);
+    const auffrischen = () => { if (!fliegen) { kekse = lesen('kekse'); zahl.textContent = kekse; } const b = zaehler.querySelectorAll('b'); b[0].textContent = lesen('bonbons'); b[1].textContent = lesen('lollis'); };
+    auffrischen(); garten.appendChild(zaehler);
+    addEventListener('pageshow', auffrischen); document.addEventListener('click', () => setTimeout(auffrischen, 60));   // auch nach dem Umtauschen stimmt die Zahl
 
     // drei Verstecke für heute, eine Dose kann golden sein
     const z = zufall(id + heute);
@@ -126,7 +130,7 @@
     function beschriften() {
       const s = sprache();
       dosen.forEach((b) => b.setAttribute('aria-label', NAME[s]));
-      zaehler.setAttribute('aria-label', ZAEHLER[s] + ': ' + kekse);
+      zaehler.setAttribute('aria-label', ZAEHLER[s] + ': ' + kekse + ', ' + { de: 'Bonbons', en: 'Sweets', el: 'Καραμέλες' }[s] + ': ' + lesen('bonbons') + ', ' + { de: 'Lollis', en: 'Lollipops', el: 'Γλειφιτζούρια' }[s] + ': ' + lesen('lollis'));
     }
     beschriften();
     document.addEventListener('click', (e) => { if (e.target.closest('[data-sprache]')) setTimeout(beschriften, 0); });
@@ -137,6 +141,8 @@
       kiki.classList.toggle('links', v.x < parseFloat(kiki.style.left));
       geoeffnet.add(i);
       localStorage.setItem(schluessel, JSON.stringify([...geoeffnet]));
+      if (!fliegen) kekse = lesen('kekse');
+      localStorage.setItem('kekswelt-kekse', Math.min(999, lesen('kekse') + anzahl)); fliegen += anzahl;   // gleich gespeichert, damit kein Keks verloren geht, auch wenn man sofort weggeht
       const g = garten.getBoundingClientRect(), zr = zaehler.getBoundingClientRect();
       const zx = (zr.left - g.left + zr.height * .55) / g.width * 100, zy = (zr.top - g.top + zr.height / 2) / g.height * 100;
       for (let k = 0; k < anzahl; k++) {
@@ -152,8 +158,7 @@
                    { duration: 1500, delay: verz, easing: 'ease-in-out', fill: 'both' });
         setTimeout(() => {
           kk.remove();
-          kekse++; zahl.textContent = kekse;
-          localStorage.setItem('kekswelt-kekse', kekse);
+          kekse = Math.min(999, kekse + 1); fliegen--; zahl.textContent = kekse;
           zaehler.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260 });
           beschriften();
         }, verz + 1500);
